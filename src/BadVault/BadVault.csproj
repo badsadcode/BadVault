@@ -17,6 +17,10 @@
   <ItemGroup>
     <EmbeddedResource Include="Highlighting\*.xshd" />
     <EmbeddedResource Include="Assets\preview.html" />
+    <!-- Write mode (built from web/write by "npm run build"; committed so the app builds without Node) -->
+    <EmbeddedResource Include="Assets\write.html" LogicalName="BadVault.Assets.write.html" />
+    <EmbeddedResource Include="Assets\write.bundle.js" LogicalName="BadVault.Assets.write.bundle.js" />
+    <EmbeddedResource Include="Assets\write.bundle.css" LogicalName="BadVault.Assets.write.bundle.css" />
     <EmbeddedResource Include="Themes\Builtin\*.json" />
     <Resource Include="Assets\badvault.png" />
     <Resource Include="Assets\badvault.ico" />

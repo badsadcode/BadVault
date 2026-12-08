@@ -46,6 +46,9 @@
                             <RadioButton Style="{StaticResource SegmentButton}" Content="Preview" ToolTip="Reading view"
                                          GroupName="{Binding FilePath}"
                                          IsChecked="{Binding ViewMode, Converter={StaticResource EqualsToBool}, ConverterParameter=Preview}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Write" ToolTip="Write: formatted editing, the file stays plain Markdown"
+                                         GroupName="{Binding FilePath}"
+                                         IsChecked="{Binding ViewMode, Converter={StaticResource EqualsToBool}, ConverterParameter=Write}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -84,6 +87,12 @@
                 <TextBlock x:Name="PreviewFallback" Visibility="Collapsed" TextWrapping="Wrap" Margin="30"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" TextAlignment="Center"/>
             </Grid>
+        </Grid>
+
+        <!-- Write mode (WYSIWYG): a Milkdown page in its own WebView2, editing the same TextDocument. -->
+        <Grid x:Name="WriteHost" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource Bg2}">
+            <TextBlock x:Name="WriteFallback" Visibility="Collapsed" TextWrapping="Wrap" Margin="30"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" TextAlignment="Center"/>
         </Grid>
     </Grid>
 </UserControl>

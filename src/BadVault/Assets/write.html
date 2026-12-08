@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<base id="base" href="https://vault.badvault/">
+<link rel="stylesheet" href="https://write.badvault/write.bundle.css">
+</head>
+<body>
+<div id="page">
+  <details id="frontmatter" hidden><summary>Properties</summary><pre></pre></details>
+  <div id="editor"></div>
+</div>
+<script>
+  addEventListener('keydown', e => document.body.classList.toggle('ctrl', e.ctrlKey));
+  addEventListener('keyup', e => document.body.classList.toggle('ctrl', e.ctrlKey));
+</script>
+<script src="https://write.badvault/write.bundle.js"></script>
+</body>
+</html>

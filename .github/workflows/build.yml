@@ -35,6 +35,19 @@ jobs:
           else { $v = "0.0.0-ci.${{ github.run_number }}" }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/write/package-lock.json
+
+      - name: Write mode (Milkdown) - round-trip tests and bundle check
+        working-directory: web/write
+        run: |
+          npm ci
+          npm test
+          node build.mjs --check
+
       - name: Unit tests
         run: dotnet test tests/BadVault.Tests -c Release
 

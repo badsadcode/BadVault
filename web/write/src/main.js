@@ -1,0 +1,90 @@
+// The Write mode page inside WebView2. BadVault (C#) drives it through
+// window.bv.* via ExecuteScriptAsync; the page answers with postMessage.
+//
+//   host -> page  bv.load(markdown, baseHref)   bv.setTheme(vars, isDark, fontSize)
+//                 bv.command(name)  bv.insertText(text)  bv.flush() -> markdown|null  bv.focus()
+//                 bv.scrollToHeading(text)
+//   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
+//                 {type:'key', key}  (shortcuts the page doesn't own)
+
+import { createEditor } from './editor.js';
+import { frontmatterYaml } from './frontmatter.js';
+import './write.css';
+
+const post = (msg) => window.chrome?.webview?.postMessage(msg);
+const root = document.getElementById('editor');
+const fmBox = document.getElementById('frontmatter');
+
+let ed = null;
+let pending = null;      // debounce timer
+let firstDirty = 0;      // when the current unsent burst started
+const IDLE_MS = 250, MAX_WAIT_MS = 1500;
+
+function sendNow() {
+  clearTimeout(pending); pending = null; firstDirty = 0;
+  if (!ed) return null;
+  const markdown = ed.getMarkdown();
+  post({ type: 'change', markdown });
+  return markdown;
+}
+
+function onDirty() {
+  const now = Date.now();
+  if (!firstDirty) firstDirty = now;
+  clearTimeout(pending);
+  pending = setTimeout(sendNow, now - firstDirty > MAX_WAIT_MS ? 0 : IDLE_MS);
+}
+
+function showFrontmatter() {
+  const fm = ed?.frontmatter ?? '';
+  fmBox.hidden = !fm;
+  if (fm) fmBox.querySelector('pre').textContent = frontmatterYaml(fm);
+}
+
+window.bv = {
+  async load(markdown, baseHref) {
+    if (baseHref) document.getElementById('base').href = baseHref;
+    if (pending) sendNow();
+    if (ed) ed.setMarkdown(markdown);
+    else {
+      ed = await createEditor(root, {
+        markdown,
+        onDirty,
+        onLink: (kind, target) => post({ type: 'link', kind, target }),
+      });
+    }
+    showFrontmatter();
+  },
+  setTheme(vars, isDark, fontSize) {
+    const s = document.documentElement.style;
+    for (const [k, v] of Object.entries(vars)) s.setProperty(k, v);
+    if (fontSize) s.setProperty('--font-size', fontSize + 'px');
+    document.documentElement.classList.toggle('light', !isDark);
+  },
+  /** Send any pending change right away; returns the markdown, or null if nothing was pending. */
+  flush() { return pending ? sendNow() : null; },
+  command(name) { if (ed) { ed.command(name); ed.focus(); } },
+  select(text) { return ed ? ed.select(text) : false; },
+  insertText(text) { if (ed) { ed.insertText(text); ed.focus(); } },
+  focus() { ed?.focus(); },
+  scrollToHeading(text) {
+    const want = text.trim().toLowerCase();
+    for (const h of root.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+      if (h.textContent.trim().toLowerCase() === want) { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  },
+};
+
+// Links: Ctrl+click follows (plain click edits, like any editor).
+root.addEventListener('click', (e) => {
+  const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (!a || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  post({ type: 'link', kind: 'url', target: a.getAttribute('href') });
+}, true);
+
+// Never navigate away by dropping a file onto the page.
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => { if (!root.contains(e.target)) e.preventDefault(); });
+window.addEventListener('blur', () => { if (pending) sendNow(); });
+
+post({ type: 'ready' });

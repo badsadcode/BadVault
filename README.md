@@ -50,7 +50,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Watches the disk: edits from other programs reload automatically.
 
 ### ✍️ Markdown
-- Edit / **Split (live preview)** / Preview modes (`Ctrl+E`), with scroll sync.
+- Edit / **Split (live preview)** / Preview / **Write** modes (`Ctrl+E`), with scroll sync.
+- **Write mode** is formatted (WYSIWYG) editing built on [Milkdown](https://milkdown.dev). The file stays plain Markdown: blocks you don't touch are kept byte for byte, and an edit only rewrites the block you changed. `[[links]]` and `#tags` show as chips (`Ctrl+click` to follow), task boxes are clickable, frontmatter shows as a Properties box, and `Ctrl+B`/`Ctrl+I`/`Ctrl+1…3` format. Notes open in Split by default (Settings → Notes → *Open notes in*).
 - Preview has GitHub-flavoured tables, task lists, footnotes, emoji, callouts (`> [!tip] Title`), and **syntax-coloured code blocks** using the editor's own highlighters.
 - **Click a checkbox in the preview** to tick it in the source. Double-click preview text to jump to it in the editor.
 - List continuation on Enter, `Ctrl+B/I` bold/italic, `Ctrl+K` link, `Ctrl+T` toggle task, `` Ctrl+` `` inline code.
@@ -116,7 +117,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 | `Ctrl+Shift+O` | Open vault |
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save all |
 | `Ctrl+W` / `Ctrl+Shift+T` | Close tab / reopen closed tab |
-| `Ctrl+E` | Markdown: edit → split → preview |
+| `Ctrl+E` | Markdown: edit → split → preview → write |
 | `Ctrl+Shift+F` | Search vault |
 | `Ctrl+Shift+E` / `Ctrl+Shift+M` | Explorer / music panel |
 | `F11` / `Ctrl+Shift+F11` | Zen mode / Focus mode (`Esc` leaves Focus) |
@@ -135,6 +136,7 @@ src/BadVault/
   Themes/                    Colors.xaml (the palette), Controls.xaml (every control style)
   Highlighting/*.xshd        syntax colours (embedded resources)
   Assets/preview.html        markdown preview page (CSS + JS bridge)
+  Assets/write.*             Write mode page + bundle, BUILT from web/write (don't edit by hand)
   Themes/Builtin/*.json      the built-in themes (UI + syntax colours)
   Services/ThemeService.cs   applies a theme live; Theme.cs resolves/derives colours
   Diagnostics/SmokeTest.cs   --smoke-test mode used by CI (screenshots + report)
@@ -152,10 +154,14 @@ src/BadVault/
     OutlineProvider.cs       outline panel symbols
   ViewModels/                MVVM (CommunityToolkit.Mvvm): Main, Document, Music, CommandPalette, …
   Views/                     MainWindow, DocumentView (editor + WebView2), dialogs, palette, MiniPlayer
+  Views/DocumentView.Write.cs  Write mode host: loads the note into the page, applies its edits as a TextPatch
   Views/Panels/              the side panels (one UserControl each; moved around, never re-created)
   Views/DockManager.cs       puts panels where Services/PanelLayout.cs says: left, right or a PanelWindow
   Controls/PanelHeader.cs    every panel's title row: ⋯ menu, drag to move
 SampleVault/                 try-me vault
+web/write/                   Write mode source (Milkdown). `npm ci && npm test && npm run build`, commit Assets/write.*
+  src/editor.js              Milkdown with preserve-source; src/escaping.js, separators.js keep the Markdown as you wrote it
+  test/corpus/*.md           round-trip corpus: unedited notes must come back byte-identical (CI runs this)
 ```
 
 Rules of thumb: view models never touch AvalonEdit; `DocumentView` + `/Editor` own all editor plumbing.

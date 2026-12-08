@@ -129,6 +129,22 @@
 
                     <TextBlock Text="NOTES" Style="{StaticResource SectionHeader}" Margin="0,18,0,4"/>
                     <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Open notes in" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" HorizontalAlignment="Left" Background="{DynamicResource Bg1}" CornerRadius="6" Padding="2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource SegmentButton}" Content="Edit" GroupName="DefaultNoteView"
+                                             IsChecked="{Binding DefaultNoteView, Converter={StaticResource EqualsToBool}, ConverterParameter=Edit}"/>
+                                <RadioButton Style="{StaticResource SegmentButton}" Content="Split" GroupName="DefaultNoteView"
+                                             IsChecked="{Binding DefaultNoteView, Converter={StaticResource EqualsToBool}, ConverterParameter=Split}"/>
+                                <RadioButton Style="{StaticResource SegmentButton}" Content="Preview" GroupName="DefaultNoteView"
+                                             IsChecked="{Binding DefaultNoteView, Converter={StaticResource EqualsToBool}, ConverterParameter=Preview}"/>
+                                <RadioButton Style="{StaticResource SegmentButton}" Content="Write" GroupName="DefaultNoteView"
+                                             IsChecked="{Binding DefaultNoteView, Converter={StaticResource EqualsToBool}, ConverterParameter=Write}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
                         <TextBlock Text="Preview font size" VerticalAlignment="Center"/>
                         <Slider Grid.Column="1" Minimum="11" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding PreviewFontSize}"/>

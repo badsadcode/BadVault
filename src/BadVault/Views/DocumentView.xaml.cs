@@ -45,7 +45,7 @@ public partial class DocumentView : UserControl, IDocumentHost
             if (IsVisible && _vm is not null)
             {
                 UpdateLayoutForMode();
-                Dispatcher.BeginInvoke(() => { if (_vm?.ShowsEditor == true) Editor.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
+                Dispatcher.BeginInvoke(() => { if (_vm?.ShowsWrite == true && !IsFocus) FocusWrite(); else if (_vm?.ShowsEditor == true) Editor.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
             }
         };
 
@@ -100,6 +100,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         Editor.TextArea.TextView.Redraw();
         _previewStale = true;            // code blocks in the preview are coloured by the theme too
         if (_vm?.ShowsPreview == true) RenderPreview();
+        ApplyWriteTheme();
     }
 
     private static System.Drawing.Color PreviewBackground()
@@ -112,6 +113,7 @@ public partial class DocumentView : UserControl, IDocumentHost
 
     private void Attach(DocumentViewModel? vm)
     {
+        AttachWrite(_vm, vm);
         if (_vm is not null)
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
@@ -193,6 +195,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_foldingStrategy is null && _folding is not null) { FoldingManager.Uninstall(_folding); _folding = null; }
         UpdateFoldings();
         ApplyFocus();
+        ApplyWriteTheme();
     }
 
     // ================================================================== focus mode
@@ -292,6 +295,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_vm is null) return;
         // Focus mode is for writing: editor only, whatever the tab's view mode (which is left as it was).
         bool editor = _vm.ShowsEditor || IsFocus, preview = _vm.ShowsPreview && !IsFocus;
+        UpdateWriteLayout(_vm.ShowsWrite && !IsFocus);
 
         EditorColumn.Width = editor ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         PreviewColumn.Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -506,12 +510,20 @@ public partial class DocumentView : UserControl, IDocumentHost
     /// <summary>Paste an image from the clipboard into a note: saved to the attachments folder and linked.</summary>
     private void OnPreviewCommand(object sender, ExecutedRoutedEventArgs e)
     {
-        if (e.Command != ApplicationCommands.Paste || _vm is not { IsMarkdown: true }) return;
-        if (!Clipboard.ContainsImage() || _vm.Owner.Vault.RootPath is not { } root) return;
+        if (e.Command != ApplicationCommands.Paste) return;
+        if (SavePastedImage() is not { } link) return;
+        InsertText(link);
+        e.Handled = true;
+    }
+
+    /// <summary>If the clipboard holds an image and this is a note in a vault, save it and return the ![[link]] to insert.</summary>
+    private string? SavePastedImage()
+    {
+        if (_vm is not { IsMarkdown: true } || !Clipboard.ContainsImage() || _vm.Owner.Vault.RootPath is not { } root) return null;
         try
         {
             var image = Clipboard.GetImage();
-            if (image is null) return;
+            if (image is null) return null;
             string folder = Path.Combine(root, _vm.Owner.Settings.AttachmentsFolder);
             Directory.CreateDirectory(folder);
             string name = $"Pasted image {DateTime.Now:yyyyMMdd-HHmmss}.png";
@@ -521,18 +533,19 @@ public partial class DocumentView : UserControl, IDocumentHost
                 encoder.Frames.Add(BitmapFrame.Create(image));
                 encoder.Save(fs);
             }
-            InsertText($"![[{name}]]");
             _vm.Owner.ShowToast($"🖼 Saved {name}");
-            e.Handled = true;
+            return $"![[{name}]]";
         }
         catch (Exception ex)
         {
             _vm.Owner.ShowToast($"⚠ Couldn't paste image: {ex.Message}");
+            return null;
         }
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (HandleWriteKey(e)) { e.Handled = true; return; }
         // Esc in reading view goes back to editing.
         if (e.Key == Key.Escape && _vm?.ViewMode == ViewMode.Preview && !IsFocus) { _vm.ViewMode = ViewMode.Split; e.Handled = true; }
     }
@@ -541,6 +554,12 @@ public partial class DocumentView : UserControl, IDocumentHost
 
     public void GoTo(int line, int column = 1, int selectLength = 0)
     {
+        // Write mode: jump to a heading in place (an outline click); anything else needs the source.
+        if (_vm is { ShowsWrite: true } && !IsFocus && _vm.Outline.FirstOrDefault(o => o.Line == line) is { } heading)
+        {
+            WriteScrollToHeading(heading.Title);
+            return;
+        }
         if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
         _controller?.GoToLine(line, column, selectLength);
         if (_vm?.IsMarkdown == true && _vm.ShowsPreview)
@@ -552,11 +571,16 @@ public partial class DocumentView : UserControl, IDocumentHost
 
     public void InsertText(string text)
     {
+        if (_vm is { ShowsWrite: true } && !IsFocus) { WriteInsertText(text); return; }
         if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
         _controller?.InsertAtCaret(text);
     }
 
-    public void FocusEditor() => Editor.Focus();
+    public void FocusEditor()
+    {
+        if (_vm is { ShowsWrite: true } && !IsFocus) FocusWrite();
+        else Editor.Focus();
+    }
 
     public void ShowFindReplace() => FindReplaceWindow.ShowFor(Editor, Window.GetWindow(this)!);
 

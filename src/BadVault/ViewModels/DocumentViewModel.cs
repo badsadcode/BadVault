@@ -11,7 +11,8 @@ using ICSharpCode.AvalonEdit.Document;
 
 namespace BadVault.ViewModels;
 
-public enum ViewMode { Edit, Split, Preview }
+/// <summary>Edit = source, Split = source + preview, Preview = reading, Write = WYSIWYG (Milkdown) on the same Markdown.</summary>
+public enum ViewMode { Edit, Split, Preview, Write }
 
 /// <summary>What a document view model can ask its view to do. Implemented by DocumentView.</summary>
 public interface IDocumentHost
@@ -69,7 +70,8 @@ public sealed partial class DocumentViewModel : ObservableObject
             IsDirty = !Document.UndoStack.IsOriginalFile;
             if (!IsDirty) Owner.Drafts.Delete(FilePath);   // undone back to the saved text: nothing to recover
         };
-        _viewMode = IsMarkdown ? ViewMode.Split : ViewMode.Edit;
+        _viewMode = IsMarkdown && Enum.TryParse<ViewMode>(owner.Settings.DefaultNoteView, out var start) ? start
+                  : IsMarkdown ? ViewMode.Split : ViewMode.Edit;
 
         _autoSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(1, owner.Settings.AutoSaveDelaySeconds)) };
         _autoSaveTimer.Tick += (_, _) =>
@@ -104,13 +106,15 @@ public sealed partial class DocumentViewModel : ObservableObject
     /// <summary>Theme switched: the tab's glyph colour may change.</summary>
     public void RefreshGlyph() => OnPropertyChanged(nameof(GlyphBrush));
 
-    public bool ShowsEditor => ViewMode != ViewMode.Preview || !IsMarkdown;
-    public bool ShowsPreview => IsMarkdown && ViewMode != ViewMode.Edit;
+    public bool ShowsEditor => !IsMarkdown || ViewMode is ViewMode.Edit or ViewMode.Split;
+    public bool ShowsPreview => IsMarkdown && ViewMode is ViewMode.Split or ViewMode.Preview;
+    public bool ShowsWrite => IsMarkdown && ViewMode == ViewMode.Write;
 
     partial void OnViewModeChanged(ViewMode value)
     {
         OnPropertyChanged(nameof(ShowsEditor));
         OnPropertyChanged(nameof(ShowsPreview));
+        OnPropertyChanged(nameof(ShowsWrite));
     }
 
     partial void OnFilePathChanged(string? oldValue, string newValue)
@@ -256,6 +260,6 @@ public sealed partial class DocumentViewModel : ObservableObject
     private void CycleViewMode()
     {
         if (!IsMarkdown) return;
-        ViewMode = ViewMode switch { ViewMode.Edit => ViewMode.Split, ViewMode.Split => ViewMode.Preview, _ => ViewMode.Edit };
+        ViewMode = ViewMode switch { ViewMode.Edit => ViewMode.Split, ViewMode.Split => ViewMode.Preview, ViewMode.Preview => ViewMode.Write, _ => ViewMode.Edit };
     }
 }

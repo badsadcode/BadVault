@@ -41,6 +41,8 @@ public sealed class AppSettings
     public int HistoryMaxVersions { get; set; } = 100;
     public int HistoryMaxAgeDays { get; set; } = 90;
     public double PreviewFontSize { get; set; } = 15;
+    /// <summary>How notes open: Edit, Split, Preview or Write.</summary>
+    public string DefaultNoteView { get; set; } = "Split";
 
     // Layout
     public double SidebarWidth { get; set; } = 270;

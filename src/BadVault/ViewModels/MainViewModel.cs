@@ -1257,7 +1257,10 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Focus: Goal 500 Words", null, "\uE7C1", () => SetFocusGoal("Words:500"));
         Add("Focus: Goal 25 Minutes", null, "\uE916", () => SetFocusGoal("Minutes:25"));
         Add("Focus: No Goal", null, "\uE711", () => SetFocusGoal("None"));
-        Add("View: Markdown Edit / Split / Preview", "Ctrl+E", "\uE890", CycleViewMode);
+        Add("View: Markdown Edit / Split / Preview / Write", "Ctrl+E", "\uE890", CycleViewMode);
+        foreach (var mode in new[] { ViewMode.Edit, ViewMode.Split, ViewMode.Preview, ViewMode.Write })
+            Add($"View: {(mode == ViewMode.Write ? "Write (formatted editing)" : mode.ToString())}", null, mode == ViewMode.Write ? "\uE70F" : "\uE890",
+                () => { if (ActiveDocument is { IsMarkdown: true } d) d.ViewMode = mode; });
         Add("View: Explorer", "Ctrl+Shift+E", "\uE8B7", () => ShowPanel("Explorer"));
         Add("View: Tags", null, "\uE8EC", () => ShowPanel("Tags"));
         Add("View: Music Player", "Ctrl+Shift+M", "\uE8D6", () => ShowPanel("Music"));

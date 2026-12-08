@@ -185,6 +185,7 @@ public static class SmokeTest
             await SafeSavingChecks(window, vm, vaultDir);
             await DockingChecks(window, vm, vaultDir);
             await FocusChecks(window, vm, vaultDir);
+            await WriteChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -378,6 +379,61 @@ public static class SmokeTest
         Check(Math.Abs(window.ActualWidth - before.Width) < 2 && Math.Abs(window.Left - before.Left) < 2, "the window goes back to its size");
         vm.SetFocusGoalCommand.Execute("None");
         vm.Settings.FocusSoundtrack = false;
+    }
+
+    // ------------------------------------------------------------------ write mode (WYSIWYG)
+
+    private static async Task WriteChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("write mode");
+        var doc = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (doc is null) { Problems.Add("Write: couldn't open Welcome.md"); return; }
+        doc.ViewMode = ViewMode.Split;
+        await Settle(500);
+        if (doc.IsDirty) doc.Save();
+        string original = doc.Document.Text;
+
+        doc.ViewMode = ViewMode.Write;
+        var view = doc.Host as DocumentView;
+        for (int i = 0; i < 40 && view is { IsWriteReady: false }; i++) await Settle(250);
+        Check(view is { IsWriteReady: true }, "Write mode loads the note into the editor page");
+        await Settle(800);
+        Shot(window, "26-write");
+        if (view is null) return;
+
+        string? untouched = await view.WriteEvalAsync("bv.flush()");
+        Check(untouched == "null" && doc.Document.Text == original && !doc.IsDirty, "opening a note in Write mode changes nothing");
+
+        // Type at the start of the first block (the "Welcome to BadVault" heading).
+        Check(await view.WriteEvalAsync("bv.select('Welcome')") == "true", "the heading can be selected");
+        await view.WriteEvalAsync("bv.insertText('Smoke Welcome')");
+        await view.FlushWriteAsync();
+        int at = original.IndexOf("Welcome to BadVault", StringComparison.Ordinal);
+        string expected = original.Insert(at, "Smoke ");
+        Check(doc.Document.Text == expected, "typing in Write mode changes exactly that text in the Markdown");
+        Check(doc.IsDirty, "…and marks the note unsaved");
+        await Settle(600);
+        Shot(window, "27-write-edited");
+
+        // Ctrl+B goes to the page (bold), not to the window (toggle sidebar).
+        bool sidebar = vm.IsSidebarVisible;
+        Check(await view.WriteEvalAsync("bv.select('A vault is just a folder.')") == "true", "text can be selected in the page");
+        view.WriteCommand("bold");
+        await Settle(300);
+        await view.FlushWriteAsync();
+        Check(doc.Document.Text.Contains("**A vault is just a folder.**"), "the bold command wraps the selection in **");
+        Check(vm.IsSidebarVisible == sidebar, "formatting in Write mode leaves the sidebar alone");
+
+        // Undo in the source editor goes back, and the page follows.
+        while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
+        Check(doc.Document.Text == original && !doc.IsDirty, "undo returns to the saved note");
+        await Settle(800);
+        string? reloaded = await view.WriteEvalAsync("document.querySelector('.bv-write h1')?.textContent ?? ''");
+        Check(reloaded?.Contains("Welcome to BadVault") == true && reloaded?.Contains("Smoke") == false, $"the page follows changes made outside it ({reloaded})");
+
+        doc.ViewMode = ViewMode.Split;
+        await Settle(500);
+        Check(doc.Document.Text == original, "leaving Write mode leaves the text alone");
     }
 
     // ------------------------------------------------------------------ themes

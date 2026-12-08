@@ -1,0 +1,19 @@
+{
+  "name": "badvault-write",
+  "private": true,
+  "description": "BadVault's Write mode (WYSIWYG Markdown): Milkdown in WebView2. Built into src/BadVault/Assets/write.bundle.js.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "check": "node build.mjs --check"
+  },
+  "dependencies": {
+    "@milkdown/kit": "7.24.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1",
+    "vitest": "5.1.2"
+  }
+}
