@@ -56,3 +56,17 @@ public sealed partial class Toast : ObservableObject
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _isVisible;
 }
+
+/// <summary>An icon on one of the activity bars (left or right edge): one per docked panel.</summary>
+public sealed partial class PanelTab : ObservableObject
+{
+    public required string Id { get; init; }
+    public required string Title { get; init; }
+    public required string Glyph { get; init; }
+    public string? Shortcut { get; init; }
+    public string ToolTip => Shortcut is null ? Title : $"{Title} ({Shortcut})";
+
+    [ObservableProperty] private bool _isActive;
+    /// <summary>A small count on the icon (backlinks); 0 hides it.</summary>
+    [ObservableProperty] private int _badge;
+}

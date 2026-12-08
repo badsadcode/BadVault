@@ -101,6 +101,7 @@ public sealed partial class MusicViewModel : ObservableObject
     public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
     public string VolumeGlyph => IsMuted || Volume == 0 ? "\uE74F" : Volume < 0.33 ? "\uE993" : Volume < 0.66 ? "\uE994" : "\uE995";
     public bool HasTracks => Tracks.Count > 0;
+    public bool HasCurrentTrack => CurrentTrack is not null;
     public string NowPlayingText => CurrentTrack is null ? "Nothing playing" : CurrentTrack.Title;
 
     /// <summary>Raised when something worth a status-bar toast happens.</summary>
@@ -149,6 +150,7 @@ public sealed partial class MusicViewModel : ObservableObject
         if (newValue is not null) newValue.IsCurrent = true;
         _settings.LastTrack = newValue?.Path;
         OnPropertyChanged(nameof(NowPlayingText));
+        OnPropertyChanged(nameof(HasCurrentTrack));
         AlbumArt = newValue is null ? null : LoadAlbumArt(newValue.Path);
     }
 
@@ -323,6 +325,10 @@ public sealed partial class MusicViewModel : ObservableObject
         int i = CurrentTrack is null ? 0 : list.IndexOf(CurrentTrack);
         PlayTrack(list[(i - 1 + list.Count) % list.Count]);
     }
+
+    /// <summary>A random track from the (filtered) list, shuffle or not.</summary>
+    [RelayCommand]
+    public void PlayRandom() => PlayTrack(RandomTrack());
 
     [RelayCommand]
     private void CycleRepeat() => Repeat = Repeat switch

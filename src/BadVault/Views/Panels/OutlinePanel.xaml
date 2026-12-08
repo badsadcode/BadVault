@@ -1,0 +1,31 @@
+<p:PanelBase x:Class="BadVault.Views.Panels.OutlinePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:BadVault.Views.Panels"
+             xmlns:views="clr-namespace:BadVault.Views"
+             xmlns:controls="clr-namespace:BadVault.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <controls:PanelHeader PanelId="Outline" Title="OUTLINE"/>
+        <ListBox Grid.Row="1" ItemsSource="{Binding ActiveDocument.Outline}" MouseLeftButtonUp="OnOutlineClick">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="8,3"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="{Binding Indent, Converter={x:Static views:IndentConverter.Instance}}">
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="10" Foreground="{DynamicResource TextFaint}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="12.5"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="1" Text="Nothing to outline here." Margin="18" Foreground="{DynamicResource TextFaint}"
+                   Visibility="{Binding ActiveDocument.Outline.Count, Converter={StaticResource BoolToVisInv}, FallbackValue=Visible}"/>
+    </Grid>
+</p:PanelBase>

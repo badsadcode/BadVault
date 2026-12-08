@@ -1,0 +1,72 @@
+<UserControl x:Class="BadVault.Views.MiniPlayer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BadVault.Controls">
+    <!-- The bar along the bottom of the window while music plays (as in NoorMD 2.0). DataContext: the main view model. -->
+    <Border Height="52" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+        <Grid Margin="12,0,8,0" DataContext="{Binding Music}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>   <!-- who: art + title -->
+                <ColumnDefinition Width="Auto"/>   <!-- transport -->
+                <ColumnDefinition Width="*"/>      <!-- time + seek -->
+                <ColumnDefinition Width="Auto"/>   <!-- volume, panel, hide -->
+            </Grid.ColumnDefinitions>
+
+            <!-- Art + title: click to open the Music panel -->
+            <Button x:Name="Who" Style="{StaticResource FlatButton}" Padding="2" Margin="0,0,10,0" HorizontalContentAlignment="Left"
+                    ToolTip="Open the music player (Ctrl+Shift+M)"
+                    Command="{Binding DataContext.OpenMusicPanelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="36" Height="36" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource ArtGradient}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="15" Foreground="{DynamicResource ArtIcon}"/>
+                            <Border CornerRadius="8">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding AlbumArt}" Stretch="UniformToFill"/>
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <StackPanel x:Name="WhoText" Margin="10,0,0,0" VerticalAlignment="Center" Width="230">
+                        <TextBlock Text="{Binding NowPlayingText}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Text}"/>
+                        <TextBlock Text="{Binding CurrentTrack.Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextDim}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton x:Name="ShuffleBtn" Style="{StaticResource IconToggle}" Content="&#xE8B1;" ToolTip="Shuffle" IsChecked="{Binding Shuffle}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" ToolTip="Previous (Ctrl+Alt+←)" Margin="2,0"/>
+                <Button Style="{StaticResource PlayButton}" Content="{Binding PlayGlyph}" Width="34" Height="34" FontSize="13"
+                        Command="{Binding TogglePlayCommand}" ToolTip="Play / pause (Ctrl+Alt+Space)"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE893;" Command="{Binding NextCommand}" ToolTip="Next (Ctrl+Alt+→)" Margin="2,0"/>
+                <Button x:Name="RandomBtn" Style="{StaticResource IconButton}" Content="&#xE945;" Command="{Binding PlayRandomCommand}" ToolTip="Surprise me: a random track"/>
+            </StackPanel>
+
+            <Grid x:Name="SeekRow" Grid.Column="2" Margin="14,0" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                           VerticalAlignment="Center" MinWidth="34" TextAlignment="Right"/>
+                <controls:SeekSlider Grid.Column="1" Margin="10,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}"
+                                     IsUserSeeking="{Binding IsUserSeeking}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Duration, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                           VerticalAlignment="Center" MinWidth="34"/>
+            </Grid>
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}" ToolTip="Mute"/>
+                <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="1" Value="{Binding Volume}" VerticalAlignment="Center" Margin="2,0,8,0"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8D6;" ToolTip="Open the music player (Ctrl+Shift+M)"
+                        Command="{Binding DataContext.OpenMusicPanelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="10" ToolTip="Hide the mini player (the music keeps playing; ♫ in the status bar brings it back)"
+                        Command="{Binding DataContext.ToggleMiniPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

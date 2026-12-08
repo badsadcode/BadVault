@@ -1,0 +1,35 @@
+<p:PanelBase x:Class="BadVault.Views.Panels.LinksPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:BadVault.Views.Panels"
+             xmlns:vm="clr-namespace:BadVault.ViewModels"
+             xmlns:controls="clr-namespace:BadVault.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <controls:PanelHeader PanelId="Links" Title="LINKS"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionHeader}" Margin="14,4,14,6">
+                    <Run Text="BACKLINKS"/><Run Text="{Binding Backlinks.Count, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource Accent}"/>
+                </TextBlock>
+                <ListBox ItemsSource="{Binding Backlinks}" ItemTemplate="{StaticResource NoteLinkTemplate}" MouseLeftButtonUp="OnNoteLinkClick"
+                         PreviewMouseWheel="BubbleWheel"/>
+                <TextBlock Text="No notes link here yet." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
+                           Visibility="{Binding Backlinks.Count, Converter={StaticResource BoolToVisInv}}"/>
+                <TextBlock Style="{StaticResource SectionHeader}" Text="OUTGOING LINKS"/>
+                <ListBox ItemsSource="{Binding OutgoingLinks}" MouseLeftButtonUp="OnOutgoingLinkClick" PreviewMouseWheel="BubbleWheel">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NoteLink}">
+                            <TextBlock Text="{Binding Context}" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="Link notes with [[Note name]]." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
+                           Visibility="{Binding OutgoingLinks.Count, Converter={StaticResource BoolToVisInv}}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</p:PanelBase>

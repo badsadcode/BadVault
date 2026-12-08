@@ -41,11 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
     public List<PaletteCommand> Commands { get; } = new();
 
     [ObservableProperty] private DocumentViewModel? _activeDocument;
-    [ObservableProperty] private string _activePanel;
-    [ObservableProperty] private bool _isSidebarVisible;
-    [ObservableProperty] private bool _isRightPanelVisible;
     [ObservableProperty] private bool _isZenMode;
-    [ObservableProperty] private string _rightPanelTab = "Outline";
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private bool _searchMatchCase;
     [ObservableProperty] private bool _searchRegex;
@@ -65,12 +61,16 @@ public sealed partial class MainViewModel : ObservableObject
         Renderer = new MarkdownRenderer(Vault);
         Music = new MusicViewModel(settings);
         Music.Notify += ShowToast;
+        Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.HasCurrentTrack)) NotifyMiniPlayer(); };
         ApplyHistorySettings();
         ThemeService.Changed += OnThemeChanged;
 
-        _activePanel = settings.ActivePanel;
-        _isSidebarVisible = settings.SidebarVisible;
-        _isRightPanelVisible = settings.RightPanelVisible;
+        Layout = PanelLayout.FromState(settings.Panels
+            ?? PanelLayout.Migrate(settings.ActivePanel, settings.SidebarVisible, settings.RightPanelVisible, null));
+        PanelTabs = PanelLayout.AllPanels.ToDictionary(id => id, MakePanelTab);
+        Layout.Changed += OnLayoutChanged;
+        Backlinks.CollectionChanged += (_, _) => PanelTabs["Links"].Badge = Backlinks.Count;
+        RebuildPanelTabs();
         foreach (var v in settings.RecentVaults) RecentVaults.Add(v);
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
@@ -103,15 +103,75 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshLinks();
     }
 
-    partial void OnActivePanelChanged(string value)
+    // ================================================================== docked panels
+
+    /// <summary>Which panel sits where. The main window moves the controls; this just keeps the facts.</summary>
+    public PanelLayout Layout { get; }
+    public IReadOnlyDictionary<string, PanelTab> PanelTabs { get; }
+    public ObservableCollection<PanelTab> LeftPanels { get; } = new();
+    public ObservableCollection<PanelTab> RightPanels { get; } = new();
+
+    public bool HasLeftPanels => LeftPanels.Count > 0;
+    public bool HasRightPanels => RightPanels.Count > 0;
+
+    /// <summary>View menu checkboxes. "Sidebar" is the left side, the right panel is the right side.</summary>
+    public bool IsSidebarVisible
     {
-        Settings.ActivePanel = value;
-        if (!IsSidebarVisible) IsSidebarVisible = true;
-        if (value == "Tags") RefreshTags();
+        get => Layout.IsOpen(DockSide.Left);
+        set => Layout.SetSideOpen(DockSide.Left, value);
     }
 
-    partial void OnIsSidebarVisibleChanged(bool value) => Settings.SidebarVisible = value;
-    partial void OnIsRightPanelVisibleChanged(bool value) => Settings.RightPanelVisible = value;
+    public bool IsRightPanelVisible
+    {
+        get => Layout.IsOpen(DockSide.Right);
+        set => Layout.SetSideOpen(DockSide.Right, value);
+    }
+
+    private static PanelTab MakePanelTab(string id) => id switch
+    {
+        "Explorer" => new PanelTab { Id = id, Title = "Explorer", Glyph = "\uE8B7", Shortcut = "Ctrl+Shift+E" },
+        "Search" => new PanelTab { Id = id, Title = "Search", Glyph = "\uE721", Shortcut = "Ctrl+Shift+F" },
+        "Tags" => new PanelTab { Id = id, Title = "Tags", Glyph = "\uE8EC" },
+        "Music" => new PanelTab { Id = id, Title = "Music", Glyph = "\uE8D6", Shortcut = "Ctrl+Shift+M" },
+        "Outline" => new PanelTab { Id = id, Title = "Outline", Glyph = "\uE8FD" },
+        "Links" => new PanelTab { Id = id, Title = "Links", Glyph = "\uE71B" },
+        _ => new PanelTab { Id = id, Title = id, Glyph = "\uE8A5" },
+    };
+
+    private void OnLayoutChanged()
+    {
+        Settings.Panels = Layout.ToState();
+        RebuildPanelTabs();
+        OnPropertyChanged(nameof(IsSidebarVisible));
+        OnPropertyChanged(nameof(IsRightPanelVisible));
+        if (Layout.IsVisible("Tags")) RefreshTags();
+    }
+
+    private void RebuildPanelTabs()
+    {
+        Sync(LeftPanels, DockSide.Left);
+        Sync(RightPanels, DockSide.Right);
+        foreach (var tab in PanelTabs.Values) tab.IsActive = Layout.IsVisible(tab.Id) && Layout.SideOf(tab.Id) != DockSide.Floating;
+        OnPropertyChanged(nameof(HasLeftPanels));
+        OnPropertyChanged(nameof(HasRightPanels));
+
+        void Sync(ObservableCollection<PanelTab> list, DockSide side)
+        {
+            var want = Layout.PanelsOn(side).Select(id => PanelTabs[id]).ToList();
+            if (want.SequenceEqual(list)) return;
+            list.Clear();
+            foreach (var t in want) list.Add(t);
+        }
+    }
+
+    /// <summary>Dock a panel on the left or right, or pop it out into its own window.</summary>
+    public void MovePanel(string panel, DockSide side)
+    {
+        Layout.Move(panel, side);
+        string where = side switch { DockSide.Left => "the left", DockSide.Right => "the right", _ => "its own window" };
+        ShowToast($"{PanelTabs[panel].Title} moved to {where}");
+    }
+
     partial void OnSearchQueryChanged(string value) { _searchDebounce.Stop(); _searchDebounce.Start(); }
     partial void OnSearchMatchCaseChanged(bool value) { _searchDebounce.Stop(); _searchDebounce.Start(); }
     partial void OnSearchRegexChanged(bool value) { _searchDebounce.Stop(); _searchDebounce.Start(); }
@@ -226,7 +286,7 @@ public sealed partial class MainViewModel : ObservableObject
             else doc.ReloadIfChangedOnDisk();
         }
         RefreshLinks();
-        if (ActivePanel == "Tags") RefreshTags();
+        if (Layout.IsVisible("Tags")) RefreshTags();
     }
 
     public void OnNoteSaved(string path, string text)
@@ -427,7 +487,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void OpenTag(string tag)
     {
         RefreshTags();
-        ActivePanel = "Tags";
+        Layout.Show("Tags");
         SelectedTag = Tags.FirstOrDefault(t => t.Name.Equals(tag, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -769,21 +829,47 @@ public sealed partial class MainViewModel : ObservableObject
     // ================================================================== layout
 
     [RelayCommand]
-    private void ShowPanel(string panel)
-    {
-        if (ActivePanel == panel && IsSidebarVisible) { IsSidebarVisible = false; return; }
-        ActivePanel = panel;
-        IsSidebarVisible = true;
-    }
+    private void ShowPanel(string panel) => Layout.Toggle(panel);
 
     [RelayCommand]
-    private void ToggleSidebar() => IsSidebarVisible = !IsSidebarVisible;
+    private void ToggleSidebar() => Layout.ToggleSide(DockSide.Left);
 
     [RelayCommand]
-    private void ToggleRightPanel() => IsRightPanelVisible = !IsRightPanelVisible;
+    private void ToggleRightPanel() => Layout.ToggleSide(DockSide.Right);
 
     [RelayCommand]
     private void ToggleZen() => IsZenMode = !IsZenMode;
+
+    partial void OnIsZenModeChanged(bool value) => NotifyMiniPlayer();
+
+    // ================================================================== mini player
+
+    /// <summary>The bar along the bottom: shown once something is playing, unless you hid it (or Zen hides it).</summary>
+    public bool IsMiniPlayerVisible => Music.HasCurrentTrack && !Settings.MiniPlayerHidden && !IsZenMode;
+
+    /// <summary>The View menu tick: on unless you hid it.</summary>
+    public bool IsMiniPlayerEnabled => !Settings.MiniPlayerHidden;
+
+    /// <summary>The little ♫ in the status bar that brings the hidden mini player back.</summary>
+    public bool IsMiniPlayerHidden => Music.HasCurrentTrack && Settings.MiniPlayerHidden;
+
+    /// <summary>Show the Music panel wherever it lives (the mini player's title and ♫ do this).</summary>
+    [RelayCommand]
+    private void OpenMusicPanel() => Layout.Show("Music");
+
+    [RelayCommand]
+    private void ToggleMiniPlayer()
+    {
+        Settings.MiniPlayerHidden = !Settings.MiniPlayerHidden;
+        NotifyMiniPlayer();
+    }
+
+    private void NotifyMiniPlayer()
+    {
+        OnPropertyChanged(nameof(IsMiniPlayerVisible));
+        OnPropertyChanged(nameof(IsMiniPlayerHidden));
+        OnPropertyChanged(nameof(IsMiniPlayerEnabled));
+    }
 
     [RelayCommand]
     private void CycleViewMode() => ActiveDocument?.CycleViewModeCommand.Execute(null);
@@ -848,8 +934,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void SearchInVault(string? text)
     {
-        ActivePanel = "Search";
-        IsSidebarVisible = true;
+        Layout.Show("Search");
         if (!string.IsNullOrEmpty(text)) SearchQuery = text;
         FocusSearchRequested?.Invoke();
     }
@@ -1054,12 +1139,22 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Edit: Insert Template…", null, "\uE8A5", () => PaletteRequested?.Invoke("template"));
         Add("Search: Search in Vault", "Ctrl+Shift+F", "\uE721", () => SearchInVault(null));
         Add("View: Toggle Sidebar", "Ctrl+B", "\uE700", ToggleSidebar);
-        Add("View: Toggle Right Panel (Outline & Links)", "Ctrl+Shift+B", "\uE8A0", ToggleRightPanel);
+        Add("View: Toggle Right Panel", "Ctrl+Shift+B", "\uE8A0", ToggleRightPanel);
         Add("View: Zen Mode", "F11", "\uE740", ToggleZen);
         Add("View: Markdown Edit / Split / Preview", "Ctrl+E", "\uE890", CycleViewMode);
         Add("View: Explorer", "Ctrl+Shift+E", "\uE8B7", () => ShowPanel("Explorer"));
         Add("View: Tags", null, "\uE8EC", () => ShowPanel("Tags"));
         Add("View: Music Player", "Ctrl+Shift+M", "\uE8D6", () => ShowPanel("Music"));
+        Add("View: Outline", null, "\uE8FD", () => Layout.Show("Outline"));
+        Add("View: Links", null, "\uE71B", () => Layout.Show("Links"));
+        Add("View: Mini Player", null, "\uE8D6", ToggleMiniPlayer);
+        foreach (var id in PanelLayout.AllPanels)
+        {
+            string panel = id, title = PanelTabs[id].Title;
+            Add($"Panel: Move {title} to the Left", null, "\uE72B", () => MovePanel(panel, DockSide.Left));
+            Add($"Panel: Move {title} to the Right", null, "\uE72A", () => MovePanel(panel, DockSide.Right));
+            Add($"Panel: Pop Out {title}", null, "\uE8A7", () => MovePanel(panel, DockSide.Floating));
+        }
         Add("Music: Play / Pause", "Ctrl+Alt+Space", "\uE768", Music.TogglePlay);
         Add("Music: Next Track", "Ctrl+Alt+Right", "\uE893", Music.Next);
         Add("Music: Previous Track", "Ctrl+Alt+Left", "\uE892", Music.Previous);

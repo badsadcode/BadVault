@@ -71,13 +71,19 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
 - mp3, wav, wma, m4a/aac, flac (anything Windows Media Foundation can decode).
 - Album art and tags via TagLib, shuffle, repeat off/all/one, seek, volume/mute, filter.
-- Mini player with animated equalizer in the status bar; media keys work while the app is focused.
+- **Mini player** along the bottom of the window once something plays: art, title, shuffle / previous / play /
+  next / random, seek, volume. ✕ hides it (the music keeps going) and ♫ in the status bar brings it back.
+  Media keys work while the app is focused.
 
 ### ⚡ Quality of life
 - **Command palette** `Ctrl+P` (files), `Ctrl+Shift+P` (commands). Prefixes: `>` commands, `#` tags, `@` symbols in file, `:` line, `!` music.
 - Tabs keep their own undo, scroll, folding and preview. Middle-click closes. `Ctrl+Tab` cycles. `Ctrl+Shift+T` reopens.
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
-- Zen mode (`F11`), collapsible sidebar (`Ctrl+B`) and right panel (`Ctrl+Shift+B`).
+- **Dockable panels.** Explorer, Search, Tags, Music, Outline and Links can each sit on the left, on the right,
+  or in their own window. Drag a panel by its title (drop it on either half of the window, or outside to pop it
+  out), or use its ⋯ menu or right-click its icon. Close a pop-out and it docks back where it came from.
+  Each side has its own icon bar; the layout is remembered.
+- Zen mode (`F11`), collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
 - **Themes**: Night, Daylight, Ember, Frost and High Contrast, switched live (View → Theme, the palette, or Settings),
   plus any accent colour. One theme file colours the UI, the code editor and the Markdown preview together.
@@ -136,7 +142,10 @@ src/BadVault/
     Highlighters.cs          bracket match + occurrence highlight
     OutlineProvider.cs       outline panel symbols
   ViewModels/                MVVM (CommunityToolkit.Mvvm): Main, Document, Music, CommandPalette, …
-  Views/                     MainWindow, DocumentView (editor + WebView2), dialogs, palette
+  Views/                     MainWindow, DocumentView (editor + WebView2), dialogs, palette, MiniPlayer
+  Views/Panels/              the side panels (one UserControl each; moved around, never re-created)
+  Views/DockManager.cs       puts panels where Services/PanelLayout.cs says: left, right or a PanelWindow
+  Controls/PanelHeader.cs    every panel's title row: ⋯ menu, drag to move
 SampleVault/                 try-me vault
 ```
 

@@ -45,9 +45,13 @@ public sealed class AppSettings
     // Layout
     public double SidebarWidth { get; set; } = 270;
     public double RightPanelWidth { get; set; } = 250;
+    /// <summary>Which panel is docked where (left, right, popped out). Null until first saved: then the three
+    /// older fields below are read once to keep people's layout.</summary>
+    public PanelLayoutState? Panels { get; set; }
     public bool SidebarVisible { get; set; } = true;
     public bool RightPanelVisible { get; set; } = true;
     public string ActivePanel { get; set; } = "Explorer";
+    public bool MiniPlayerHidden { get; set; }
 
     // Window
     public double WindowLeft { get; set; } = double.NaN;

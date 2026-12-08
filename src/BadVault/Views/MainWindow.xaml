@@ -138,14 +138,6 @@
             </Setter>
         </Style>
 
-        <!-- Panel header: "EXPLORER" + action buttons -->
-        <Style x:Key="PanelTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
         <!-- Animated "equalizer" bars shown while music plays -->
         <Storyboard x:Key="EqualizerAnim" RepeatBehavior="Forever">
             <DoubleAnimation Storyboard.TargetName="Bar1" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
@@ -156,13 +148,6 @@
                              From="0.5" To="0.9" Duration="0:0:0.55" AutoReverse="True"/>
         </Storyboard>
 
-        <DataTemplate x:Key="NoteLinkTemplate" DataType="{x:Type vm:NoteLink}">
-            <StackPanel>
-                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding Context}" Foreground="{DynamicResource TextFaint}" FontSize="11.5" TextTrimming="CharacterEllipsis"
-                           Visibility="{Binding Context, Converter={StaticResource BoolToVis}}"/>
-            </StackPanel>
-        </DataTemplate>
     </Window.Resources>
 
     <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
@@ -170,6 +155,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="38"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="26"/>
             </Grid.RowDefinitions>
 
@@ -237,8 +223,12 @@
                         <MenuItem Header="Tags" Tag="&#xE8EC;" Command="{Binding ShowPanelCommand}" CommandParameter="Tags"/>
                         <MenuItem Header="Music" Tag="&#xE8D6;" InputGestureText="Ctrl+Shift+M" Command="{Binding ShowPanelCommand}" CommandParameter="Music"/>
                         <Separator/>
-                        <MenuItem Header="Sidebar" InputGestureText="Ctrl+B" IsCheckable="True" IsChecked="{Binding IsSidebarVisible}"/>
-                        <MenuItem Header="Outline &amp; links panel" InputGestureText="Ctrl+Shift+B" IsCheckable="True" IsChecked="{Binding IsRightPanelVisible}"/>
+                        <MenuItem Header="Outline" Tag="&#xE8FD;" Command="{Binding ShowPanelCommand}" CommandParameter="Outline"/>
+                        <MenuItem Header="Links" Tag="&#xE71B;" Command="{Binding ShowPanelCommand}" CommandParameter="Links"/>
+                        <Separator/>
+                        <MenuItem Header="Left side" InputGestureText="Ctrl+B" IsCheckable="True" IsChecked="{Binding IsSidebarVisible}"/>
+                        <MenuItem Header="Right side" InputGestureText="Ctrl+Shift+B" IsCheckable="True" IsChecked="{Binding IsRightPanelVisible}"/>
+                        <MenuItem Header="Mini player" IsChecked="{Binding IsMiniPlayerEnabled, Mode=OneWay}" Command="{Binding ToggleMiniPlayerCommand}"/>
                         <MenuItem Header="Zen mode" InputGestureText="F11" IsCheckable="True" IsChecked="{Binding IsZenMode}"/>
                         <Separator/>
                         <MenuItem Header="Markdown: edit / split / preview" Tag="&#xE890;" InputGestureText="Ctrl+E" Command="{Binding CycleViewModeCommand}"/>
@@ -282,7 +272,8 @@
             </Grid>
 
             <!-- ================================================= MAIN AREA -->
-            <Grid Grid.Row="1">
+            <!-- Side panels live in LeftHost / RightHost (or their own windows); the DockManager moves them. -->
+            <Grid x:Name="MainArea" Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="ActivityColumn" Width="48"/>
                     <ColumnDefinition x:Name="SidebarColumn" Width="270" MinWidth="0"/>
@@ -290,24 +281,20 @@
                     <ColumnDefinition Width="*" MinWidth="300"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition x:Name="RightColumn" Width="250" MinWidth="0"/>
+                    <ColumnDefinition x:Name="RightActivityColumn" Width="48"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- ===== Activity bar ===== -->
+                <!-- ===== Left activity bar: one icon per panel docked on the left ===== -->
                 <Grid x:Name="ActivityBar" Background="{DynamicResource Bg0}">
-                    <StackPanel>
-                        <RadioButton Style="{StaticResource ActivityButton}" Content="&#xE8B7;" ToolTip="Explorer (Ctrl+Shift+E)" GroupName="Activity"
-                                     IsChecked="{Binding ActivePanel, Converter={StaticResource EqualsToBool}, ConverterParameter=Explorer, Mode=OneWay}"
-                                     Command="{Binding ShowPanelCommand}" CommandParameter="Explorer"/>
-                        <RadioButton Style="{StaticResource ActivityButton}" Content="&#xE721;" ToolTip="Search (Ctrl+Shift+F)" GroupName="Activity"
-                                     IsChecked="{Binding ActivePanel, Converter={StaticResource EqualsToBool}, ConverterParameter=Search, Mode=OneWay}"
-                                     Command="{Binding ShowPanelCommand}" CommandParameter="Search"/>
-                        <RadioButton Style="{StaticResource ActivityButton}" Content="&#xE8EC;" ToolTip="Tags" GroupName="Activity"
-                                     IsChecked="{Binding ActivePanel, Converter={StaticResource EqualsToBool}, ConverterParameter=Tags, Mode=OneWay}"
-                                     Command="{Binding ShowPanelCommand}" CommandParameter="Tags"/>
-                        <RadioButton Style="{StaticResource ActivityButton}" Content="&#xE8D6;" ToolTip="Music (Ctrl+Shift+M)" GroupName="Activity"
-                                     IsChecked="{Binding ActivePanel, Converter={StaticResource EqualsToBool}, ConverterParameter=Music, Mode=OneWay}"
-                                     Command="{Binding ShowPanelCommand}" CommandParameter="Music"/>
-                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding LeftPanels}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PanelTab}">
+                                <Button Style="{StaticResource ActivityTab}" Tag="Left"
+                                        Command="{Binding DataContext.ShowPanelCommand, ElementName=Root}" CommandParameter="{Binding Id}"
+                                        PreviewMouseRightButtonUp="OnActivityRightClick"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <StackPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                         <Button Style="{StaticResource IconButton}" Content="&#xE787;" FontSize="17" Width="48" Height="44"
                                 ToolTip="Today's daily note (Ctrl+Shift+D)" Command="{Binding OpenDailyNoteCommand}"/>
@@ -316,258 +303,10 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- ===== Sidebar ===== -->
+                <!-- ===== Left side ===== -->
                 <Border x:Name="Sidebar" Grid.Column="1" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
-                    <Grid>
-                        <!-- EXPLORER -->
-                        <Grid Visibility="{Binding ActivePanel, Converter={StaticResource EqualsToVis}, ConverterParameter=Explorer}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Grid Margin="14,0,6,0">
-                                <TextBlock Style="{StaticResource PanelTitle}" Text="{Binding VaultName}" TextTrimming="CharacterEllipsis" Margin="0,0,120,0"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding HasVault, Converter={StaticResource BoolToVis}}">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE70B;" ToolTip="New note (Ctrl+N)" Command="{Binding NewNoteCommand}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8A5;" ToolTip="New file (Ctrl+Shift+N)" Command="{Binding NewFileCommand}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="New folder" Command="{Binding NewFolderCommand}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8C4;" ToolTip="Collapse all" Click="OnCollapseAll"/>
-                                </StackPanel>
-                            </Grid>
-                            <TreeView x:Name="FileTree" Grid.Row="1" ItemsSource="{Binding RootNodes}" Padding="0,0,0,12"
-                                      SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseLeftButtonUp="OnTreeClick" KeyDown="OnTreeKeyDown"
-                                      Tag="{Binding}">
-                                <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate DataType="{x:Type vm:FileNodeViewModel}" ItemsSource="{Binding Children}">
-                                        <Grid Background="Transparent" Tag="{Binding DataContext, ElementName=Root}">
-                                            <Grid.ContextMenu>
-                                                <ContextMenu>
-                                                    <MenuItem Header="New note here" Tag="&#xE70B;"
-                                                              Command="{Binding PlacementTarget.Tag.NewNoteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <MenuItem Header="New file here" Tag="&#xE8A5;"
-                                                              Command="{Binding PlacementTarget.Tag.NewFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <MenuItem Header="New folder here" Tag="&#xE8F4;"
-                                                              Command="{Binding PlacementTarget.Tag.NewFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <Separator/>
-                                                    <MenuItem Header="Rename" Tag="&#xE8AC;" InputGestureText="F2"
-                                                              Command="{Binding PlacementTarget.Tag.RenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <MenuItem Header="Delete" Tag="&#xE74D;" InputGestureText="Del"
-                                                              Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <Separator/>
-                                                    <MenuItem Header="Copy path" Tag="&#xE8C8;"
-                                                              Command="{Binding PlacementTarget.Tag.CopyPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <MenuItem Header="Copy wiki link" Tag="&#xE71B;"
-                                                              Command="{Binding PlacementTarget.Tag.CopyWikiLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                    <MenuItem Header="Reveal in Explorer" Tag="&#xE838;"
-                                                              Command="{Binding PlacementTarget.Tag.RevealInExplorerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                </ContextMenu>
-                                            </Grid.ContextMenu>
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding GlyphBrush}" FontSize="13" Margin="0,0,8,0"/>
-                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                        </Grid>
-                                    </HierarchicalDataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-                            <!-- No vault yet -->
-                            <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasVault, Converter={StaticResource BoolToVisInv}}">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="36" Foreground="{DynamicResource AccentDim}"/>
-                                <TextBlock Text="No vault open" HorizontalAlignment="Center" Margin="0,12,0,4" FontWeight="SemiBold"/>
-                                <TextBlock Text="Any folder can be a vault: notes, scripts, the lot." TextWrapping="Wrap" TextAlignment="Center"
-                                           Foreground="{DynamicResource TextDim}" FontSize="12"/>
-                                <Button Style="{StaticResource AccentButton}" Content="Open folder" Margin="0,16,0,0" HorizontalAlignment="Center"
-                                        Command="{Binding OpenVaultCommand}"/>
-                            </StackPanel>
-                            <TextBlock Grid.Row="1" Text="Indexing vault…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}"
-                                       Visibility="{Binding IsLoadingVault, Converter={StaticResource BoolToVis}}"/>
-                        </Grid>
-
-                        <!-- SEARCH -->
-                        <Grid Visibility="{Binding ActivePanel, Converter={StaticResource EqualsToVis}, ConverterParameter=Search}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Style="{StaticResource PanelTitle}" Text="SEARCH" Margin="14,0"/>
-                            <Grid Grid.Row="1" Margin="10,0,10,0">
-                                <TextBox x:Name="SearchBox" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Tag="Search the vault" Padding="8,6,62,6"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,3,0">
-                                    <ToggleButton Style="{StaticResource IconToggle}" Width="26" Height="24" FontFamily="{StaticResource UiFont}" FontSize="11.5"
-                                                  Content="Aa" ToolTip="Match case" IsChecked="{Binding SearchMatchCase}"/>
-                                    <ToggleButton Style="{StaticResource IconToggle}" Width="26" Height="24" FontFamily="{StaticResource CodeFont}" FontSize="11.5"
-                                                  Content=".*" ToolTip="Regular expression" IsChecked="{Binding SearchRegex}"/>
-                                </StackPanel>
-                            </Grid>
-                            <TextBlock Grid.Row="2" Text="{Binding SearchSummary}" Margin="14,8,14,4" FontSize="11.5" Foreground="{DynamicResource TextFaint}"/>
-                            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding SearchResults}" Margin="0,0,0,12">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:SearchFileGroup}">
-                                            <StackPanel Margin="0,4,0,2">
-                                                <Grid Margin="14,2,14,2">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
-                                                        <TextBlock Text="{Binding Folder}" Margin="8,0,0,0" FontSize="11.5" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                    <Border HorizontalAlignment="Right" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="6,0">
-                                                        <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource TextDim}"/>
-                                                    </Border>
-                                                </Grid>
-                                                <ItemsControl ItemsSource="{Binding Hits}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="{x:Type vm:SearchHit}">
-                                                            <Button Style="{StaticResource FlatButton}" HorizontalContentAlignment="Stretch" Padding="24,3,10,3" Margin="6,0"
-                                                                    Command="{Binding DataContext.OpenSearchHitCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                                <TextBlock TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource TextDim}">
-                                                                    <Run Text="{Binding Before, Mode=OneWay}"/><Run Text="{Binding Match, Mode=OneWay}" Background="{DynamicResource SearchMatch}" Foreground="{DynamicResource Text}"/><Run Text="{Binding After, Mode=OneWay}"/>
-                                                                </TextBlock>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-
-                        <!-- TAGS -->
-                        <Grid Visibility="{Binding ActivePanel, Converter={StaticResource EqualsToVis}, ConverterParameter=Tags}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="*"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Style="{StaticResource PanelTitle}" Text="TAGS" Margin="14,0"/>
-                            <ListBox Grid.Row="1" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:TagItem}">
-                                        <Grid>
-                                            <TextBlock Foreground="{DynamicResource HashtagBrush}"><Run Text="#"/><Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
-                                            <Border HorizontalAlignment="Right" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="7,0">
-                                                <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource TextDim}"/>
-                                            </Border>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock Grid.Row="1" Text="No #tags yet. Write #something in a note." Margin="20" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextFaint}" Visibility="{Binding Tags.Count, Converter={StaticResource BoolToVisInv}}"/>
-                            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-                                <TextBlock Style="{StaticResource SectionHeader}" Text="{Binding SelectedTag.Name, StringFormat='NOTES TAGGED #{0}', FallbackValue='SELECT A TAG'}"/>
-                            </Border>
-                            <ListBox Grid.Row="3" ItemsSource="{Binding TaggedNotes}" ItemTemplate="{StaticResource NoteLinkTemplate}"
-                                     MouseLeftButtonUp="OnNoteLinkClick"/>
-                        </Grid>
-
-                        <!-- MUSIC -->
-                        <!-- Visibility reads the window's view model; this Grid's own DataContext is the music VM. -->
-                        <Grid Visibility="{Binding DataContext.ActivePanel, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=Music}" DataContext="{Binding Music}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="40"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Grid Margin="14,0,6,0">
-                                <TextBlock Style="{StaticResource PanelTitle}" Text="MUSIC"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="Add music folder" Command="{Binding OpenFolderCommand}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="Add files" Command="{Binding AddFilesCommand}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Clear playlist" Command="{Binding ClearPlaylistCommand}"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- Now playing card -->
-                            <StackPanel Grid.Row="1" Margin="18,4,18,10">
-                                <Border Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}" MaxHeight="230" CornerRadius="14"
-                                        ClipToBounds="True" Background="{DynamicResource ArtGradient}">
-                                    <Grid>
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="56" Foreground="{DynamicResource ArtIcon}"/>
-                                        <Border CornerRadius="14">
-                                            <Border.Background>
-                                                <ImageBrush ImageSource="{Binding AlbumArt}" Stretch="UniformToFill"/>
-                                            </Border.Background>
-                                        </Border>
-                                    </Grid>
-                                </Border>
-                                <TextBlock Text="{Binding NowPlayingText}" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding CurrentTrack.Subtitle}" Foreground="{DynamicResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                <controls:SeekSlider Margin="0,12,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}"
-                                                     IsUserSeeking="{Binding IsUserSeeking}"/>
-                                <Grid>
-                                    <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
-                                    <TextBlock Text="{Binding Duration, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Grid Margin="0,6,0,0">
-                                    <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE8B1;" ToolTip="Shuffle" HorizontalAlignment="Left"
-                                                  IsChecked="{Binding Shuffle}"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE892;" FontSize="15" Width="36" Height="36" Command="{Binding PreviousCommand}" ToolTip="Previous"/>
-                                        <Button Style="{StaticResource PlayButton}" Content="{Binding PlayGlyph}" Margin="10,0" Command="{Binding TogglePlayCommand}" ToolTip="Play / pause"/>
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE893;" FontSize="15" Width="36" Height="36" Command="{Binding NextCommand}" ToolTip="Next"/>
-                                    </StackPanel>
-                                    <ToggleButton Style="{StaticResource IconToggle}" Content="{Binding RepeatGlyph}" ToolTip="Repeat: off / all / one" HorizontalAlignment="Right"
-                                                  IsChecked="{Binding IsRepeatOn, Mode=OneWay}" Command="{Binding CycleRepeatCommand}"/>
-                                </Grid>
-                                <Grid Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}" ToolTip="Mute"/>
-                                    <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="4,0,0,0"/>
-                                </Grid>
-                            </StackPanel>
-
-                            <TextBox Grid.Row="2" Margin="10,0,10,6" Tag="Filter tracks" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
-                                     Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}"/>
-
-                            <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding TracksView}" MouseDoubleClick="OnTrackDoubleClick"
-                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" KeyDown="OnTrackKeyDown">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:TrackViewModel}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="18"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock x:Name="Playing" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="9" Foreground="{DynamicResource Accent}"
-                                                       HorizontalAlignment="Left" Visibility="Hidden"/>
-                                            <StackPanel Grid.Column="1">
-                                                <TextBlock x:Name="TrackTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"
-                                                           Visibility="{Binding Subtitle, Converter={StaticResource BoolToVis}}"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
-                                                       Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                        </Grid>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                <Setter TargetName="Playing" Property="Visibility" Value="Visible"/>
-                                                <Setter TargetName="TrackTitle" Property="Foreground" Value="{DynamicResource Accent}"/>
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVisInv}}">
-                                <TextBlock Text="No music yet 🎧" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                                <TextBlock Text="Add a folder and BadVault will remember it. Drag audio files onto the window works too."
-                                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
-                                <Button Style="{StaticResource AccentButton}" Content="Add music folder" Margin="0,14,0,0" HorizontalAlignment="Center"
-                                        Command="{Binding OpenFolderCommand}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
+                    <ContentControl x:Name="LeftHost" Focusable="False"/>
                 </Border>
-
                 <GridSplitter x:Name="SidebarSplitter" Grid.Column="2" Width="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
 
                 <!-- ===== Editor area ===== -->
@@ -692,70 +431,48 @@
 
                 <GridSplitter x:Name="RightSplitter" Grid.Column="4" Width="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
 
-                <!-- ===== Right panel: outline + links ===== -->
+                <!-- ===== Right side ===== -->
                 <Border x:Name="RightPanel" Grid.Column="5" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="40"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Border Background="{DynamicResource Bg0}" CornerRadius="6" Padding="2" Margin="10,6" HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource SegmentButton}" Content="Outline" GroupName="RightTab"
-                                             IsChecked="{Binding RightPanelTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Outline}"/>
-                                <RadioButton Style="{StaticResource SegmentButton}" GroupName="RightTab"
-                                             IsChecked="{Binding RightPanelTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Links}">
-                                    <TextBlock><Run Text="Links "/><Run Text="{Binding Backlinks.Count, Mode=OneWay}" Foreground="{DynamicResource Accent}"/></TextBlock>
-                                </RadioButton>
-                            </StackPanel>
-                        </Border>
+                    <ContentControl x:Name="RightHost" Focusable="False"/>
+                </Border>
 
-                        <Grid Grid.Row="1" Visibility="{Binding RightPanelTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Outline}">
-                            <ListBox ItemsSource="{Binding ActiveDocument.Outline}" MouseLeftButtonUp="OnOutlineClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                        <Setter Property="Padding" Value="8,3"/>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="{Binding Indent, Converter={x:Static views:IndentConverter.Instance}}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="10" Foreground="{DynamicResource TextFaint}" Margin="0,0,8,0"/>
-                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="12.5"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock Text="Nothing to outline here." Margin="18" Foreground="{DynamicResource TextFaint}"
-                                       Visibility="{Binding ActiveDocument.Outline.Count, Converter={StaticResource BoolToVisInv}, FallbackValue=Visible}"/>
-                        </Grid>
+                <!-- ===== Right activity bar: panels docked on the right ===== -->
+                <Border x:Name="RightActivityBar" Grid.Column="6" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                    <ItemsControl ItemsSource="{Binding RightPanels}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:PanelTab}">
+                                <Button Style="{StaticResource ActivityTab}" Tag="Right" Width="47"
+                                        Command="{Binding DataContext.ShowPanelCommand, ElementName=Root}" CommandParameter="{Binding Id}"
+                                        PreviewMouseRightButtonUp="OnActivityRightClick"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
 
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                      Visibility="{Binding RightPanelTab, Converter={StaticResource EqualsToVis}, ConverterParameter=Links}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionHeader}" Text="BACKLINKS"/>
-                                <ListBox ItemsSource="{Binding Backlinks}" ItemTemplate="{StaticResource NoteLinkTemplate}" MouseLeftButtonUp="OnNoteLinkClick"
-                                         PreviewMouseWheel="BubbleWheel"/>
-                                <TextBlock Text="No notes link here yet." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
-                                           Visibility="{Binding Backlinks.Count, Converter={StaticResource BoolToVisInv}}"/>
-                                <TextBlock Style="{StaticResource SectionHeader}" Text="OUTGOING LINKS"/>
-                                <ListBox ItemsSource="{Binding OutgoingLinks}" MouseLeftButtonUp="OnOutgoingLinkClick" PreviewMouseWheel="BubbleWheel">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:NoteLink}">
-                                            <TextBlock Text="{Binding Context}" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                                <TextBlock Text="Link notes with [[Note name]]." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
-                                           Visibility="{Binding OutgoingLinks.Count, Converter={StaticResource BoolToVisInv}}"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Grid>
+                <!-- ===== "Drop here" highlights while a panel is dragged ===== -->
+                <Border x:Name="LeftDropZone" Grid.Column="0" Grid.ColumnSpan="7" HorizontalAlignment="Left" Width="300" Margin="6"
+                        Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="10" BorderThickness="2"
+                        BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Selection}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72B;" FontSize="28" Foreground="{DynamicResource Accent}"/>
+                        <TextBlock Text="Dock on the left" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="RightDropZone" Grid.Column="0" Grid.ColumnSpan="7" HorizontalAlignment="Right" Width="300" Margin="6"
+                        Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="10" BorderThickness="2"
+                        BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Selection}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72A;" FontSize="28" Foreground="{DynamicResource Accent}"/>
+                        <TextBlock Text="Dock on the right" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+                    </StackPanel>
                 </Border>
             </Grid>
 
+            <!-- ================================================= MINI PLAYER -->
+            <views:MiniPlayer x:Name="MiniPlayerBar" Grid.Row="2" Visibility="{Binding IsMiniPlayerVisible, Converter={StaticResource BoolToVis}}"/>
+
             <!-- ================================================= STATUS BAR -->
-            <Border Grid.Row="2" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="3" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                 <Grid Margin="8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -790,9 +507,11 @@
                         <TextBlock Margin="16,0,0,0" Text="{Binding ActiveDocument.Language.DisplayName}" Foreground="{DynamicResource Accent}"/>
                     </StackPanel>
 
-                    <!-- Mini player -->
-                    <Border Grid.Column="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="10,0,0,0" DataContext="{Binding Music}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Now playing, while the mini player is hidden. ♫ brings the mini player back. -->
+                    <Border Grid.Column="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="10,0,0,0"
+                            Visibility="{Binding IsMiniPlayerHidden, Converter={StaticResource BoolToVis}}">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DataContext="{Binding Music}">
                             <Grid Width="14" Height="12" Margin="0,0,8,0" x:Name="Equalizer" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
@@ -808,7 +527,7 @@
                                 </Rectangle>
                             </Grid>
                             <Button Style="{StaticResource FlatButton}" Padding="4,0" MaxWidth="220"
-                                    Command="{Binding DataContext.ShowPanelCommand, ElementName=Root}" CommandParameter="Music" ToolTip="Open music player">
+                                    Command="{Binding DataContext.OpenMusicPanelCommand, ElementName=Root}" ToolTip="Open the music player">
                                 <TextBlock Text="{Binding NowPlayingText}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
                             </Button>
                             <Button Style="{StaticResource IconButton}" Content="&#xE892;" FontSize="10" Width="22" Height="22" Command="{Binding PreviousCommand}"/>
@@ -816,6 +535,9 @@
                                     Foreground="{DynamicResource Accent}"/>
                             <Button Style="{StaticResource IconButton}" Content="&#xE893;" FontSize="10" Width="22" Height="22" Command="{Binding NextCommand}"/>
                         </StackPanel>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE8D6;" FontSize="11" Width="24" Height="22" Margin="4,0,0,0"
+                                ToolTip="Show the mini player" Command="{Binding ToggleMiniPlayerCommand}"/>
+                      </StackPanel>
                     </Border>
                 </Grid>
             </Border>

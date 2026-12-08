@@ -1,0 +1,18 @@
+<Window x:Class="BadVault.Views.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:BadVault.Controls"
+        Width="340" Height="620" MinWidth="240" MinHeight="200"
+        Background="{DynamicResource Bg1}" Foreground="{DynamicResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        ShowInTaskbar="False" UseLayoutRounding="True" Icon="/Assets/badvault.ico"
+        controls:PanelHeader.IsFloating="True">
+    <!-- A popped-out side panel. The panel's own header is the title bar: drag it to move the window,
+         drop it on the left or right edge of the main window to dock it again. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Border x:Name="Frame" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+        <ContentControl x:Name="Host" Focusable="False"/>
+    </Border>
+</Window>

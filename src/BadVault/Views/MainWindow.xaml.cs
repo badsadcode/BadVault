@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
     private readonly Storyboard _equalizer;
+    private readonly DockManager _dock;
     private double _sidebarWidth;
     private double _rightWidth;
 
@@ -30,12 +31,16 @@ public partial class MainWindow : Window
         RestoreWindowBounds();
         _sidebarWidth = Math.Max(180, vm.Settings.SidebarWidth);
         _rightWidth = Math.Max(160, vm.Settings.RightPanelWidth);
+        _dock = new DockManager(this, vm, LeftHost, RightHost, MainArea, LeftDropZone, RightDropZone);
         ApplyPanelLayout();
 
         vm.PropertyChanged += OnVmPropertyChanged;
+        vm.Layout.Changed += () => { RememberPanelWidths(); ApplyPanelLayout(); };
         vm.Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.IsPlaying)) UpdateEqualizer(); };
         vm.PaletteRequested += ShowPalette;
-        vm.FocusSearchRequested += () => Dispatcher.BeginInvoke(() => { SearchBox.Focus(); SearchBox.SelectAll(); });
+        vm.FocusSearchRequested += () => Dispatcher.BeginInvoke(() => (_dock.Panel("Search") as Panels.SearchPanel)?.FocusSearchBox(),
+            System.Windows.Threading.DispatcherPriority.Loaded);
+        Loaded += (_, _) => _dock.Apply(); // pop-out windows need a shown owner
 
         ShortcutList.ItemsSource = new Shortcut[]
         {
@@ -55,7 +60,13 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => EnableRoundedCorners();
         Closing += OnClosing;
         Drop += OnDrop;
-        DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        DragOver += (_, e) =>
+        {
+            if (_dock.HandleDragOver(e)) return;
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        DragLeave += (_, _) => _dock.HandleDragLeave();
     }
 
     // ================================================================== window chrome
@@ -171,6 +182,8 @@ public partial class MainWindow : Window
         RememberPanelWidths();
         s.SidebarWidth = _sidebarWidth;
         s.RightPanelWidth = _rightWidth;
+        _dock.Shutdown();
+        s.Panels = _vm.Layout.ToState();
         _vm.Music.StopPlayback();
         s.Save();
     }
@@ -181,8 +194,6 @@ public partial class MainWindow : Window
     {
         switch (e.PropertyName)
         {
-            case nameof(MainViewModel.IsSidebarVisible):
-            case nameof(MainViewModel.IsRightPanelVisible):
             case nameof(MainViewModel.IsZenMode):
                 RememberPanelWidths();
                 ApplyPanelLayout();
@@ -199,21 +210,39 @@ public partial class MainWindow : Window
         if (RightColumn.ActualWidth > 50) _rightWidth = RightColumn.ActualWidth;
     }
 
+    /// <summary>Column widths and visibility from the layout (and Zen), then the panels into their hosts.</summary>
     private void ApplyPanelLayout()
     {
         bool zen = _vm.IsZenMode;
-        bool side = _vm.IsSidebarVisible && !zen;
-        bool right = _vm.IsRightPanelVisible && !zen;
+        bool side = _vm.Layout.IsOpen(Services.DockSide.Left) && !zen;
+        bool right = _vm.Layout.IsOpen(Services.DockSide.Right) && !zen;
+        bool rightBar = _vm.HasRightPanels && !zen;
 
         ActivityColumn.Width = zen ? new GridLength(0) : new GridLength(48);
         ActivityBar.Visibility = zen ? Visibility.Collapsed : Visibility.Visible;
+        RightActivityColumn.Width = rightBar ? new GridLength(48) : new GridLength(0);
+        RightActivityBar.Visibility = rightBar ? Visibility.Visible : Visibility.Collapsed;
         SidebarColumn.Width = side ? new GridLength(_sidebarWidth) : new GridLength(0);
         Sidebar.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         SidebarSplitter.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
         RightColumn.Width = right ? new GridLength(_rightWidth) : new GridLength(0);
         RightPanel.Visibility = right ? Visibility.Visible : Visibility.Collapsed;
         RightSplitter.Visibility = right ? Visibility.Visible : Visibility.Collapsed;
+        _dock.Apply();
     }
+
+    /// <summary>Right-click an activity bar icon: the same menu as the panel's ⋯.</summary>
+    private void OnActivityRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PanelTab tab } target)
+        {
+            _dock.ShowPanelMenu(tab.Id, target);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>For the smoke test: the panel control and the pop-out windows.</summary>
+    internal DockManager Dock => _dock;
 
     private void UpdateEqualizer()
     {
@@ -229,33 +258,7 @@ public partial class MainWindow : Window
         palette.Show();
     }
 
-    // ================================================================== explorer tree
-
-    private void OnTreeSelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e) =>
-        _vm.SelectedNode = e.NewValue as FileNodeViewModel;
-
-    private void OnTreeClick(object sender, MouseButtonEventArgs e)
-    {
-        // Ignore clicks on the expander arrow; open files on a single click (like Obsidian).
-        if (e.OriginalSource is DependencyObject d && FindAncestor<System.Windows.Controls.Primitives.ToggleButton>(d) is not null) return;
-        var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
-        if (item?.DataContext is FileNodeViewModel node) _vm.OpenNodeCommand.Execute(node);
-    }
-
-    private void OnTreeKeyDown(object sender, KeyEventArgs e)
-    {
-        if (_vm.SelectedNode is not { } node) return;
-        switch (e.Key)
-        {
-            case Key.Enter: _vm.OpenNodeCommand.Execute(node); e.Handled = true; break;
-            case Key.Delete: _vm.DeleteCommand.Execute(node); e.Handled = true; break;
-        }
-    }
-
-    private void OnCollapseAll(object sender, RoutedEventArgs e)
-    {
-        foreach (var n in MainViewModel.AllNodes(_vm.RootNodes)) n.IsExpanded = false;
-    }
+    // ================================================================== tabs
 
     private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
     {
@@ -263,8 +266,6 @@ public partial class MainWindow : Window
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         return d as T;
     }
-
-    // ================================================================== tabs
 
     private void OnTabMouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -283,47 +284,11 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    // ================================================================== lists in panels
-
-    private void OnNoteLinkClick(object sender, MouseButtonEventArgs e)
-    {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is NoteLink link) _vm.OpenFile(link.Path);
-    }
-
-    private void OnOutgoingLinkClick(object sender, MouseButtonEventArgs e)
-    {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is NoteLink link)
-            _vm.OpenNoteLink(Path.GetFileNameWithoutExtension(link.Path));
-    }
-
-    private void OnOutlineClick(object sender, MouseButtonEventArgs e)
-    {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is Editor.OutlineItem item) _vm.OpenOutlineItemCommand.Execute(item);
-    }
-
-    private void OnTrackDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is TrackViewModel t) _vm.Music.PlayTrack(t);
-    }
-
-    private void OnTrackKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && TrackList.SelectedItem is TrackViewModel t) { _vm.Music.PlayTrack(t); e.Handled = true; }
-    }
-
-    /// <summary>ListBoxes inside a ScrollViewer swallow the wheel; pass it to the outer ScrollViewer.</summary>
-    private void BubbleWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (e.Handled) return;
-        e.Handled = true;
-        var parent = (UIElement)((FrameworkElement)sender).Parent;
-        parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
-    }
-
     // ================================================================== drag & drop
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
+        if (_dock.HandleDrop(e)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
         // A single folder becomes the vault; files get opened (audio goes to the music player).
         if (paths.Length == 1 && Directory.Exists(paths[0]))

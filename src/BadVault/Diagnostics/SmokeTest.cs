@@ -164,25 +164,26 @@ public static class SmokeTest
                 Shot(window, "09-markdown-edit");
             }
 
-            vm.ActivePanel = "Search";
+            vm.Layout.Show("Search");
             vm.SearchQuery = "idea";
             await Settle(1500);
             Shot(window, "10-search");
 
-            vm.ActivePanel = "Tags";
+            vm.Layout.Show("Tags");
             await Settle(800);
             Shot(window, "11-tags");
 
-            vm.ActivePanel = "Music";
+            vm.Layout.Show("Music");
             await Settle(800);
             Shot(window, "12-music");
 
-            vm.ActivePanel = "Explorer";
-            vm.RightPanelTab = "Links";
+            vm.Layout.Show("Explorer");
+            vm.Layout.Show("Links");
             await Settle(800);
             Shot(window, "13-links");
 
             await SafeSavingChecks(window, vm, vaultDir);
+            await DockingChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -280,13 +281,68 @@ public static class SmokeTest
         vm.Settings.AutoSave = autoSave;
     }
 
+    // ------------------------------------------------------------------ docking + mini player
+
+    private static async Task DockingChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("docking");
+        // A pretend track (no audio in CI): enough for the mini player to have something to show.
+        string fake = Path.Combine(vault, "Badsaidh - Morvayana Call 6f.mp3");
+        vm.Music.AddTracks(new[] { fake });
+        var track = vm.Music.Tracks.First(t => t.Path == fake);
+        track.Artist = "badsadtom";
+        track.DurationSeconds = 186;
+        vm.Music.CurrentTrack = track;
+        await Settle(800);
+        Check(vm.IsMiniPlayerVisible && window.MiniPlayerBar.IsVisible, "the mini player shows once there is a track");
+
+        vm.MovePanel("Music", Services.DockSide.Right);
+        await Settle(1000);
+        Check(vm.Layout.SideOf("Music") == Services.DockSide.Right, "Music docks on the right");
+        Check(window.RightHost.Content is Views.Panels.MusicPanel, "the right side shows the Music panel");
+        Check(vm.RightPanels.Any(t => t.Id == "Music"), "the right activity bar has a Music icon");
+        Shot(window, "19-music-right");
+
+        vm.MovePanel("Music", Services.DockSide.Floating);
+        await Settle(1200);
+        var popped = window.Dock.FloatingWindows.FirstOrDefault(w => w.PanelId == "Music");
+        Check(popped is { IsVisible: true } && popped.Panel is Views.Panels.MusicPanel, "Music pops out into its own window");
+        Check(!(window.RightHost.Content is Views.Panels.MusicPanel), "the popped-out panel left the right side");
+        Shot(window, "20-music-popped-out");
+
+        popped?.Close(); // like the user pressing ✕: back where it came from
+        await Settle(800);
+        Check(vm.Layout.SideOf("Music") == Services.DockSide.Right, "closing the pop-out docks Music back on the right");
+
+        vm.MovePanel("Music", Services.DockSide.Left);
+        vm.Layout.Show("Explorer");
+        vm.Layout.Show("Outline");
+        await Settle(600);
+        Check(window.LeftHost.Content is Views.Panels.ExplorerPanel, "Explorer is back on the left");
+
+        vm.ToggleMiniPlayerCommand.Execute(null);
+        await Settle(600);
+        Check(!window.MiniPlayerBar.IsVisible && vm.IsMiniPlayerHidden, "✕ hides the mini player, ♫ waits in the status bar");
+        Shot(window, "21-mini-player-hidden");
+        vm.ToggleMiniPlayerCommand.Execute(null);
+        await Settle(600);
+        Check(window.MiniPlayerBar.IsVisible, "♫ brings the mini player back");
+
+        double w0 = window.Width;
+        window.Width = 760;
+        await Settle(900);
+        Shot(window, "22-mini-player-narrow");
+        window.Width = w0;
+        await Settle(600);
+    }
+
     // ------------------------------------------------------------------ themes
 
     private static async Task ThemeChecks(MainWindow window, MainViewModel vm, string vault)
     {
         // Markdown in split view (UI + editor syntax + preview) with the explorer open, in every theme.
-        vm.ActivePanel = "Explorer";
-        vm.RightPanelTab = "Outline";
+        vm.Layout.Show("Explorer");
+        vm.Layout.Show("Outline");
         var md = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
         if (md is not null) md.ViewMode = ViewMode.Split;
         string original = vm.Settings.Theme;

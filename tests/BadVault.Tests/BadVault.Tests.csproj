@@ -12,6 +12,7 @@
     <Compile Include="..\..\src\BadVault\Services\DraftStore.cs" Link="Linked\DraftStore.cs" />
     <Compile Include="..\..\src\BadVault\Services\LineDiff.cs" Link="Linked\LineDiff.cs" />
     <Compile Include="..\..\src\BadVault\Services\Theme.cs" Link="Linked\Theme.cs" />
+    <Compile Include="..\..\src\BadVault\Services\PanelLayout.cs" Link="Linked\PanelLayout.cs" />
     <None Include="..\..\src\BadVault\Themes\Builtin\*.json" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\BadVault\Highlighting\*.xshd" Link="Highlighting\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

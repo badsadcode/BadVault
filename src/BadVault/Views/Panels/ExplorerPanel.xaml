@@ -1,0 +1,67 @@
+<p:PanelBase x:Class="BadVault.Views.Panels.ExplorerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:BadVault.Views.Panels"
+             xmlns:vm="clr-namespace:BadVault.ViewModels"
+             xmlns:controls="clr-namespace:BadVault.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <controls:PanelHeader PanelId="Explorer" Title="{Binding VaultName}">
+            <StackPanel Orientation="Horizontal" Visibility="{Binding HasVault, Converter={StaticResource BoolToVis}}">
+                <Button Style="{StaticResource IconButton}" Content="&#xE70B;" ToolTip="New note (Ctrl+N)" Command="{Binding NewNoteCommand}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8A5;" ToolTip="New file (Ctrl+Shift+N)" Command="{Binding NewFileCommand}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="New folder" Command="{Binding NewFolderCommand}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8C4;" ToolTip="Collapse all" Click="OnCollapseAll"/>
+            </StackPanel>
+        </controls:PanelHeader>
+        <TreeView x:Name="FileTree" Grid.Row="1" ItemsSource="{Binding RootNodes}" Padding="0,0,0,12"
+                  SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseLeftButtonUp="OnTreeClick" KeyDown="OnTreeKeyDown">
+            <TreeView.ItemTemplate>
+                <HierarchicalDataTemplate DataType="{x:Type vm:FileNodeViewModel}" ItemsSource="{Binding Children}">
+                    <Grid Background="Transparent" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=TreeView}}">
+                        <Grid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="New note here" Tag="&#xE70B;"
+                                          Command="{Binding PlacementTarget.Tag.NewNoteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="New file here" Tag="&#xE8A5;"
+                                          Command="{Binding PlacementTarget.Tag.NewFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="New folder here" Tag="&#xE8F4;"
+                                          Command="{Binding PlacementTarget.Tag.NewFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <Separator/>
+                                <MenuItem Header="Rename" Tag="&#xE8AC;" InputGestureText="F2"
+                                          Command="{Binding PlacementTarget.Tag.RenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="Delete" Tag="&#xE74D;" InputGestureText="Del"
+                                          Command="{Binding PlacementTarget.Tag.DeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <Separator/>
+                                <MenuItem Header="Copy path" Tag="&#xE8C8;"
+                                          Command="{Binding PlacementTarget.Tag.CopyPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="Copy wiki link" Tag="&#xE71B;"
+                                          Command="{Binding PlacementTarget.Tag.CopyWikiLinkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="Reveal in Explorer" Tag="&#xE838;"
+                                          Command="{Binding PlacementTarget.Tag.RevealInExplorerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                            </ContextMenu>
+                        </Grid.ContextMenu>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding GlyphBrush}" FontSize="13" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+        <!-- No vault yet -->
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasVault, Converter={StaticResource BoolToVisInv}}">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="36" Foreground="{DynamicResource AccentDim}"/>
+            <TextBlock Text="No vault open" HorizontalAlignment="Center" Margin="0,12,0,4" FontWeight="SemiBold"/>
+            <TextBlock Text="Any folder can be a vault: notes, scripts, the lot." TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{DynamicResource TextDim}" FontSize="12"/>
+            <Button Style="{StaticResource AccentButton}" Content="Open folder" Margin="0,16,0,0" HorizontalAlignment="Center"
+                    Command="{Binding OpenVaultCommand}"/>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="Indexing vault…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}"
+                   Visibility="{Binding IsLoadingVault, Converter={StaticResource BoolToVis}}"/>
+    </Grid>
+</p:PanelBase>
