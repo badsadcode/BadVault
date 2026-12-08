@@ -1,4 +1,4 @@
-# 📚 Grimoire
+# 📚 BadVault
 
 **Notes, code and a soundtrack in one window.**
 A WPF knowledge vault + code editor (C#, Lua, Luau, HTML and friends) with a built-in music player.
@@ -6,20 +6,30 @@ Made at **Bad Ideas Works**, where bad ideas receive suspiciously serious engine
 
 ---
 
-## Running it
+## Getting it
 
-Requirements: **Windows 10/11**, the **.NET 10 SDK**, and the **WebView2 runtime** (ships with Windows 11 and current Windows 10; only the Markdown preview needs it).
+**Just want the app?** Grab the latest zip from [Releases](../../releases), or the `BadVault-win-x64` artifact of any [Build run](../../actions/workflows/build.yml).
+It's one self-contained `BadVault.exe` (no .NET install needed) plus the sample vault.
+Windows 10/11 only; the Markdown preview uses the WebView2 runtime, which ships with Windows.
+
+**Building it yourself** needs the .NET 10 SDK:
 
 ```bash
-dotnet run --project src/Grimoire
+dotnet run --project src/BadVault
 ```
 
-Or open `Grimoire.sln` in Visual Studio / Rider and press F5.
-To make a standalone build: `dotnet publish src/Grimoire -c Release -r win-x64 --self-contained false -o publish`
+Or open `BadVault.sln` in Visual Studio / Rider and press F5.
+
+### CI and releases
+
+Every push runs `.github/workflows/build.yml` on a Windows runner. It publishes the exe, then launches it with
+`BadVault.exe --smoke-test <outDir> <vaultDir>`, which clicks through the main screens, screenshots each one,
+and fails the build on any exception, error toast or WPF binding error. Screenshots and `report.txt` are kept
+as the `smoke-test` artifact. Pushing a tag like `v0.2.0` also publishes a GitHub Release with the zip.
 
 First time? **File → Open vault…** and pick the included `SampleVault` folder. It shows off most features.
 
-You can also pass a path: `Grimoire.exe C:\Notes` opens a folder as the vault, `Grimoire.exe script.lua` opens a file.
+You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `BadVault.exe script.lua` opens a file.
 
 ---
 
@@ -69,7 +79,7 @@ You can also pass a path: `Grimoire.exe C:\Notes` opens a folder as the vault, `
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
 - Zen mode (`F11`), collapsible sidebar (`Ctrl+B`) and right panel (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
-- Errors are logged to `%AppData%\Grimoire\errors.log` instead of crashing.
+- Errors are logged to `%AppData%\BadVault\errors.log`. Startup failures show the error instead of vanishing.
 
 ---
 
@@ -96,13 +106,14 @@ You can also pass a path: `Grimoire.exe C:\Notes` opens a folder as the vault, `
 ## Project map (for whichever AI inherits this mess)
 
 ```
-src/Grimoire/
+src/BadVault/
   App.xaml(.cs)              startup, global error handler
   Themes/                    Colors.xaml (the palette), Controls.xaml (every control style)
   Highlighting/*.xshd        syntax colours (embedded resources)
   Assets/preview.html        markdown preview page (CSS + JS bridge)
+  Diagnostics/SmokeTest.cs   --smoke-test mode used by CI (screenshots + report)
   Services/
-    AppSettings.cs           everything persisted (%AppData%\Grimoire\settings.json)
+    AppSettings.cs           everything persisted (%AppData%\BadVault\settings.json)
     VaultService.cs          note index, tags, links, search, file watcher
     MarkdownRenderer.cs      markdown → HTML (wiki links, tags, callouts, code colouring)
     LanguageService.cs       extension → language, highlighting registration

@@ -1,9 +1,9 @@
 ---
 tags: [start-here]
 ---
-# Welcome to Grimoire
+# Welcome to BadVault
 
-A vault is just a folder. Notes are plain `.md` files, so nothing is locked in. #grimoire
+A vault is just a folder. Notes are plain `.md` files, so nothing is locked in. #badvault
 
 > [!tip] First moves
 > Press **Ctrl+P** to jump anywhere, **Ctrl+Shift+P** for every command,

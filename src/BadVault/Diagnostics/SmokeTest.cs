@@ -1,0 +1,233 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using BadVault.ViewModels;
+using BadVault.Views;
+
+namespace BadVault.Diagnostics;
+
+/// <summary>
+/// <c>BadVault.exe --smoke-test &lt;outDir&gt; &lt;vaultDir&gt;</c>
+///
+/// Drives the real app through its main screens, saves a screenshot of each, records every
+/// binding error, toast and logged exception, writes <c>report.txt</c> and exits with 0 (clean)
+/// or 1 (something went wrong). CI runs this on a Windows machine so problems show up there,
+/// not on Tom's desktop.
+/// </summary>
+public static class SmokeTest
+{
+    public static bool IsActive { get; private set; }
+    private static string _outDir = "";
+    private static readonly List<string> Problems = [];
+    private static readonly List<string> Notes = [];
+
+    /// <summary>Call before any window exists, so binding errors from the first layout are caught too.</summary>
+    public static void Enable(string outDir)
+    {
+        IsActive = true;
+        _outDir = Path.GetFullPath(outDir);
+        Directory.CreateDirectory(_outDir);
+
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+        PresentationTraceSources.DataBindingSource.Listeners.Add(new BindingErrorListener());
+    }
+
+    public static void ReportException(string where, Exception? ex)
+    {
+        if (IsActive) lock (Problems) Problems.Add($"EXCEPTION ({where}): {ex}");
+    }
+
+    public static async Task RunAsync(MainWindow window, MainViewModel vm, string vaultDir)
+    {
+        int exitCode = 1;
+        try
+        {
+            vm.Toast.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Toast.Message) && vm.Toast.Message is { Length: > 0 } m)
+                {
+                    lock (Notes) Notes.Add("toast: " + m);
+                    if (m.StartsWith('⚠')) lock (Problems) Problems.Add("Error toast: " + m);
+                }
+            };
+
+            await Settle(1500);
+            Shot(window, "01-welcome");
+
+            await vm.OpenVaultAsync(Path.GetFullPath(vaultDir));
+            await Settle(1500);
+            Shot(window, "02-vault-explorer");
+
+            foreach (var (file, name, wait) in new[]
+            {
+                ("Welcome.md", "03-markdown-split", 4000),          // WebView2 needs a moment on first start
+                ("Scripts/DoorTrigger.luau", "04-luau", 1200),
+                ("Scripts/inventory.lua", "05-lua", 1200),
+                ("Scripts/IdeaRanker.cs", "06-csharp", 1200),
+                ("Scripts/landing.html", "07-html", 1200),
+            })
+            {
+                string path = Path.Combine(vm.Vault.RootPath ?? vaultDir, file);
+                if (!File.Exists(path)) { Problems.Add($"Sample file missing: {file}"); continue; }
+                if (vm.OpenFile(path) is null) Problems.Add($"OpenFile returned null: {file}");
+                await Settle(wait);
+                Shot(window, name);
+            }
+
+            if (vm.OpenFile(Path.Combine(vm.Vault.RootPath ?? vaultDir, "Welcome.md")) is { } md)
+            {
+                md.ViewMode = ViewMode.Preview;
+                await Settle(1500);
+                Shot(window, "08-markdown-preview");
+                md.ViewMode = ViewMode.Edit;
+                await Settle(800);
+                Shot(window, "09-markdown-edit");
+            }
+
+            vm.ActivePanel = "Search";
+            vm.SearchQuery = "idea";
+            await Settle(1500);
+            Shot(window, "10-search");
+
+            vm.ActivePanel = "Tags";
+            await Settle(800);
+            Shot(window, "11-tags");
+
+            vm.ActivePanel = "Music";
+            await Settle(800);
+            Shot(window, "12-music");
+
+            vm.ActivePanel = "Explorer";
+            vm.RightPanelTab = "Links";
+            await Settle(800);
+            Shot(window, "13-links");
+
+            window.WindowState = WindowState.Maximized;
+            await Settle(1000);
+            Shot(window, "14-maximized");
+
+            exitCode = Problems.Count == 0 ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            ReportException("smoke test driver", ex);
+        }
+        finally
+        {
+            WriteReport(exitCode);
+        }
+        Environment.Exit(exitCode);
+    }
+
+    // ------------------------------------------------------------------
+
+    private static async Task Settle(int ms)
+    {
+        await Task.Delay(ms);
+        // Let pending layout and render work run before we look at the window.
+        await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void Shot(Window window, string name)
+    {
+        // 1) What is really on screen, WebView2 included. Needs an interactive desktop, which CI runners have.
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (GetWindowRect(hwnd, out var r) && r.Right > r.Left && r.Bottom > r.Top)
+                Save(CaptureScreen(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top), $"{name}.png");
+        }
+        catch (Exception ex) { lock (Notes) Notes.Add($"screen capture failed for {name}: {ex.Message}"); }
+
+        // 2) WPF's own render of the window: always works, but cannot see inside WebView2.
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(window);
+            var root = (FrameworkElement)window.Content;
+            var bmp = new RenderTargetBitmap(
+                (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            bmp.Render(root);
+            Save(bmp, Path.Combine("wpf", $"{name}.png"));
+        }
+        catch (Exception ex) { lock (Notes) Notes.Add($"wpf render failed for {name}: {ex.Message}"); }
+    }
+
+    private static void Save(BitmapSource bmp, string relative)
+    {
+        string path = Path.Combine(_outDir, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+
+    private static void WriteReport(int exitCode)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"BadVault smoke test: {(exitCode == 0 ? "PASS" : "FAIL")}");
+        sb.AppendLine($"Problems: {Problems.Count}");
+        foreach (var p in Problems) sb.AppendLine("  - " + p.Replace("\n", "\n    "));
+        sb.AppendLine();
+        sb.AppendLine("Notes:");
+        foreach (var n in Notes) sb.AppendLine("  - " + n);
+        File.WriteAllText(Path.Combine(_outDir, "report.txt"), sb.ToString());
+        Console.WriteLine(sb.ToString());
+    }
+
+    /// <summary>Turns WPF's binding trace ("System.Windows.Data Error: 40 : ...") into smoke-test problems.</summary>
+    private sealed class BindingErrorListener : TraceListener
+    {
+        private readonly StringBuilder _line = new();
+        public override void Write(string? message) => _line.Append(message);
+        public override void WriteLine(string? message)
+        {
+            _line.Append(message);
+            string text = _line.ToString();
+            _line.Clear();
+            lock (Problems) Problems.Add("Binding: " + text);
+        }
+    }
+
+    // ---- screen capture via GDI ----------------------------------------
+
+    private static BitmapSource CaptureScreen(int x, int y, int w, int h)
+    {
+        IntPtr screen = GetDC(IntPtr.Zero);
+        IntPtr mem = CreateCompatibleDC(screen);
+        IntPtr hbmp = CreateCompatibleBitmap(screen, w, h);
+        IntPtr old = SelectObject(mem, hbmp);
+        try
+        {
+            BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020 /* SRCCOPY */);
+            SelectObject(mem, old);
+            var src = Imaging.CreateBitmapSourceFromHBitmap(hbmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            src.Freeze();
+            return src;
+        }
+        finally
+        {
+            DeleteObject(hbmp);
+            DeleteDC(mem);
+            ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int w, int h);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
+}

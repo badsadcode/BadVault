@@ -1,0 +1,84 @@
+<UserControl x:Class="BadVault.Views.DocumentView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+             xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Background="{StaticResource Bg2}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Breadcrumb / document toolbar -->
+        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Background="{StaticResource Bg2}">
+            <Grid Margin="14,0,8,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding FolderHint}" Foreground="{StaticResource TextFaint}" FontSize="12"
+                               Visibility="{Binding FolderHint, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="8" Margin="8,1,8,0" Foreground="{StaticResource TextFaint}"
+                               Visibility="{Binding FolderHint, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Foreground="{Binding GlyphBrush}" FontSize="12" Margin="0,0,6,0"/>
+                    <TextBlock Text="{Binding FileName}" Foreground="{StaticResource TextDim}" FontSize="12"/>
+                    <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" Margin="8,1,0,0"
+                             Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" ToolTip="Unsaved changes"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextFaint}" Margin="0,0,12,0"
+                               Visibility="{Binding IsMarkdown, Converter={StaticResource BoolToVis}}">
+                        <Run Text="{Binding WordCount, Mode=OneWay}"/><Run Text=" words · "/><Run Text="{Binding ReadingMinutes, Mode=OneWay}"/><Run Text=" min read"/>
+                    </TextBlock>
+                    <Border Background="{StaticResource Bg1}" CornerRadius="6" Padding="2"
+                            Visibility="{Binding IsMarkdown, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Edit" ToolTip="Editor only (Ctrl+E cycles)"
+                                         GroupName="{Binding FilePath}"
+                                         IsChecked="{Binding ViewMode, Converter={StaticResource EqualsToBool}, ConverterParameter=Edit}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Split" ToolTip="Editor + live preview"
+                                         GroupName="{Binding FilePath}"
+                                         IsChecked="{Binding ViewMode, Converter={StaticResource EqualsToBool}, ConverterParameter=Split}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Preview" ToolTip="Reading view"
+                                         GroupName="{Binding FilePath}"
+                                         IsChecked="{Binding ViewMode, Converter={StaticResource EqualsToBool}, ConverterParameter=Preview}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid x:Name="Panes" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="EditorColumn" Width="*"/>
+                <ColumnDefinition x:Name="SplitterColumn" Width="Auto"/>
+                <ColumnDefinition x:Name="PreviewColumn" Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <ae:TextEditor x:Name="Editor" Background="{StaticResource Bg2}" Foreground="{StaticResource Text}"
+                           LineNumbersForeground="{StaticResource TextFaint}" Padding="6,8,0,0"
+                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ae:TextEditor.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" Tag="&#xE8C6;"/>
+                        <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" Tag="&#xE8C8;"/>
+                        <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" Tag="&#xE77F;"/>
+                        <Separator/>
+                        <MenuItem Header="Toggle comment" Click="OnToggleComment" InputGestureText="Ctrl+/" Tag="&#xE90A;"/>
+                        <MenuItem Header="Duplicate line" Click="OnDuplicate" InputGestureText="Ctrl+D" Tag="&#xE8C8;"/>
+                        <Separator/>
+                        <MenuItem Header="Find &amp; replace…" Click="OnFindReplace" InputGestureText="Ctrl+H" Tag="&#xE721;"/>
+                        <MenuItem Header="Search selection in vault" Click="OnSearchVault" InputGestureText="Ctrl+Shift+F" Tag="&#xE721;"/>
+                    </ContextMenu>
+                </ae:TextEditor.ContextMenu>
+            </ae:TextEditor>
+
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Width="4" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"
+                          Background="{StaticResource BorderBrush}"/>
+
+            <Grid x:Name="PreviewHost" Grid.Column="2" Background="{StaticResource Bg2}">
+                <TextBlock x:Name="PreviewFallback" Visibility="Collapsed" TextWrapping="Wrap" Margin="30"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextDim}" TextAlignment="Center"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
