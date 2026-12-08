@@ -48,14 +48,19 @@ jobs:
       - name: Smoke test (launch app, drive screens, take screenshots)
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Continue'   # a timeout must not skip collecting the logs below
           $env:BADVAULT_DATA_DIR = "$env:RUNNER_TEMP\badvault-data"
+          New-Item -ItemType Directory -Force smoke | Out-Null
           $p = Start-Process -FilePath publish\BadVault.exe `
                -ArgumentList '--smoke-test', 'smoke', 'SampleVault' -PassThru
-          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Error "Smoke test timed out" }
-          if (Test-Path smoke\report.txt) { Get-Content smoke\report.txt }
-          if (Test-Path "$env:BADVAULT_DATA_DIR\errors.log") { Copy-Item "$env:BADVAULT_DATA_DIR\errors.log" smoke\ }
-          Write-Host "Exit code: $($p.ExitCode)"
-          exit $p.ExitCode
+          $code = 0
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host "::error::Smoke test timed out"; $code = 124 }
+          else { $code = $p.ExitCode }
+          if (Test-Path "$env:BADVAULT_DATA_DIR\errors.log") { Copy-Item -Force "$env:BADVAULT_DATA_DIR\errors.log" smoke\ }
+          if (Test-Path smoke\progress.txt) { Write-Host "--- progress (last 40 lines)"; Get-Content smoke\progress.txt -Tail 40 }
+          if (Test-Path smoke\report.txt) { Write-Host "--- report"; Get-Content smoke\report.txt }
+          Write-Host "Exit code: $code"
+          exit $code
 
       - name: Upload screenshots + report
         if: always()

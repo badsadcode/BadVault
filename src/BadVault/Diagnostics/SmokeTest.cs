@@ -23,7 +23,68 @@ public static class SmokeTest
 {
     public static bool IsActive { get; private set; }
     private static string _outDir = "";
-    private static readonly List<string> Problems = [];
+    private static readonly ProblemList Problems = new();
+
+    /// <summary>Problems, with repeats counted instead of stored again.</summary>
+    private sealed class ProblemList : IEnumerable<string>
+    {
+        private readonly List<string> _order = [];
+        private readonly Dictionary<string, int> _counts = [];
+        public int Count => _order.Count;
+        public void Add(string p)
+        {
+            if (_counts.TryGetValue(p, out int n)) { _counts[p] = n + 1; return; }
+            _counts[p] = 1;
+            _order.Add(p);
+            Progress("PROBLEM: " + p.Split('\n')[0]);
+        }
+        public IEnumerator<string> GetEnumerator() =>
+            _order.Select(p => _counts[p] > 1 ? $"(x{_counts[p]}) {p}" : p).ToList().GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    // ---- progress + watchdog: a hang still produces a report, a log and a screenshot
+    private static string _step = "starting";
+    private static DateTime _stepStarted = DateTime.UtcNow;
+    private static readonly TimeSpan StepLimit = TimeSpan.FromSeconds(75);
+
+    private static void Step(string what)
+    {
+        _step = what;
+        _stepStarted = DateTime.UtcNow;
+        Progress("step: " + what);
+    }
+
+    private static void Progress(string line)
+    {
+        try { File.AppendAllText(Path.Combine(_outDir, "progress.txt"), $"[{DateTime.Now:HH:mm:ss.fff}] {line}\n"); } catch { }
+    }
+
+    private static void StartWatchdog()
+    {
+        var t = new Thread(() =>
+        {
+            while (true)
+            {
+                Thread.Sleep(2000);
+                if (DateTime.UtcNow - _stepStarted < StepLimit) continue;
+                lock (Problems) Problems.Add($"HUNG: no progress for {StepLimit.TotalSeconds:0}s during \"{_step}\"");
+                try
+                {
+                    // Whole screen, captured off the UI thread: shows any dialog that might be blocking.
+                    var w = GetSystemMetrics(0); var h = GetSystemMetrics(1);
+                    var bmp = CaptureScreen(0, 0, w, h);
+                    Save(bmp, "HUNG-screen.png");
+                }
+                catch (Exception ex) { Progress("hang screenshot failed: " + ex.Message); }
+                WriteReport(3);
+                Environment.Exit(3);
+            }
+        }) { IsBackground = true, Name = "smoke watchdog" };
+        t.Start();
+    }
+
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
     private static readonly List<string> Notes = [];
 
     /// <summary>Call before any window exists, so binding errors from the first layout are caught too.</summary>
@@ -32,11 +93,14 @@ public static class SmokeTest
         IsActive = true;
         _outDir = Path.GetFullPath(outDir);
         Directory.CreateDirectory(_outDir);
+        StartWatchdog();
 
         PresentationTraceSources.Refresh();
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
         PresentationTraceSources.DataBindingSource.Listeners.Add(new BindingErrorListener());
     }
+
+    public static void FatalReport() => WriteReport(2);
 
     public static void ReportException(string where, Exception? ex)
     {
@@ -68,6 +132,7 @@ public static class SmokeTest
 
             // Work on a copy: the test edits and saves files.
             vaultDir = CopyVault(vaultDir);
+            Step("open vault");
             await vm.OpenVaultAsync(vaultDir);
             await Settle(1500);
             Shot(window, "02-vault-explorer");
@@ -83,6 +148,7 @@ public static class SmokeTest
             {
                 string path = Path.Combine(vm.Vault.RootPath ?? vaultDir, file);
                 if (!File.Exists(path)) { Problems.Add($"Sample file missing: {file}"); continue; }
+                Step("open " + file);
                 if (vm.OpenFile(path) is null) Problems.Add($"OpenFile returned null: {file}");
                 await Settle(wait);
                 Shot(window, name);
@@ -270,6 +336,7 @@ public static class SmokeTest
 
     private static async Task Settle(int ms)
     {
+        Step($"settle {ms}ms after \"{_step}\"");
         await Task.Delay(ms);
         // Let pending layout and render work run before we look at the window.
         await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -277,6 +344,7 @@ public static class SmokeTest
 
     private static void Shot(Window window, string name)
     {
+        Step("screenshot " + name);
         // 1) What is really on screen, WebView2 included. Needs an interactive desktop, which CI runners have.
         try
         {
@@ -324,7 +392,13 @@ public static class SmokeTest
         sb.AppendLine();
         sb.AppendLine("Notes:");
         foreach (var n in Notes) sb.AppendLine("  - " + n);
-        File.WriteAllText(Path.Combine(_outDir, "report.txt"), sb.ToString());
+        try { File.WriteAllText(Path.Combine(_outDir, "report.txt"), sb.ToString()); } catch { }
+        try
+        {
+            string log = Path.Combine(Services.AppSettings.AppDataDir, "errors.log");
+            if (File.Exists(log)) File.Copy(log, Path.Combine(_outDir, "errors.log"), overwrite: true);
+        }
+        catch { }
         Console.WriteLine(sb.ToString());
     }
 

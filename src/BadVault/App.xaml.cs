@@ -84,7 +84,7 @@ public partial class App : Application
     private static void Fatal(string where, Exception? ex)
     {
         Log(where, ex);
-        if (SmokeTest.IsActive) Environment.Exit(2);   // no dialog: nobody is there to click OK
+        if (SmokeTest.IsActive) { SmokeTest.FatalReport(); Environment.Exit(2); }   // no dialog: nobody is there to click OK
         try
         {
             MessageBox.Show(
