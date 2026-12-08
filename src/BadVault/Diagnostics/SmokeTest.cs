@@ -57,6 +57,12 @@ public static class SmokeTest
                 }
             };
 
+            // CI screens are small (1024x768): fit the window so the real screenshots aren't cut off.
+            var area = SystemParameters.WorkArea;
+            window.WindowState = WindowState.Normal;
+            window.Left = area.Left; window.Top = area.Top;
+            window.Width = area.Width; window.Height = area.Height;
+
             await Settle(1500);
             Shot(window, "01-welcome");
 
@@ -153,6 +159,11 @@ public static class SmokeTest
             var bmp = new RenderTargetBitmap(
                 (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),
                 dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            // Paint the window background first; transparent areas otherwise show up as white in viewers.
+            var bg = new DrawingVisual();
+            using (var dc = bg.RenderOpen())
+                dc.DrawRectangle((Brush)Application.Current.Resources["Bg0"], null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            bmp.Render(bg);
             bmp.Render(root);
             Save(bmp, Path.Combine("wpf", $"{name}.png"));
         }
