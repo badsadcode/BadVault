@@ -17,7 +17,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         _target = settings;
-        _draft = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        _draft = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings, AppSettings.JsonOptions), AppSettings.JsonOptions)!;
         DataContext = _draft;
         LoadAppearance();
         // Theme changes preview live; anything but Save puts the old look back.

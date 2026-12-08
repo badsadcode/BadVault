@@ -78,7 +78,12 @@ public sealed class AppSettings
 
     private static string FilePath => Path.Combine(AppDataDir, "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    internal static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        // WindowLeft/Top default to NaN ("let Windows place it"); plain JSON cannot hold NaN.
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
 
     public static AppSettings Load()
     {
