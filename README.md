@@ -120,7 +120,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 | `Ctrl+Shift+F` | Search vault |
 | `Ctrl+Shift+E` / `Ctrl+Shift+M` | Explorer / music panel |
 | `F11` / `Ctrl+Shift+F11` | Zen mode / Focus mode (`Esc` leaves Focus) |
-| `Ctrl+B` / `Ctrl+Shift+B` / `F11` | Sidebar / right panel / zen |
+| `Ctrl+B` / `Ctrl+Shift+B` | Left side / right side |
 | `Ctrl+Alt+Space`, `Ctrl+Alt+←/→` | Music play-pause / previous / next |
 | `Ctrl+,` | Settings |
 | `F2` / `Del` (in tree) | Rename / delete |
