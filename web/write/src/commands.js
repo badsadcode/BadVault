@@ -10,13 +10,13 @@ import {
   insertImageCommand, liftListItemCommand,
 } from '@milkdown/kit/preset/commonmark';
 import {
-  toggleStrikethroughCommand, insertTableCommand, toggleTaskListCommand,
+  toggleStrikethroughCommand, toggleTaskListCommand,
   addRowAfterCommand, addRowBeforeCommand, addColAfterCommand, addColBeforeCommand,
 } from '@milkdown/kit/preset/gfm';
 import { undoCommand, redoCommand } from '@milkdown/kit/plugin/history';
 import { deleteRow, deleteColumn, deleteTable, isInTable } from '@milkdown/kit/prose/tables';
 import { TextSelection } from '@milkdown/kit/prose/state';
-import { lift } from '@milkdown/kit/prose/commands';
+import { liftTarget } from '@milkdown/kit/prose/transform';
 
 const simple = {
   bold: toggleStrongCommand,
@@ -59,7 +59,7 @@ export function runCommand(editor, name, arg) {
       case 'link':
         return arg ? commands.call(setLinkCommand.key, { href: arg }) : false;
       case 'table':
-        return commands.call(insertTableCommand.key, { row: 3, col: 3 });
+        return insertTable(view, ctx.get(schemaCtx));
       case 'image': // arg: { src, alt }
         return commands.call(insertImageCommand.key, arg);
       case 'setLink': // arg: { href, text? }
@@ -187,21 +187,30 @@ function removeLink(view) {
   return true;
 }
 
-/** Quote on/off. Turning a callout off also drops its "[!type]" marker. */
+/**
+ * Quote on/off. Off unwraps the whole box (every paragraph, not just the caret's, which used to
+ * leave half a callout behind); a callout also loses its "[!type]" marker. One undo step.
+ */
 function toggleQuote(view, commands) {
   const st = formatState(view.state);
   if (!st.quote && !st.callout) return commands.call(wrapInBlockquoteCommand.key);
+  const { $from } = view.state.selection;
+  let d = $from.depth;
+  while (d > 0 && $from.node(d).type.name !== 'blockquote') d--;
+  if (d === 0) return false;
+  const start = $from.before(d);
+  const tr = view.state.tr;
   if (st.callout) {
-    const { $from } = view.state.selection;
-    for (let d = $from.depth; d > 0; d--) {
-      if ($from.node(d).type.name !== 'blockquote') continue;
-      const first = $from.node(d).firstChild;
-      const m = CALLOUT_RE.exec(first?.textContent ?? '');
-      if (m) { const at = $from.start(d) + 1; view.dispatch(view.state.tr.delete(at, at + m[0].length)); }
-      break;
-    }
+    const m = CALLOUT_RE.exec($from.node(d).firstChild?.textContent ?? '');
+    if (m) tr.delete(start + 2, start + 2 + m[0].length);   // blockquote > paragraph > text
   }
-  return lift(view.state, view.dispatch);
+  // Lift all of the blockquote's children out at once (keeps the caret where it was in the text).
+  const quote = tr.doc.nodeAt(start);
+  const range = tr.doc.resolve(start + 1).blockRange(tr.doc.resolve(start + quote.nodeSize - 1));
+  const target = range && liftTarget(range);
+  if (target == null) return false;
+  view.dispatch(tr.lift(range, target).scrollIntoView());
+  return true;
 }
 
 /** Make the block a bullet / numbered / task list, switch list type, or (same type again) back to text. */
@@ -222,6 +231,31 @@ function inHeaderRow(state) {
     if ($from.node(d).type.name === 'table_header_row') return true;
   }
   return false;
+}
+
+/**
+ * A 3×3 table (header + 2 rows) after the current block, or in its place if that block is an
+ * empty paragraph; the caret goes into the first header cell. (Milkdown's insertTableCommand
+ * replaced the selection, deleting selected text, and left the caret outside the table.)
+ */
+function insertTable(view, schema) {
+  const { state } = view;
+  const { $from } = state.selection;
+  const n = schema.nodes;
+  const cells = (type) => [0, 1, 2].map(() => type.createAndFill());
+  const table = n.table.create(null, [
+    n.table_header_row.create(null, cells(n.table_header)),
+    n.table_row.create(null, cells(n.table_cell)),
+    n.table_row.create(null, cells(n.table_cell)),
+  ]);
+  if ($from.depth < 1) return false;
+  const top = $from.node(1);   // the top-level block the caret is in
+  const replace = top.type === n.paragraph && top.content.size === 0;
+  const at = replace ? $from.before(1) : $from.after(1);
+  const tr = replace ? state.tr.replaceWith(at, $from.after(1), table) : state.tr.insert(at, table);
+  // table > header row > first header cell > its paragraph
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 4)).scrollIntoView());
+  return true;
 }
 
 /** Turn the current block into "> [!type] " (or wrap it, keeping its text as the callout title). */

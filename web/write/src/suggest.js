@@ -100,7 +100,9 @@ export function choose(view, trigger, item, runCommand, onSpecial) {
     return;
   }
   if (trigger.kind === 'tag') {
-    view.dispatch(state.tr.insertText(item.value + ' ', trigger.from, trigger.to).scrollIntoView());
+    // No trailing space (it ended up saved at line ends); "close" keeps the popup from
+    // reopening while the caret still sits at the end of the tag.
+    view.dispatch(state.tr.insertText(item.value, trigger.from, trigger.to).setMeta(suggestKey, { close: true }).scrollIntoView());
     return;
   }
   // slash: remove "/query", then run the block command on what's left.

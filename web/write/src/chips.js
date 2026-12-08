@@ -53,6 +53,15 @@ export function findChips(doc, isMissing = () => false) {
         decos.push(Decoration.inline(runs[0].from, runs[0].from + m[0].length, {
           class: `bv-callout-marker bv-callout-${type}`, 'data-callout': type,
         }));
+        // The first line is the title: bold, and the soft break after it shows as a real line
+        // break (Milkdown draws soft breaks as a space). Display only; the text is untouched.
+        let breakAt = -1;
+        node.forEach((child, childOffset) => {
+          if (breakAt < 0 && child.type.name === 'hardbreak') breakAt = pos + 1 + childOffset;
+        });
+        const titleFrom = runs[0].from + m[0].length, titleTo = breakAt >= 0 ? breakAt : pos + node.nodeSize - 1;
+        if (titleTo > titleFrom) decos.push(Decoration.inline(titleFrom, titleTo, { class: 'bv-callout-title' }));
+        if (breakAt >= 0) decos.push(Decoration.inline(breakAt, breakAt + 1, { class: 'bv-callout-break' }));
         // The whole blockquote becomes a callout box.
         const $q = doc.resolve(pos);
         const qPos = $q.before($q.depth);

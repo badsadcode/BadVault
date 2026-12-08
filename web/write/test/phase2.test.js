@@ -134,7 +134,11 @@ describe('[[ and # completion', () => {
     caretAfter(ed, 'x');
     type(ed, ' #rob');
     pick(ed, '#roblox/scripting');
-    expect(ed.getMarkdown()).toBe('x #roblox/scripting \n');
+    // No trailing space saved, and the popup doesn't reopen on the finished tag.
+    expect(ed.getMarkdown()).toBe('x #roblox/scripting\n');
+    expect(popup(ed).trigger).toBeNull();
+    type(ed, ' more');
+    expect(ed.getMarkdown()).toBe('x #roblox/scripting more\n');
   });
 
   it('dims links to notes that don\'t exist', async () => {
@@ -212,6 +216,14 @@ describe('formatting and tables', () => {
     const ed = await open('> [!warning] Careful\n> body\n');
     const decos = chipsKey.getState(ed.view().state).find();
     expect(decos.some((d) => d.type.attrs?.class === 'bv-callout bv-callout-warning')).toBe(true);
+  });
+
+  it('a callout title is bold on its own line, the body is not', async () => {
+    const ed = await open('> [!tip] First moves\n> Press **Ctrl+P** to jump.\n');
+    const html = ed.view().dom.innerHTML;
+    expect(html).toContain('<span class="bv-callout-title"> First moves</span>');
+    expect(html).toMatch(/data-type="hardbreak"[^>]*class="bv-callout-break"/);
+    expect(ed.getMarkdown()).toBe('> [!tip] First moves\n> Press **Ctrl+P** to jump.\n');   // display only
   });
 });
 

@@ -95,7 +95,9 @@ body.ctrl .bv-chip, body.ctrl .bv-write a { cursor: pointer; text-decoration: un
 .bv-write blockquote.bv-callout-warning, .bv-write blockquote.bv-callout-caution { --c: var(--warning); }
 .bv-write blockquote.bv-callout-danger, .bv-write blockquote.bv-callout-error, .bv-write blockquote.bv-callout-bug { --c: var(--danger); }
 .bv-write blockquote.bv-callout-quote { --c: var(--dim); }
-.bv-write blockquote.bv-callout > p:first-child { font-weight: 600; }
+/* Only the title line is bold (chips.js marks it); the soft break after it becomes a line break. */
+.bv-write .bv-callout-title { font-weight: 600; }
+.bv-write .bv-callout-break { display: block; height: 0; overflow: hidden; }
 .bv-callout .bv-callout-marker { color: var(--c); }
 
 /* Popups and bars */
@@ -154,3 +156,6 @@ html:has(body.bv-has-toolbar) { scroll-padding-top: calc(var(--toolbar-h, 40px) 
 .bv-tb-actions button { font: inherit; font-size: 12.5px; border-radius: 6px; padding: 4px 12px; cursor: pointer; border: 1px solid var(--border); background: none; color: var(--text); }
 .bv-tb-actions .bv-tb-ok { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 .bv-tb-actions .bv-tb-remove:hover { color: var(--danger); border-color: var(--danger); }
+.bv-tb-group { display: inline-flex; align-items: center; gap: 1px; }
+.bv-tb-group[hidden] { display: none; }
+.bv-tb-group[data-kind="table"] .bv-tb-btn { font-size: 12.5px; }

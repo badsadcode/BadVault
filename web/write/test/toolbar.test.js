@@ -92,6 +92,26 @@ describe('toggles', () => {
     expect(ed.getMarkdown()).toBe('Hint\n');
   });
 
+  // Found by hand: with several paragraphs only the caret's paragraph was unwrapped, which left
+  // half a callout behind (marker gone, rest still quoted).
+  it('turning a multi-paragraph callout off unwraps the whole box, wherever the caret is', async () => {
+    const md = '> [!warning] Careful with these ideas\n>\n> Second paragraph.\n';
+    for (const where of ['Careful', 'Second']) {
+      const ed = await open(md);
+      caretAfter(ed, where);
+      ed.command('toggleQuote');
+      expect(ed.getMarkdown(), where).toBe('Careful with these ideas\n\nSecond paragraph.\n');
+      await live.destroy(); live = null;
+    }
+  });
+
+  it('turning a multi-paragraph quote off unwraps all of it', async () => {
+    const ed = await open('> One.\n>\n> Two.\n');
+    caretAfter(ed, 'Two');
+    ed.command('toggleQuote');
+    expect(ed.getMarkdown()).toBe('One.\n\nTwo.\n');
+  });
+
   it('quote on and off', async () => {
     const ed = await open('Wise words\n');
     caretAfter(ed, 'Wise');
@@ -126,6 +146,25 @@ describe('links and images', () => {
     caretAfter(ed, 'the');
     ed.command('removeLink');
     expect(ed.getMarkdown()).toBe('Go there now.\n');
+  });
+
+  it('a table goes after the line, keeps selected text and puts the caret in the first cell', async () => {
+    const ed = await open('Hello there.\n');
+    ed.select('there');
+    ed.command('table');
+    expect(state(ed).table).toBe(true);
+    const md = ed.getMarkdown();
+    expect(md.startsWith('Hello there.\n\n|')).toBe(true);   // nothing deleted
+    expect(md.split('\n').filter((l) => l.startsWith('|')).length).toBe(4);   // header, rule, 2 rows
+  });
+
+  it('a table replaces an empty line instead of leaving it behind', async () => {
+    const ed = await open('Above.\n\nBelow.\n');
+    caretAfter(ed, 'Above.');
+    ed.view().dispatch(ed.view().state.tr.split(ed.view().state.selection.from));   // Enter: empty line
+    ed.command('table');
+    expect(state(ed).table).toBe(true);
+    expect(ed.getMarkdown().startsWith('Above.\n\n|')).toBe(true);
   });
 
   it('inserts an image', async () => {
@@ -203,6 +242,15 @@ describe('toolbar', () => {
     url.value = 'milkdown.dev';
     url.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(ed.getMarkdown()).toBe('Read:[the docs](https://milkdown.dev)\n');
+  });
+
+  // Found by the smoke test: reloading the note (an edit made in Edit mode, or the file changed
+  // on disk) rebuilds the plugin views, and the toolbar used to vanish with them.
+  it('survives the note being reloaded from outside', async () => {
+    const { ed } = await withBar('First version\n');
+    ed.setMarkdown('Second version\n');
+    expect(document.querySelector('.bv-toolbar')).toBeTruthy();
+    expect(document.querySelectorAll('.bv-toolbar').length).toBe(1);
   });
 
   it('the image button asks the host for a picture', async () => {

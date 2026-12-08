@@ -431,9 +431,53 @@ public static class SmokeTest
         string? reloaded = await view.WriteEvalAsync("document.querySelector('.bv-write h1')?.textContent ?? ''");
         Check(reloaded?.Contains("Welcome to BadVault") == true && reloaded?.Contains("Smoke") == false, $"the page follows changes made outside it ({reloaded})");
 
+        await WriteUiChecks(window, view);
+        await view.FlushWriteAsync();
+        while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
+        Check(doc.Document.Text == original, "undo removes everything the Write UI checks added");
+        await Settle(500);
+
         doc.ViewMode = ViewMode.Split;
         await Settle(500);
         Check(doc.Document.Text == original, "leaving Write mode leaves the text alone");
+    }
+
+    /// <summary>The Write page's own UI: toolbar, / menu, selection bubble, table buttons, callouts.</summary>
+    private static async Task WriteUiChecks(MainWindow window, DocumentView view)
+    {
+        Step("write mode UI");
+        async Task<bool> Js(string script) => await view.WriteEvalAsync(script) == "true";
+
+        Check(await Js("document.body.classList.contains('bv-has-toolbar') && !!document.querySelector('.bv-toolbar [data-cmd=bold]')"),
+            "the formatting toolbar is shown");
+        Check(await Js("getComputedStyle(document.querySelector('.bv-callout-title')).fontWeight >= 600 " +
+                       "&& getComputedStyle(document.querySelector('.bv-callout-break')).display === 'block'"),
+            "a callout's title is bold on its own line");
+
+        // "/" at the end of a paragraph opens the block menu; Esc closes it.
+        await view.WriteEvalAsync("bv.focus(); bv.select('locked in.')");
+        await view.WriteEvalAsync("bv.insertText('locked in. /')");
+        await Settle(400);
+        Check(await Js("!!document.querySelector('.bv-suggest:not([hidden])')"), "typing / opens the block menu");
+        Shot(window, "28-write-slash-menu");
+        await view.WriteEvalAsync("document.querySelector('.bv-write').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
+        await Settle(200);
+        Check(await Js("!document.querySelector('.bv-suggest:not([hidden])')"), "Esc closes the block menu");
+
+        // Selecting text shows the formatting bubble.
+        await view.WriteEvalAsync("bv.focus(); bv.select('A vault is just a folder.')");
+        await Settle(400);
+        Check(await Js("!!document.querySelector('.bv-bubble:not([hidden])')"), "selecting text shows the formatting bubble");
+        Shot(window, "29-write-bubble");
+
+        // In a table the toolbar swaps lists/blocks for the table's buttons; nothing floats over the text.
+        await view.WriteEvalAsync("bv.focus(); bv.select('locked in.'); bv.command('table')");
+        await Settle(500);
+        Check(await Js("!document.querySelector('.bv-tb-group[data-kind=table]').hidden " +
+                       "&& document.querySelector('.bv-tb-group[data-kind=notInTable]').hidden"),
+            "in a table the toolbar shows the table buttons");
+        Check(await Js("document.querySelector('.bv-tablebar').hidden"), "no floating table bar while the toolbar is on");
+        Shot(window, "30-write-table-toolbar");
     }
 
     // ------------------------------------------------------------------ themes

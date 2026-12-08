@@ -65,6 +65,25 @@ const GROUPS = [
   ],
 ];
 
+// Inside a table the list and block groups (which can't go in a cell) make room for the
+// table's own buttons, so nothing has to float over the text.
+const NOT_IN_TABLE = new Set([3, 4]);
+const TABLE_GROUPS = [
+  [
+    { id: 'rowAbove', html: '↥ Row', title: 'Insert row above', cls: 'wide' },
+    { id: 'rowBelow', html: '↧ Row', title: 'Insert row below', cls: 'wide' },
+    { id: 'colLeft', html: '↤ Col', title: 'Insert column left', cls: 'wide' },
+    { id: 'colRight', html: '↦ Col', title: 'Insert column right', cls: 'wide' },
+  ],
+  [
+    { id: 'deleteRow', html: '✕ Row', title: 'Delete row', cls: 'wide danger' },
+    { id: 'deleteCol', html: '✕ Col', title: 'Delete column', cls: 'wide danger' },
+    { id: 'deleteTable', html: '✕ Table', title: 'Delete table', cls: 'wide danger' },
+  ],
+];
+// Buttons that do nothing useful in a table cell.
+const OFF_IN_TABLE = ['h1', 'h2', 'h3', 'table', 'rule'];
+
 /**
  * opts.run(name, arg): run a named command. opts.onImage(): ask the host for a picture.
  * Returns { plugin, openLink() }. The bar shows while <body> has the bv-has-toolbar class.
@@ -79,9 +98,20 @@ export function createTopBar({ run, onImage }) {
   bar.appendChild(row);
 
   const buttons = new Map();
-  GROUPS.forEach((group, i) => {
-    if (i) row.appendChild(Object.assign(document.createElement('span'), { className: 'bv-bar-sep' }));
-    for (const item of group) {
+  const groups = []; // { el, kind: 'always' | 'notInTable' | 'table' }
+  const layout = [
+    ...GROUPS.slice(0, 5).map((items, i) => ({ items, kind: NOT_IN_TABLE.has(i) ? 'notInTable' : 'always' })),
+    ...TABLE_GROUPS.map((items) => ({ items, kind: 'table' })),
+    ...GROUPS.slice(5).map((items) => ({ items, kind: 'always' })),
+  ];
+  layout.forEach(({ items, kind }, i) => {
+    const groupEl = document.createElement('span');
+    groupEl.className = 'bv-tb-group';
+    groupEl.dataset.kind = kind;
+    if (i) groupEl.appendChild(Object.assign(document.createElement('span'), { className: 'bv-bar-sep' }));
+    row.appendChild(groupEl);
+    groups.push({ el: groupEl, kind });
+    for (const item of items) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'bv-bar-btn bv-tb-btn' + (item.cls ? ' ' + item.cls : '');
@@ -91,7 +121,7 @@ export function createTopBar({ run, onImage }) {
       b.dataset.cmd = item.id;
       // mousedown + preventDefault: the editor keeps its selection and focus.
       b.addEventListener('mousedown', (e) => { e.preventDefault(); if (e.button === 0) press(item.id, b); });
-      row.appendChild(b);
+      groupEl.appendChild(b);
       buttons.set(item.id, { el: b, item });
     }
   });
@@ -211,7 +241,7 @@ export function createTopBar({ run, onImage }) {
   function refresh(state) {
     const st = formatState(state);
     const on = {
-      text: st.block === 'paragraph' && !st.list && !st.quote && !st.callout,
+      text: st.block === 'paragraph' && !st.list && !st.quote && !st.callout && !st.table,
       h1: st.block === 'h1', h2: st.block === 'h2', h3: st.block === 'h3',
       bullets: st.list === 'bullets', numbers: st.list === 'numbers', tasks: st.list === 'tasks',
       quote: st.quote, callout: st.callout, codeblock: st.block === 'codeblock',
@@ -226,6 +256,9 @@ export function createTopBar({ run, onImage }) {
     const inCode = st.block === 'codeblock';
     for (const id of ['bold', 'italic', 'strike', 'code', 'link', 'wikilink', 'image', 'table'])
       buttons.get(id).el.disabled = inCode;
+    // In a table: show the table's buttons in place of lists and blocks.
+    for (const g of groups) g.el.hidden = g.kind === 'table' ? !st.table : g.kind === 'notInTable' && st.table;
+    if (st.table) for (const id of OFF_IN_TABLE) buttons.get(id).el.disabled = true;
   }
 
   // Clicking anywhere else closes a dropdown.
@@ -240,6 +273,9 @@ export function createTopBar({ run, onImage }) {
   const plugin = new Plugin({
     view(v) {
       view = v;
+      // Reloading the note (bv.load -> replaceAll) destroys and rebuilds plugin views; destroy()
+      // takes the bar off the page, so put it back.
+      if (!bar.isConnected) document.body.prepend(bar);
       refresh(v.state);
       return { update(v2) { view = v2; refresh(v2.state); }, destroy() { bar.remove(); } };
     },

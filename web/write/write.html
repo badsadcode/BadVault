@@ -11,8 +11,14 @@
   <div id="editor"></div>
 </div>
 <script>
-  addEventListener('keydown', e => document.body.classList.toggle('ctrl', e.ctrlKey));
-  addEventListener('keyup', e => document.body.classList.toggle('ctrl', e.ctrlKey));
+  // "Ctrl is held" underlines links (Ctrl+click follows them). The key-up can happen in
+  // another window (Ctrl+Shift+P opens the palette), so also reset on blur and re-check
+  // on every mouse move.
+  const ctrl = (on) => document.body.classList.toggle('ctrl', on);
+  addEventListener('keydown', e => ctrl(e.ctrlKey));
+  addEventListener('keyup', e => ctrl(e.ctrlKey));
+  addEventListener('mousemove', e => ctrl(e.ctrlKey));
+  addEventListener('blur', () => ctrl(false));
 </script>
 <script src="https://write.badvault/write.bundle.js"></script>
 </body>
