@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="Markdown" extensions=".md;.markdown" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Heading1" foreground="#C4B5FD" fontWeight="bold" />
+  <Color name="Heading" foreground="#A78BFA" fontWeight="bold" />
+  <Color name="Bold" foreground="#F2F4F8" fontWeight="bold" />
+  <Color name="Italic" foreground="#E2E6EF" fontStyle="italic" />
+  <Color name="Code" foreground="#C3E88D" />
+  <Color name="Link" foreground="#7DD3FC" />
+  <Color name="WikiLink" foreground="#7DD3FC" fontWeight="bold" />
+  <Color name="Tag" foreground="#F0ABFC" />
+  <Color name="Quote" foreground="#8B94A9" fontStyle="italic" />
+  <Color name="List" foreground="#F78C6C" fontWeight="bold" />
+  <Color name="Task" foreground="#86EFAC" />
+  <Color name="Rule" foreground="#596178" />
+  <Color name="Html" foreground="#F07178" />
+  <Color name="Front" foreground="#8B94A9" />
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <RuleSet>
+    <Span color="Code" multiline="true"><Begin>^\s*```.*$</Begin><End>^\s*```\s*$</End></Span>
+    <Span color="Code" multiline="true"><Begin>^\s*~~~.*$</Begin><End>^\s*~~~\s*$</End></Span>
+    <Span color="Comment" multiline="true"><Begin>&lt;!--</Begin><End>--&gt;</End></Span>
+    <Rule color="Heading1">^\#\s.*$</Rule>
+    <Rule color="Heading">^\#{2,6}\s.*$</Rule>
+    <Rule color="Quote">^\s*&gt;.*$</Rule>
+    <Rule color="Rule">^\s*([-*_]\s*){3,}$</Rule>
+    <Rule color="Task">^\s*[-*+]\s\[[ xX]\]</Rule>
+    <Rule color="List">^\s*([-*+]|\d+[.)])(?=\s)</Rule>
+    <Rule color="Code">`[^`]+`</Rule>
+    <Rule color="WikiLink">!?\[\[[^\]]+\]\]</Rule>
+    <Rule color="Link">!?\[[^\]]*\]\([^)]*\)|&lt;https?://[^&gt;]+&gt;|https?://\S+</Rule>
+    <Rule color="Bold">(\*\*|__)(?=\S).+?(?&lt;=\S)\1</Rule>
+    <Rule color="Italic">(?&lt;![\w*])[*_](?=\S)[^*_]+?(?&lt;=\S)[*_](?![\w*])</Rule>
+    <Rule color="Tag">(?&lt;=^|\s)\#[\p{L}\p{N}_/\-]+</Rule>
+    <Rule color="Html">&lt;/?[a-zA-Z][^&gt;]*&gt;</Rule>
+  </RuleSet>
+</SyntaxDefinition>

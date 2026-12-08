@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="XML" extensions=".xml;.xaml;.csproj;.props;.targets;.svg;.config;.xshd;.resx" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet>
+    <Span color="Comment" multiline="true"><Begin>&lt;!--</Begin><End>--&gt;</End></Span>
+    <Span color="String" multiline="true"><Begin>&lt;!\[CDATA\[</Begin><End>\]\]&gt;</End></Span>
+    <Span color="Keyword" multiline="true"><Begin>&lt;[?!]</Begin><End>[?]?&gt;</End></Span>
+    <Span ruleSet="Tag" multiline="true"><Begin color="Tag">&lt;/?[\w:.\-]+</Begin><End color="Tag">/?&gt;</End></Span>
+    <Rule color="Constant">&amp;\#?\w+;</Rule>
+  </RuleSet>
+  <RuleSet name="Tag">
+    <Span color="String" multiline="true"><Begin>"</Begin><End>"</End></Span>
+    <Span color="String" multiline="true"><Begin>'</Begin><End>'</End></Span>
+    <Rule color="Attribute">[\w:.\-]+</Rule>
+    <Rule color="Punct">=</Rule>
+  </RuleSet>
+</SyntaxDefinition>

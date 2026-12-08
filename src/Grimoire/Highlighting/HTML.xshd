@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="HTML" extensions=".html;.htm;.xhtml" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" multiline="true"><Begin>&lt;!--</Begin><End>--&gt;</End></Span>
+    <Span color="Keyword"><Begin>&lt;!</Begin><End>&gt;</End></Span>
+    <Span ruleSet="Script" multiline="true"><Begin color="Tag">&lt;script[^&gt;]*&gt;</Begin><End color="Tag">&lt;/script&gt;</End></Span>
+    <Span ruleSet="Style" multiline="true"><Begin color="Tag">&lt;style[^&gt;]*&gt;</Begin><End color="Tag">&lt;/style&gt;</End></Span>
+    <Span ruleSet="Tag" multiline="true"><Begin color="Tag">&lt;/?[\w:-]+</Begin><End color="Tag">/?&gt;</End></Span>
+    <Rule color="Constant">&amp;\#?\w+;</Rule>
+  </RuleSet>
+  <RuleSet name="Tag" ignoreCase="true">
+    <Span color="String" multiline="true"><Begin>"</Begin><End>"</End></Span>
+    <Span color="String" multiline="true"><Begin>'</Begin><End>'</End></Span>
+    <Rule color="Attribute">[\w:@.\-]+</Rule>
+    <Rule color="Punct">=</Rule>
+  </RuleSet>
+  <RuleSet name="Script"><Import ruleSet="JavaScript/" /></RuleSet>
+  <RuleSet name="Style"><Import ruleSet="CSS/Block" /></RuleSet>
+</SyntaxDefinition>

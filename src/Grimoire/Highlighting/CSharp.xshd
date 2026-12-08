@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="C#" extensions=".cs;.csx" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet>
+    <Span color="Comment" ruleSet="CommentMarkers" multiline="true"><Begin>/\*</Begin><End>\*/</End></Span>
+    <Span color="Comment" ruleSet="CommentMarkers"><Begin>//</Begin></Span>
+    <Span color="Preprocessor"><Begin>^\s*\#</Begin></Span>
+    <Span color="String" multiline="true"><Begin>\$?@"|@\$"</Begin><End>"</End><RuleSet><Span begin='""' end="" /></RuleSet></Span>
+    <Span color="String" multiline="true"><Begin>\$?"""</Begin><End>"""</End></Span>
+    <Span color="String"><Begin>\$?"</Begin><End>"</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Span color="String"><Begin>'</Begin><End>'</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Keywords color="Constant"><Word>true</Word><Word>false</Word><Word>null</Word><Word>this</Word><Word>base</Word><Word>value</Word></Keywords>
+    <Keywords color="Control">
+      <Word>if</Word><Word>else</Word><Word>switch</Word><Word>case</Word><Word>default</Word><Word>for</Word><Word>foreach</Word>
+      <Word>while</Word><Word>do</Word><Word>break</Word><Word>continue</Word><Word>return</Word><Word>goto</Word><Word>throw</Word>
+      <Word>try</Word><Word>catch</Word><Word>finally</Word><Word>yield</Word><Word>await</Word><Word>when</Word>
+    </Keywords>
+    <Keywords color="Keyword">
+      <Word>abstract</Word><Word>as</Word><Word>async</Word><Word>checked</Word><Word>class</Word><Word>const</Word><Word>delegate</Word>
+      <Word>enum</Word><Word>event</Word><Word>explicit</Word><Word>extern</Word><Word>fixed</Word><Word>get</Word><Word>set</Word><Word>init</Word>
+      <Word>implicit</Word><Word>in</Word><Word>interface</Word><Word>internal</Word><Word>is</Word><Word>lock</Word><Word>namespace</Word>
+      <Word>new</Word><Word>operator</Word><Word>out</Word><Word>override</Word><Word>params</Word><Word>private</Word><Word>protected</Word>
+      <Word>public</Word><Word>readonly</Word><Word>record</Word><Word>ref</Word><Word>required</Word><Word>sealed</Word><Word>sizeof</Word>
+      <Word>stackalloc</Word><Word>static</Word><Word>struct</Word><Word>typeof</Word><Word>unchecked</Word><Word>unsafe</Word><Word>using</Word>
+      <Word>virtual</Word><Word>volatile</Word><Word>where</Word><Word>var</Word><Word>dynamic</Word><Word>nameof</Word><Word>partial</Word>
+      <Word>global</Word><Word>file</Word><Word>scoped</Word><Word>with</Word><Word>and</Word><Word>or</Word><Word>not</Word><Word>add</Word><Word>remove</Word>
+      <Word>select</Word><Word>from</Word><Word>let</Word><Word>orderby</Word><Word>group</Word><Word>by</Word><Word>into</Word><Word>join</Word><Word>on</Word><Word>equals</Word>
+    </Keywords>
+    <Keywords color="Type">
+      <Word>bool</Word><Word>byte</Word><Word>sbyte</Word><Word>char</Word><Word>decimal</Word><Word>double</Word><Word>float</Word>
+      <Word>int</Word><Word>uint</Word><Word>long</Word><Word>ulong</Word><Word>short</Word><Word>ushort</Word><Word>object</Word>
+      <Word>string</Word><Word>void</Word><Word>nint</Word><Word>nuint</Word>
+    </Keywords>
+    <Rule color="Number">\b0[xX][0-9a-fA-F_]+[uUlL]*|\b0[bB][01_]+|(\b\d[\d_]*(\.[0-9_]+)?|\.[0-9]+)([eE][+-]?[0-9]+)?[fFdDmMuUlL]*</Rule>
+    <Rule color="Attribute">(?&lt;=\[)\s*[A-Z]\w*(?=[\](])</Rule>
+    <Rule color="Function">\b[A-Za-z_]\w*(?=\s*(&lt;[\w\s,&lt;&gt;?\[\]]*&gt;)?\s*\()</Rule>
+    <Rule color="Type">\b[A-Z]\w*\b</Rule>
+    <Rule color="Operator">[=!&lt;&gt;+\-*/%&amp;|^~?:]+</Rule>
+  </RuleSet>
+  <RuleSet name="CommentMarkers">
+    <Keywords foreground="#FCD34D" fontWeight="bold"><Word>TODO</Word><Word>FIXME</Word><Word>HACK</Word><Word>NOTE</Word><Word>BUG</Word></Keywords>
+  </RuleSet>
+</SyntaxDefinition>

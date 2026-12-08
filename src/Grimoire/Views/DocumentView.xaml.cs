@@ -1,0 +1,445 @@
+using System.ComponentModel;
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Grimoire.Editor;
+using Grimoire.Services;
+using Grimoire.ViewModels;
+using ICSharpCode.AvalonEdit.Folding;
+using ICSharpCode.AvalonEdit.Search;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace Grimoire.Views;
+
+/// <summary>
+/// One tab's content: the AvalonEdit editor and, for markdown, a live WebView2 preview.
+/// Everything AvalonEdit-specific lives here or in /Editor, so view models stay plain.
+/// </summary>
+public partial class DocumentView : UserControl, IDocumentHost
+{
+    private DocumentViewModel? _vm;
+    private EditorController? _controller;
+    private FoldingManager? _folding;
+    private Func<ICSharpCode.AvalonEdit.Document.ITextSource, IEnumerable<NewFolding>>? _foldingStrategy;
+    private WebView2? _preview;
+    private bool _previewReady;
+    private bool _previewStale = true;
+    private bool _syncingScroll;
+
+    public DocumentView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) => Attach(DataContext as DocumentViewModel);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && _vm is not null)
+            {
+                UpdateLayoutForMode();
+                Dispatcher.BeginInvoke(() => { if (_vm?.ShowsEditor == true) Editor.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
+            }
+        };
+
+        var search = SearchPanel.Install(Editor);
+        search.MarkerBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xFC, 0xD3, 0x4D));
+
+        Editor.TextArea.TextView.BackgroundRenderers.Add(new BracketHighlighter(Editor));
+        Editor.TextArea.TextView.BackgroundRenderers.Add(new OccurrenceHighlighter(Editor));
+        Editor.TextArea.SelectionBrush = (Brush)FindResource("SelectionBrush");
+        Editor.TextArea.SelectionForeground = null;
+        Editor.TextArea.SelectionBorder = null;
+        Editor.TextArea.SelectionCornerRadius = 3;
+        Editor.TextArea.Caret.CaretBrush = (Brush)FindResource("Accent");
+        Editor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("CurrentLineBrush");
+        Editor.TextArea.TextView.CurrentLineBorder = null;
+        Editor.TextArea.TextView.LinkTextForegroundBrush = (Brush)FindResource("Accent2");
+
+        Editor.TextArea.Caret.PositionChanged += (_, _) =>
+        {
+            if (_vm is null) return;
+            _vm.CaretLine = Editor.TextArea.Caret.Line;
+            _vm.CaretColumn = Editor.TextArea.Caret.Column;
+        };
+        Editor.TextArea.SelectionChanged += (_, _) => { if (_vm is not null) _vm.SelectionLength = Editor.SelectionLength; };
+        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => SyncPreviewScroll();
+        Editor.PreviewMouseWheel += OnEditorWheel;
+        Editor.TextArea.PreviewMouseLeftButtonDown += OnEditorClick;
+        CommandManager.AddPreviewExecutedHandler(Editor.TextArea, OnPreviewCommand);
+        PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    // ================================================================== wiring
+
+    private void Attach(DocumentViewModel? vm)
+    {
+        if (_vm is not null)
+        {
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+            _vm.TextSettled -= OnTextSettled;
+            _vm.Host = null;
+        }
+        _vm = vm;
+        if (vm is null) return;
+
+        Editor.Document = vm.Document;
+        vm.Host = this;
+        vm.PropertyChanged += OnVmPropertyChanged;
+        vm.TextSettled += OnTextSettled;
+        ApplySettings();
+        UpdateLayoutForMode();
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DocumentViewModel.ViewMode)) UpdateLayoutForMode();
+    }
+
+    public void ApplySettings()
+    {
+        if (_vm is null) return;
+        var s = _vm.Owner.Settings;
+        var lang = _vm.Language;
+
+        Editor.FontFamily = new FontFamily(s.EditorFontFamily);
+        Editor.FontSize = s.EditorFontSize;
+        Editor.ShowLineNumbers = s.ShowLineNumbers && !_vm.IsMarkdown;
+        Editor.WordWrap = _vm.IsMarkdown ? s.MarkdownWordWrap : s.WordWrap;
+        Editor.SyntaxHighlighting = LanguageService.GetHighlighting(lang);
+        Editor.Padding = _vm.IsMarkdown ? new Thickness(24, 12, 12, 0) : new Thickness(6, 8, 0, 0);
+
+        var o = Editor.Options;
+        o.ConvertTabsToSpaces = s.InsertSpaces;
+        o.IndentationSize = s.TabSize;
+        o.HighlightCurrentLine = s.HighlightCurrentLine;
+        o.ShowSpaces = s.ShowWhitespace;
+        o.ShowTabs = s.ShowWhitespace;
+        o.EnableRectangularSelection = true;   // Alt+drag
+        o.AllowScrollBelowDocument = true;
+        o.EnableHyperlinks = true;
+        o.EnableEmailHyperlinks = false;
+        o.RequireControlModifierForHyperlinkClick = true;
+        o.CutCopyWholeLine = true;
+        o.EnableTextDragDrop = true;
+        o.InheritWordWrapIndentation = true;
+
+        // Rebuild language-dependent helpers (language can change on rename).
+        if (_controller is not null && _controller.Language != lang)
+        {
+            _controller.Detach();
+            _controller = null;
+        }
+        _controller ??= new EditorController(Editor, lang, s,
+            () => _vm.Owner.Vault.Notes.Select(n => n.Name).Distinct().OrderBy(n => n),
+            () => _vm.Owner.Vault.GetTags().Select(t => t.Tag));
+
+        _foldingStrategy = FoldingStrategies.For(lang.Id);
+        if (_foldingStrategy is not null && _folding is null) _folding = FoldingManager.Install(Editor.TextArea);
+        if (_foldingStrategy is null && _folding is not null) { FoldingManager.Uninstall(_folding); _folding = null; }
+        UpdateFoldings();
+    }
+
+    private void UpdateFoldings()
+    {
+        if (_folding is null || _foldingStrategy is null) return;
+        try
+        {
+            _folding.UpdateFoldings(_foldingStrategy(Editor.Document), -1);
+        }
+        catch
+        {
+            // A folding bug must never take the editor down.
+        }
+    }
+
+    private void OnTextSettled()
+    {
+        UpdateFoldings();
+        _previewStale = true;
+        if (_vm?.ShowsPreview == true && IsVisible) RenderPreview();
+    }
+
+    // ================================================================== layout modes
+
+    private void UpdateLayoutForMode()
+    {
+        if (_vm is null) return;
+        bool editor = _vm.ShowsEditor, preview = _vm.ShowsPreview;
+
+        EditorColumn.Width = editor ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        PreviewColumn.Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Splitter.Visibility = editor && preview ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility = editor ? Visibility.Visible : Visibility.Collapsed;
+        PreviewHost.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
+
+        if (preview && IsVisible) // hidden tabs create their preview when first shown
+        {
+            EnsurePreview();
+            if (_previewStale) RenderPreview();
+        }
+    }
+
+    // ================================================================== preview
+
+    private static Task<CoreWebView2Environment>? _environment;
+
+    private static Task<CoreWebView2Environment> SharedEnvironment() =>
+        _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Grimoire", "WebView2"));
+
+    private async void EnsurePreview()
+    {
+        if (_preview is not null || _vm is null) return;
+        _preview = new WebView2
+        {
+            DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x17, 0x1B, 0x25),
+            AllowExternalDrop = false, // dropping a file on the preview must not navigate away from it
+        };
+        PreviewHost.Children.Add(_preview);
+        try
+        {
+            await _preview.EnsureCoreWebView2Async(await SharedEnvironment());
+            var core = _preview.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = true;
+            // Let Ctrl+P, Ctrl+F, Ctrl+E... reach Grimoire instead of the browser (Ctrl+P would print!).
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsZoomControlEnabled = true;
+            if (_vm.Owner.Vault.RootPath is { } root)
+                core.SetVirtualHostNameToFolderMapping(MarkdownRenderer.VaultHost, root, CoreWebView2HostResourceAccessKind.Allow);
+            core.WebMessageReceived += OnPreviewMessage;
+            core.NavigationCompleted += (_, _) => { _previewReady = true; RenderPreview(); };
+            // After the shell page has loaded, the preview never navigates; links are handled in OnPreviewMessage.
+            core.NavigationStarting += (_, e) =>
+            {
+                if (!_previewReady) return;
+                e.Cancel = true;
+                if (e.Uri.StartsWith("http")) MainViewModel.ShellOpen(e.Uri);
+            };
+            core.NewWindowRequested += (_, e) => { e.Handled = true; MainViewModel.ShellOpen(e.Uri); };
+            core.NavigateToString(MarkdownRenderer.Shell);
+        }
+        catch (Exception ex)
+        {
+            PreviewHost.Children.Remove(_preview);
+            _preview = null;
+            PreviewFallback.Visibility = Visibility.Visible;
+            PreviewFallback.Text = "The live preview needs the Microsoft Edge WebView2 Runtime.\n" +
+                                   "It ships with Windows 11; on Windows 10 install it from Microsoft.\n\n" + ex.Message;
+        }
+    }
+
+    private async void RenderPreview()
+    {
+        if (_vm is null || _preview?.CoreWebView2 is null || !_previewReady) return;
+        _previewStale = false;
+        string html;
+        try
+        {
+            html = _vm.Owner.Renderer.Render(_vm.Document.Text);
+        }
+        catch (Exception ex)
+        {
+            html = $"<pre>Render error: {System.Net.WebUtility.HtmlEncode(ex.Message)}</pre>";
+        }
+        string baseHref = _vm.Owner.Renderer.BaseHref(_vm.FilePath);
+        string script = $"setContent({JsonSerializer.Serialize(html)}, {JsonSerializer.Serialize(baseHref)}, {_vm.Owner.Settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+        try { await _preview.CoreWebView2.ExecuteScriptAsync(script); } catch { /* view closing */ }
+    }
+
+    private async void SyncPreviewScroll()
+    {
+        if (_syncingScroll || _vm?.ViewMode != ViewMode.Split || _preview?.CoreWebView2 is null || !_previewReady) return;
+        var tv = Editor.TextArea.TextView;
+        double max = tv.DocumentHeight - tv.ActualHeight;
+        double ratio = max <= 0 ? 0 : Math.Clamp(tv.VerticalOffset / max, 0, 1);
+        _syncingScroll = true;
+        try { await _preview.CoreWebView2.ExecuteScriptAsync($"scrollToRatio({ratio.ToString(System.Globalization.CultureInfo.InvariantCulture)})"); }
+        catch { }
+        finally { _syncingScroll = false; }
+    }
+
+    private void OnPreviewMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (_vm is null) return;
+        using var json = JsonDocument.Parse(e.WebMessageAsJson);
+        var root = json.RootElement;
+        switch (root.GetProperty("type").GetString())
+        {
+            case "link":
+                HandleLink(root.GetProperty("href").GetString() ?? "");
+                break;
+            case "task":
+                ToggleTask(root.GetProperty("index").GetInt32());
+                break;
+            case "jump":
+                JumpToText(root.GetProperty("text").GetString() ?? "");
+                break;
+        }
+    }
+
+    private void HandleLink(string href)
+    {
+        var owner = _vm!.Owner;
+        if (href.StartsWith(MarkdownRenderer.NoteLinkPrefix))
+        {
+            string rest = href[MarkdownRenderer.NoteLinkPrefix.Length..];
+            int hash = rest.IndexOf('#');
+            string target = Uri.UnescapeDataString(hash >= 0 ? rest[..hash] : rest);
+            string? heading = hash >= 0 ? Uri.UnescapeDataString(rest[(hash + 1)..]) : null;
+            owner.OpenNoteLink(target, heading);
+        }
+        else if (href.StartsWith(MarkdownRenderer.TagLinkPrefix))
+        {
+            owner.OpenTag(Uri.UnescapeDataString(href[MarkdownRenderer.TagLinkPrefix.Length..]));
+        }
+        else if (href.StartsWith($"https://{MarkdownRenderer.VaultHost}/") && owner.Vault.RootPath is { } root)
+        {
+            // A relative markdown link to another file in the vault: [text](other.md)
+            string rel = Uri.UnescapeDataString(href[$"https://{MarkdownRenderer.VaultHost}/".Length..]).Split('#')[0];
+            string full = Path.GetFullPath(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+            if (File.Exists(full)) owner.OpenFile(full);
+            else if (File.Exists(full + ".md")) owner.OpenFile(full + ".md");
+            else owner.ShowToast($"Not found: {rel}");
+        }
+        else if (href.StartsWith("http://") || href.StartsWith("https://") || href.StartsWith("mailto:"))
+        {
+            MainViewModel.ShellOpen(href);
+        }
+    }
+
+    private void ToggleTask(int index)
+    {
+        int offset = MarkdownRenderer.FindTaskMarkerOffset(_vm!.Document.Text, index);
+        if (offset < 0) return;
+        char c = _vm.Document.GetCharAt(offset);
+        _vm.Document.Replace(offset, 1, c == ' ' ? "x" : " ");
+        RenderPreview();
+    }
+
+    /// <summary>Double-click in the preview: find that text in the source and put the caret there.</summary>
+    private void JumpToText(string text)
+    {
+        if (_vm is null || text.Length < 3) return;
+        string probe = text.Split('\n')[0].Trim();
+        if (probe.Length > 30) probe = probe[..30];
+        int idx = _vm.Document.Text.IndexOf(probe, StringComparison.Ordinal);
+        if (idx < 0) return;
+        if (_vm.ViewMode == ViewMode.Preview) _vm.ViewMode = ViewMode.Split;
+        var loc = _vm.Document.GetLocation(idx);
+        GoTo(loc.Line, loc.Column);
+    }
+
+    public async void ScrollPreviewToHeading(string heading)
+    {
+        if (_preview?.CoreWebView2 is null) return;
+        string id = Regex.Replace(heading.ToLowerInvariant(), @"[^\w\- ]", "").Replace(' ', '-');
+        try { await _preview.CoreWebView2.ExecuteScriptAsync($"scrollToHeading({JsonSerializer.Serialize(id)})"); } catch { }
+    }
+
+    // ================================================================== editor input extras
+
+    private void OnEditorWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control || _vm is null) return;
+        var s = _vm.Owner.Settings;
+        s.EditorFontSize = Math.Clamp(s.EditorFontSize + (e.Delta > 0 ? 1 : -1), 8, 40);
+        foreach (var d in _vm.Owner.Documents) d.Host?.ApplySettings();
+        e.Handled = true;
+    }
+
+    /// <summary>Ctrl+click on a [[wiki link]] or #tag in the editor follows it.</summary>
+    private void OnEditorClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control || _vm is not { IsMarkdown: true }) return;
+        var pos = Editor.GetPositionFromPoint(e.GetPosition(Editor));
+        if (pos is null) return;
+        var line = Editor.Document.GetLineByNumber(pos.Value.Line);
+        string text = Editor.Document.GetText(line.Offset, line.Length);
+        int col = pos.Value.Column - 1;
+
+        foreach (Match m in VaultService.WikiLinkRegex().Matches(text))
+            if (col >= m.Index && col <= m.Index + m.Length)
+            {
+                _vm.Owner.OpenNoteLink(m.Groups["target"].Value.Trim(), m.Groups["heading"].Success ? m.Groups["heading"].Value.TrimStart('#') : null);
+                e.Handled = true;
+                return;
+            }
+        foreach (Match m in VaultService.TagRegex().Matches(text))
+            if (col >= m.Index && col <= m.Index + m.Length)
+            {
+                _vm.Owner.OpenTag(m.Groups["tag"].Value);
+                e.Handled = true;
+                return;
+            }
+    }
+
+    /// <summary>Paste an image from the clipboard into a note: saved to the attachments folder and linked.</summary>
+    private void OnPreviewCommand(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (e.Command != ApplicationCommands.Paste || _vm is not { IsMarkdown: true }) return;
+        if (!Clipboard.ContainsImage() || _vm.Owner.Vault.RootPath is not { } root) return;
+        try
+        {
+            var image = Clipboard.GetImage();
+            if (image is null) return;
+            string folder = Path.Combine(root, _vm.Owner.Settings.AttachmentsFolder);
+            Directory.CreateDirectory(folder);
+            string name = $"Pasted image {DateTime.Now:yyyyMMdd-HHmmss}.png";
+            using (var fs = File.Create(Path.Combine(folder, name)))
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                encoder.Save(fs);
+            }
+            InsertText($"![[{name}]]");
+            _vm.Owner.ShowToast($"🖼 Saved {name}");
+            e.Handled = true;
+        }
+        catch (Exception ex)
+        {
+            _vm.Owner.ShowToast($"⚠ Couldn't paste image: {ex.Message}");
+        }
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // Esc in reading view goes back to editing.
+        if (e.Key == Key.Escape && _vm?.ViewMode == ViewMode.Preview) { _vm.ViewMode = ViewMode.Split; e.Handled = true; }
+    }
+
+    // ================================================================== IDocumentHost
+
+    public void GoTo(int line, int column = 1, int selectLength = 0)
+    {
+        if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
+        _controller?.GoToLine(line, column, selectLength);
+        if (_vm?.IsMarkdown == true && _vm.ShowsPreview)
+        {
+            var item = _vm.Outline.FirstOrDefault(o => o.Line == line);
+            if (item is not null) ScrollPreviewToHeading(item.Title);
+        }
+    }
+
+    public void InsertText(string text)
+    {
+        if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
+        _controller?.InsertAtCaret(text);
+    }
+
+    public void FocusEditor() => Editor.Focus();
+
+    public void ShowFindReplace() => FindReplaceWindow.ShowFor(Editor, Window.GetWindow(this)!);
+
+    // ================================================================== context menu
+
+    private void OnToggleComment(object sender, RoutedEventArgs e) => _controller?.ToggleComment();
+    private void OnDuplicate(object sender, RoutedEventArgs e) => _controller?.DuplicateSelectionOrLine();
+    private void OnFindReplace(object sender, RoutedEventArgs e) => ShowFindReplace();
+    private void OnSearchVault(object sender, RoutedEventArgs e) => _vm?.Owner.SearchInVaultCommand.Execute(Editor.SelectedText);
+}

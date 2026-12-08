@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="Luau" extensions=".luau" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet>
+    <Span color="String" multiline="false"><Begin>`</Begin><End>`</End>
+      <RuleSet>
+        <Span color="Escape" begin="\\" end="." />
+        <Span color="Operator" ruleSet="Interp"><Begin>\{</Begin><End>\}</End></Span>
+      </RuleSet>
+    </Span>
+    <Span color="Comment" ruleSet="CommentMarkers" multiline="true"><Begin>--\[\[</Begin><End>\]\]</End></Span>
+    <Span color="Comment" ruleSet="CommentMarkers" multiline="true"><Begin>--\[=\[</Begin><End>\]=\]</End></Span>
+    <Span color="Comment" ruleSet="CommentMarkers" multiline="true"><Begin>--\[==\[</Begin><End>\]==\]</End></Span>
+    <Span color="Comment" ruleSet="CommentMarkers"><Begin>--</Begin></Span>
+    <Span color="String" multiline="true"><Begin>\[\[</Begin><End>\]\]</End></Span>
+    <Span color="String" multiline="true"><Begin>\[=\[</Begin><End>\]=\]</End></Span>
+    <Span color="String"><Begin>"</Begin><End>"</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Span color="String"><Begin>'</Begin><End>'</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Keywords color="Constant"><Word>true</Word><Word>false</Word><Word>nil</Word><Word>self</Word></Keywords>
+    <Keywords color="Control">
+      <Word>if</Word><Word>then</Word><Word>else</Word><Word>elseif</Word><Word>end</Word><Word>for</Word><Word>in</Word><Word>while</Word>
+      <Word>do</Word><Word>repeat</Word><Word>until</Word><Word>break</Word><Word>return</Word><Word>goto</Word>
+    </Keywords>
+    <Keywords color="Keyword"><Word>local</Word><Word>function</Word><Word>and</Word><Word>or</Word><Word>not</Word></Keywords>
+    <Keywords color="Builtin">
+      <Word>print</Word><Word>pairs</Word><Word>ipairs</Word><Word>next</Word><Word>select</Word><Word>type</Word><Word>tostring</Word>
+      <Word>tonumber</Word><Word>setmetatable</Word><Word>getmetatable</Word><Word>rawget</Word><Word>rawset</Word><Word>rawequal</Word>
+      <Word>rawlen</Word><Word>assert</Word><Word>error</Word><Word>pcall</Word><Word>xpcall</Word><Word>require</Word><Word>unpack</Word>
+      <Word>collectgarbage</Word><Word>dofile</Word><Word>load</Word><Word>loadfile</Word><Word>loadstring</Word><Word>_G</Word><Word>_ENV</Word>
+      <Word>_VERSION</Word><Word>string</Word><Word>table</Word><Word>math</Word><Word>os</Word><Word>io</Word><Word>coroutine</Word>
+      <Word>debug</Word><Word>utf8</Word>
+      <Word>typeof</Word><Word>task</Word><Word>buffer</Word><Word>bit32</Word><Word>game</Word><Word>workspace</Word><Word>script</Word>
+      <Word>plugin</Word><Word>shared</Word><Word>tick</Word><Word>time</Word><Word>wait</Word><Word>delay</Word><Word>spawn</Word><Word>warn</Word>
+      <Word>Instance</Word><Word>Vector3</Word><Word>Vector2</Word><Word>CFrame</Word><Word>Color3</Word><Word>UDim</Word><Word>UDim2</Word>
+      <Word>Enum</Word><Word>BrickColor</Word><Word>TweenInfo</Word><Word>Ray</Word><Word>RaycastParams</Word><Word>OverlapParams</Word>
+      <Word>NumberRange</Word><Word>NumberSequence</Word><Word>NumberSequenceKeypoint</Word><Word>ColorSequence</Word>
+      <Word>ColorSequenceKeypoint</Word><Word>Region3</Word><Word>Rect</Word><Word>PhysicalProperties</Word><Word>DateTime</Word>
+      <Word>Random</Word><Word>Font</Word><Word>Axes</Word><Word>Faces</Word><Word>PathWaypoint</Word>
+    </Keywords>
+    <Keywords color="Keyword"><Word>continue</Word><Word>export</Word></Keywords>
+    <Rule color="Keyword">^\s*(export\s+)?type(?=\s+\w+\s*(&lt;.*&gt;)?\s*=)</Rule>
+    <Rule color="Type">(?&lt;=:\s*)[A-Za-z_][\w.]*\??</Rule>
+    <Rule color="Operator">\+=|-=|\*=|/=|//=|%=|\^=|\.\.=|::|-&gt;</Rule>
+    <Rule color="Number">\b0[xX][0-9a-fA-F_]+|\b0[bB][01_]+|(\b\d[\d_]*(\.[0-9_]+)?|\.[0-9]+)([eE][+-]?[0-9]+)?</Rule>
+    <Rule color="Function">\b[A-Za-z_]\w*(?=\s*[\(\{"'])</Rule>
+    <Rule color="Operator">\.\.\.?|[=~&lt;&gt;+\-*/%^#]+</Rule>
+  </RuleSet>
+  <RuleSet name="Interp">
+    <Rule color="Number">\b\d+(\.\d+)?</Rule>
+    <Rule color="Function">\b[A-Za-z_]\w*(?=\s*\()</Rule>
+    <Rule color="Operator">[.:+\-*/%^#=&lt;&gt;~]+</Rule>
+  </RuleSet>
+  <RuleSet name="CommentMarkers">
+    <Keywords foreground="#FCD34D" fontWeight="bold"><Word>TODO</Word><Word>FIXME</Word><Word>HACK</Word><Word>NOTE</Word><Word>BUG</Word></Keywords>
+  </RuleSet>
+</SyntaxDefinition>

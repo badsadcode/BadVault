@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="JavaScript" extensions=".js;.mjs;.cjs;.ts" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet>
+    <Span color="Comment" multiline="true"><Begin>/\*</Begin><End>\*/</End></Span>
+    <Span color="Comment"><Begin>//</Begin></Span>
+    <Span color="String"><Begin>"</Begin><End>"</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Span color="String"><Begin>'</Begin><End>'</End><RuleSet><Span color="Escape" begin="\\" end="." /></RuleSet></Span>
+    <Span color="String" multiline="true"><Begin>`</Begin><End>`</End>
+      <RuleSet><Span color="Escape" begin="\\" end="." /><Span color="Operator" begin="\$\{" end="\}" /></RuleSet>
+    </Span>
+    <Keywords color="Constant"><Word>true</Word><Word>false</Word><Word>null</Word><Word>undefined</Word><Word>this</Word><Word>NaN</Word><Word>Infinity</Word></Keywords>
+    <Keywords color="Control">
+      <Word>if</Word><Word>else</Word><Word>switch</Word><Word>case</Word><Word>default</Word><Word>for</Word><Word>while</Word><Word>do</Word>
+      <Word>break</Word><Word>continue</Word><Word>return</Word><Word>throw</Word><Word>try</Word><Word>catch</Word><Word>finally</Word>
+      <Word>await</Word><Word>yield</Word>
+    </Keywords>
+    <Keywords color="Keyword">
+      <Word>var</Word><Word>let</Word><Word>const</Word><Word>function</Word><Word>class</Word><Word>extends</Word><Word>new</Word>
+      <Word>delete</Word><Word>typeof</Word><Word>instanceof</Word><Word>in</Word><Word>of</Word><Word>async</Word><Word>import</Word>
+      <Word>export</Word><Word>from</Word><Word>as</Word><Word>static</Word><Word>get</Word><Word>set</Word><Word>super</Word><Word>void</Word>
+      <Word>interface</Word><Word>type</Word><Word>enum</Word><Word>implements</Word><Word>private</Word><Word>public</Word><Word>readonly</Word>
+    </Keywords>
+    <Keywords color="Builtin">
+      <Word>console</Word><Word>document</Word><Word>window</Word><Word>Math</Word><Word>JSON</Word><Word>Object</Word><Word>Array</Word>
+      <Word>Promise</Word><Word>Date</Word><Word>Number</Word><Word>String</Word><Word>Map</Word><Word>Set</Word><Word>fetch</Word>
+    </Keywords>
+    <Rule color="Number">\b0[xX][0-9a-fA-F]+|(\b\d+(\.[0-9]+)?|\.[0-9]+)([eE][+-]?[0-9]+)?</Rule>
+    <Rule color="Function">\b[A-Za-z_$][\w$]*(?=\s*\()</Rule>
+    <Rule color="Operator">=&gt;|[=!&lt;&gt;+\-*/%&amp;|^~?:]+</Rule>
+  </RuleSet>
+</SyntaxDefinition>

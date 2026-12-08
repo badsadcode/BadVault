@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<SyntaxDefinition name="CSS" extensions=".css;.scss;.less" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#637089" fontStyle="italic" />
+  <Color name="Keyword" foreground="#C792EA" />
+  <Color name="Control" foreground="#C792EA" fontWeight="bold" />
+  <Color name="Type" foreground="#FFCB6B" />
+  <Color name="String" foreground="#C3E88D" />
+  <Color name="Escape" foreground="#89DDFF" />
+  <Color name="Number" foreground="#F78C6C" />
+  <Color name="Function" foreground="#82AAFF" />
+  <Color name="Operator" foreground="#89DDFF" />
+  <Color name="Constant" foreground="#FF9CAC" />
+  <Color name="Builtin" foreground="#7FDBCA" />
+  <Color name="Preprocessor" foreground="#F78C6C" />
+  <Color name="Attribute" foreground="#FFCB6B" />
+  <Color name="Tag" foreground="#F07178" />
+  <Color name="Punct" foreground="#89DDFF" />
+  <RuleSet>
+    <Span color="Comment" multiline="true"><Begin>/\*</Begin><End>\*/</End></Span>
+    <Span ruleSet="Block" multiline="true"><Begin color="Punct">\{</Begin><End color="Punct">\}</End></Span>
+    <Rule color="Keyword">@[\w-]+</Rule>
+    <Rule color="Function">::?[\w-]+(\([^)]*\))?</Rule>
+    <Rule color="Attribute">[.#][\w-]+</Rule>
+    <Rule color="Tag">\b[a-zA-Z][\w-]*\b</Rule>
+  </RuleSet>
+  <RuleSet name="Block">
+    <Span color="Comment" multiline="true"><Begin>/\*</Begin><End>\*/</End></Span>
+    <Span color="String"><Begin>"</Begin><End>"</End></Span>
+    <Span color="String"><Begin>'</Begin><End>'</End></Span>
+    <Span ruleSet="Block" multiline="true"><Begin color="Punct">\{</Begin><End color="Punct">\}</End></Span>
+    <Rule color="Builtin">--[\w-]+</Rule>
+    <Rule color="Type">[\w-]+(?=\s*:)</Rule>
+    <Rule color="Number">\#[0-9a-fA-F]{3,8}\b|-?\b\d+(\.\d+)?(px|em|rem|%|vh|vw|s|ms|deg|fr|pt)?</Rule>
+    <Rule color="Function">[\w-]+(?=\()</Rule>
+    <Rule color="Constant">!important</Rule>
+    <Rule color="Punct">[:;,]</Rule>
+  </RuleSet>
+</SyntaxDefinition>
