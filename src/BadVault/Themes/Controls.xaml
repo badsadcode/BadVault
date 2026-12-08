@@ -334,7 +334,7 @@
     </Style>
 
     <!-- ============ ScrollBar: thin, rounded, appears brighter on hover ============ -->
-    <Style x:Key="ScrollThumb" TargetType="Thumb">
+    <Style x:Key="ScrollThumbStyle" TargetType="Thumb">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
@@ -376,7 +376,7 @@
                                 <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/>
                             </Track.DecreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb Style="{DynamicResource ScrollThumb}" MinHeight="24"/>
+                                <Thumb Style="{StaticResource ScrollThumbStyle}" MinHeight="24"/>
                             </Track.Thumb>
                             <Track.IncreaseRepeatButton>
                                 <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/>
@@ -401,7 +401,7 @@
                                         <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageLeftCommand"/>
                                     </Track.DecreaseRepeatButton>
                                     <Track.Thumb>
-                                        <Thumb Style="{DynamicResource ScrollThumb}" MinWidth="24"/>
+                                        <Thumb Style="{StaticResource ScrollThumbStyle}" MinWidth="24"/>
                                     </Track.Thumb>
                                     <Track.IncreaseRepeatButton>
                                         <RepeatButton Style="{StaticResource ScrollPage}" Command="ScrollBar.PageRightCommand"/>
