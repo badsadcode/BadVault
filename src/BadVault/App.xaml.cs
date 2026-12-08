@@ -58,6 +58,7 @@ public partial class App : Application
                 await vm.RestoreSessionAsync();
                 if (arg is not null && File.Exists(arg)) vm.OpenFile(Path.GetFullPath(arg));
             }
+            vm.RecoverDrafts();
             Trace("startup: done");
         }
         catch (Exception ex)

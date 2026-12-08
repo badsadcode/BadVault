@@ -73,6 +73,12 @@ public static class Dialogs
         return dlg.Choice switch { "primary" => true, "tertiary" => false, _ => null };
     }
 
+    public static void ShowHistory(ViewModels.DocumentViewModel doc)
+    {
+        var dlg = new HistoryWindow(doc) { Owner = Owner };
+        dlg.ShowDialog();
+    }
+
     public static bool ShowSettings(Services.AppSettings settings)
     {
         var dlg = new SettingsWindow(settings) { Owner = Owner };

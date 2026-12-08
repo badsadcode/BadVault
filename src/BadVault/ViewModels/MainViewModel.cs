@@ -24,6 +24,12 @@ public sealed partial class MainViewModel : ObservableObject
     public MusicViewModel Music { get; }
     public Toast Toast { get; } = new();
 
+    /// <summary>Local history: earlier versions of files (File → History).</summary>
+    public SnapshotStore Snapshots { get; } = new(Path.Combine(AppSettings.AppDataDir, "history"));
+
+    /// <summary>Crash recovery: unsaved text of open documents.</summary>
+    public DraftStore Drafts { get; } = new(Path.Combine(AppSettings.AppDataDir, "drafts"));
+
     public ObservableCollection<FileNodeViewModel> RootNodes { get; } = new();
     public ObservableCollection<DocumentViewModel> Documents { get; } = new();
     public ObservableCollection<string> RecentVaults { get; } = new();
@@ -59,6 +65,7 @@ public sealed partial class MainViewModel : ObservableObject
         Renderer = new MarkdownRenderer(Vault);
         Music = new MusicViewModel(settings);
         Music.Notify += ShowToast;
+        ApplyHistorySettings();
 
         _activePanel = settings.ActivePanel;
         _isSidebarVisible = settings.SidebarVisible;
@@ -452,7 +459,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, StarterContent(path));
+            AtomicFile.WriteAllText(path, StarterContent(path));
             RebuildTree();
             OpenFile(path);
         }
@@ -486,7 +493,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Directory.CreateDirectory(folder);
             string content = $"# {Path.GetFileNameWithoutExtension(path)}\n\n";
-            File.WriteAllText(path, content);
+            AtomicFile.WriteAllText(path, content);
             Vault.UpdateNote(path, content);
             RebuildTree();
             return path;
@@ -520,7 +527,7 @@ public sealed partial class MainViewModel : ObservableObject
             string content = File.Exists(templatePath)
                 ? ApplyTemplate(File.ReadAllText(templatePath), Path.GetFileNameWithoutExtension(path))
                 : $"# {DateTime.Today:dddd, MMMM d, yyyy}\n\n## 🎯 Today\n- [ ] \n\n## 📝 Notes\n\n\n## 💡 Bad ideas worth exploring\n\n";
-            File.WriteAllText(path, content);
+            AtomicFile.WriteAllText(path, content);
             Vault.UpdateNote(path, content);
             RebuildTree();
         }
@@ -564,8 +571,12 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var backlinks = node.IsNote ? Vault.GetBacklinks(node.FullPath).ToList() : new List<NoteInfo>();
+            var movedFiles = node.IsDirectory
+                ? Directory.EnumerateFiles(node.FullPath, "*", SearchOption.AllDirectories).ToList()
+                : new List<string> { node.FullPath };
             if (node.IsDirectory) Directory.Move(node.FullPath, newPath);
             else File.Move(node.FullPath, newPath);
+            foreach (var f in movedFiles) Snapshots.Move(f, newPath + f[node.FullPath.Length..]);
 
             // Keep open tabs pointing at the right place.
             foreach (var doc in Documents)
@@ -595,11 +606,16 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var note in notes)
         {
             var open = Documents.FirstOrDefault(d => d.FilePath.Equals(note.Path, StringComparison.OrdinalIgnoreCase));
-            string text = open?.Document.Text ?? File.ReadAllText(note.Path);
+            string text = open?.Document.Text ?? AtomicFile.ReadAllText(note.Path);
             string updated = pattern.Replace(text, "$1" + newName);
             if (updated == text) continue;
-            if (open is not null) { open.Document.Text = updated; open.Save(); }
-            else { File.WriteAllText(note.Path, updated); Vault.UpdateNote(note.Path, updated); }
+            if (open is not null) { open.ReplaceAll(updated); open.Save("before-link-update", forceSnapshot: true); }
+            else
+            {
+                Snapshots.Take(note.Path, text, "before-link-update", force: true);
+                AtomicFile.WriteAllText(note.Path, updated);
+                Vault.UpdateNote(note.Path, updated);
+            }
             changed++;
         }
         ShowToast($"🔗 Updated links in {changed} note(s)");
@@ -691,6 +707,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         int index = Documents.IndexOf(doc);
         doc.StopTimers();
+        Drafts.Delete(doc.FilePath);   // saved or deliberately discarded by now
         Documents.Remove(doc);
         if (ActiveDocument == doc)
             ActiveDocument = Documents.Count == 0 ? null : Documents[Math.Clamp(index, 0, Documents.Count - 1)];
@@ -878,6 +895,69 @@ public sealed partial class MainViewModel : ObservableObject
         if (tag is not null) SelectedTag = tag;
     }
 
+    // ================================================================== safety: history + recovery
+
+    private void ApplyHistorySettings()
+    {
+        Snapshots.MinInterval = TimeSpan.FromMinutes(Math.Max(1, Settings.HistoryIntervalMinutes));
+        Snapshots.MaxPerFile = Math.Max(1, Settings.HistoryMaxVersions);
+        Snapshots.MaxAge = TimeSpan.FromDays(Math.Max(1, Settings.HistoryMaxAgeDays));
+    }
+
+    /// <summary>
+    /// Startup: any draft still on disk means BadVault didn't close properly while that file had
+    /// unsaved changes. Put the text back as an unsaved, undoable edit. Returns how many were recovered.
+    /// </summary>
+    public int RecoverDrafts()
+    {
+        int recovered = 0;
+        var problems = new List<string>();
+        foreach (var draft in Drafts.All())
+        {
+            try
+            {
+                string name = Path.GetFileName(draft.Path);
+                if (!File.Exists(draft.Path))
+                {
+                    if (!Directory.Exists(Path.GetDirectoryName(draft.Path))) { problems.Add(name); continue; }
+                    AtomicFile.WriteAllText(draft.Path, "");   // recreate, then recover into it below
+                }
+                else if (AtomicFile.ReadAllText(draft.Path) == draft.Text)
+                {
+                    Drafts.Delete(draft.Path);   // it did get saved after all
+                    continue;
+                }
+
+                // If the file also changed after the draft was taken, keep that version too.
+                if (draft.DiskWriteUtc is { } stamp && File.GetLastWriteTimeUtc(draft.Path) != stamp)
+                    Snapshots.Take(draft.Path, AtomicFile.ReadAllText(draft.Path), "before-recovery", force: true);
+
+                var doc = OpenFile(draft.Path, activate: recovered == 0);
+                if (doc is null) { problems.Add(name); continue; }
+                doc.ApplyRecoveredText(draft.Text);
+                recovered++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problems.Add(Path.GetFileName(draft.Path));
+            }
+        }
+
+        if (recovered > 0)
+            ShowToast($"♻ Recovered unsaved changes in {recovered} file(s). Ctrl+Z steps back to the saved version.");
+        if (problems.Count > 0)
+            ShowToast($"⚠ Couldn't recover {string.Join(", ", problems)}. The drafts are kept in {Drafts.Root}");
+        return recovered;
+    }
+
+    [RelayCommand]
+    private void ShowHistory(DocumentViewModel? doc)
+    {
+        doc ??= ActiveDocument;
+        if (doc is null) { ShowToast("Open a file to see its history"); return; }
+        Dialogs.ShowHistory(doc);
+    }
+
     // ================================================================== misc commands
 
     [RelayCommand]
@@ -886,6 +966,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Dialogs.ShowSettings(Settings))
         {
             foreach (var d in Documents) d.Host?.ApplySettings();
+            ApplyHistorySettings();
             Settings.Save();
             ShowToast("⚙ Settings saved");
         }
@@ -940,6 +1021,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("File: Close Tab", "Ctrl+W", "\uE8BB", () => CloseDocument(null));
         Add("File: Close Other Tabs", null, "\uE8BB", () => CloseOthers(null));
         Add("File: Reopen Closed Tab", "Ctrl+Shift+T", "\uE7A7", ReopenClosedTab);
+        Add("File: History (earlier versions)", "Ctrl+Shift+H", "\uE81C", () => ShowHistory(null));
         Add("File: Rename Selected", "F2", "\uE8AC", () => Rename(null));
         Add("File: Reveal Active File in Explorer", null, "\uE838", () => RevealInExplorer(null));
         Add("File: Copy Path of Active File", null, "\uE8C8", () => CopyPath(null));

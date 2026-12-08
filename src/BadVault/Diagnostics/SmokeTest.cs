@@ -66,7 +66,9 @@ public static class SmokeTest
             await Settle(1500);
             Shot(window, "01-welcome");
 
-            await vm.OpenVaultAsync(Path.GetFullPath(vaultDir));
+            // Work on a copy: the test edits and saves files.
+            vaultDir = CopyVault(vaultDir);
+            await vm.OpenVaultAsync(vaultDir);
             await Settle(1500);
             Shot(window, "02-vault-explorer");
 
@@ -114,6 +116,8 @@ public static class SmokeTest
             await Settle(800);
             Shot(window, "13-links");
 
+            await SafeSavingChecks(window, vm, vaultDir);
+
             window.WindowState = WindowState.Maximized;
             await Settle(1000);
             Shot(window, "14-maximized");
@@ -132,6 +136,94 @@ public static class SmokeTest
     }
 
     // ------------------------------------------------------------------
+
+    // ------------------------------------------------------------------ safe saving
+
+    private static void Check(bool ok, string what)
+    {
+        lock (Notes) Notes.Add((ok ? "ok: " : "FAILED: ") + what);
+        if (!ok) lock (Problems) Problems.Add("Check failed: " + what);
+    }
+
+    private static async Task SafeSavingChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        string welcome = Path.Combine(vault, "Welcome.md");
+        var doc = vm.OpenFile(welcome)!;
+        bool autoSave = vm.Settings.AutoSave;
+        vm.Settings.AutoSave = false;   // so the draft is observable before a save removes it
+
+        // 1. Typing creates a crash-recovery draft.
+        doc.Document.Insert(doc.Document.TextLength, "\n\nSmoke test edit one.\n");
+        await Settle(2500);
+        Check(doc.IsDirty, "editing marks the document dirty");
+        Check(vm.Drafts.Exists(welcome), "unsaved edit is mirrored to a draft");
+
+        // 2. Saving is atomic, removes the draft and keeps the previous version in history.
+        Check(doc.Save(), "save succeeds");
+        Check(!vm.Drafts.Exists(welcome), "saving deletes the draft");
+        Check(File.ReadAllText(welcome).Contains("Smoke test edit one."), "saved text is on disk");
+        Check(vm.Snapshots.List(welcome).Count >= 1, "the version before the save is in history");
+
+        // 3. A second, forced version so History has something to compare.
+        doc.Document.Insert(doc.Document.TextLength, "Smoke test edit two.\n");
+        Check(doc.Save("save", forceSnapshot: true), "second save succeeds");
+        Check(vm.Snapshots.List(welcome).Count >= 2, "forced snapshot is kept");
+
+        // 4. Undo back to the saved text means there is nothing to recover.
+        doc.Document.Insert(0, "x");
+        await Settle(2000);
+        doc.Document.UndoStack.Undo();
+        await Settle(300);
+        Check(!doc.IsDirty && !vm.Drafts.Exists(welcome), "undoing to the saved text drops the draft");
+
+        // 5. Crash recovery: a leftover draft comes back as an unsaved, undoable edit.
+        string lua = Path.Combine(vault, "Scripts", "inventory.lua");
+        foreach (var open in vm.Documents.Where(d => d.FilePath.Equals(lua, StringComparison.OrdinalIgnoreCase)).ToList())
+            vm.CloseDocumentCommand.Execute(open);
+        string recoveredText = File.ReadAllText(lua) + "\n-- recovered after a crash\n";
+        vm.Drafts.Write(new Services.Draft(lua, DateTime.UtcNow, File.GetLastWriteTimeUtc(lua), recoveredText));
+        int recovered = vm.RecoverDrafts();
+        var luaDoc = vm.Documents.FirstOrDefault(d => d.FilePath.Equals(lua, StringComparison.OrdinalIgnoreCase));
+        Check(recovered == 1 && luaDoc is { IsDirty: true } && luaDoc.Document.Text == recoveredText, "a leftover draft is recovered into the editor");
+        if (luaDoc is not null)
+        {
+            luaDoc.Document.UndoStack.Undo();
+            Check(!luaDoc.IsDirty, "Ctrl+Z after recovery returns to the saved version");
+            luaDoc.Document.UndoStack.Redo();
+            luaDoc.Save();
+        }
+        await Settle(800);
+        Shot(window, "15-recovered");
+
+        // 6. History window, both views.
+        vm.ActiveDocument = doc;
+        var history = new HistoryWindow(doc) { Owner = window };
+        history.Show();
+        await Settle(1200);
+        Shot(history, "16-history-changes");
+        history.FullMode.IsChecked = true;
+        await Settle(800);
+        Shot(history, "17-history-full");
+        history.Close();
+
+        // 7. Atomic writes never leave temp files behind.
+        var leftovers = Directory.GetFiles(vault, Services.AtomicFile.TempPrefix + "*", SearchOption.AllDirectories);
+        Check(leftovers.Length == 0, $"no temp files left in the vault ({leftovers.Length} found)");
+
+        vm.Settings.AutoSave = autoSave;
+    }
+
+    private static string CopyVault(string source)
+    {
+        source = Path.GetFullPath(source);
+        string target = Path.Combine(Path.GetTempPath(), "badvault-smoke-" + Guid.NewGuid().ToString("N")[..8], Path.GetFileName(source));
+        foreach (var dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, dir)));
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+        return target;
+    }
 
     private static async Task Settle(int ms)
     {

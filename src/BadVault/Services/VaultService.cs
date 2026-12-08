@@ -107,7 +107,7 @@ public sealed partial class VaultService : IDisposable
     }
 
     public static bool IsIgnoredPath(string path) =>
-        path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(IgnoredFolders.Contains);
+        AtomicFile.IsTempFile(path) || path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(IgnoredFolders.Contains);
 
     /// <summary>(Re)reads one file into the index. Safe to call from any thread.</summary>
     public void IndexFile(string path)

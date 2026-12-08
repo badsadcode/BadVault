@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests the parts of BadVault that don't need WPF, so they run anywhere (including Linux). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\BadVault\Services\AtomicFile.cs" Link="Linked\AtomicFile.cs" />
+    <Compile Include="..\..\src\BadVault\Services\SnapshotStore.cs" Link="Linked\SnapshotStore.cs" />
+    <Compile Include="..\..\src\BadVault\Services\DraftStore.cs" Link="Linked\DraftStore.cs" />
+    <Compile Include="..\..\src\BadVault\Services\LineDiff.cs" Link="Linked\LineDiff.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+</Project>

@@ -31,6 +31,7 @@
         <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding NextTabCommand}"/>
         <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding PreviousTabCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+T" Command="{Binding ReopenClosedTabCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+H" Command="{Binding ShowHistoryCommand}"/>
         <KeyBinding Gesture="Ctrl+B" Command="{Binding ToggleSidebarCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding ToggleRightPanelCommand}"/>
         <KeyBinding Gesture="F11" Command="{Binding ToggleZenCommand}"/>
@@ -66,6 +67,8 @@
                                 <ContextMenu>
                                     <MenuItem Header="Close" Tag="&#xE8BB;" InputGestureText="Ctrl+W"
                                               Command="{Binding PlacementTarget.Tag.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                    <MenuItem Header="History…" Tag="&#xE81C;" InputGestureText="Ctrl+Shift+H"
+                                              Command="{Binding PlacementTarget.Tag.ShowHistoryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                     <MenuItem Header="Close others"
                                               Command="{Binding PlacementTarget.Tag.CloseOthersCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                     <MenuItem Header="Close all"
@@ -207,6 +210,7 @@
                         <MenuItem Header="Save all" InputGestureText="Ctrl+Shift+S" Command="{Binding SaveAllCommand}"/>
                         <MenuItem Header="Close tab" InputGestureText="Ctrl+W" Command="{Binding CloseDocumentCommand}"/>
                         <MenuItem Header="Reopen closed tab" InputGestureText="Ctrl+Shift+T" Command="{Binding ReopenClosedTabCommand}"/>
+                        <MenuItem Header="History…" InputGestureText="Ctrl+Shift+H" Tag="&#xE81C;" Command="{Binding ShowHistoryCommand}"/>
                         <Separator/>
                         <MenuItem Header="Settings" Tag="&#xE713;" InputGestureText="Ctrl+," Command="{Binding OpenSettingsCommand}"/>
                         <MenuItem Header="Exit" Click="OnExit"/>

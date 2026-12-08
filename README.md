@@ -79,6 +79,11 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
 - Zen mode (`F11`), collapsible sidebar (`Ctrl+B`) and right panel (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
+- **Safe saving.** Saves are atomic (temp file + swap), so a crash can't leave a half-written note.
+  Unsaved text is mirrored to a draft and recovered after a crash; Ctrl+Z after recovery shows the saved version.
+- **Local history** (File → History, Ctrl+Shift+H): earlier versions are kept before saves overwrite a file
+  (at most every 10 minutes), whenever a file changes outside BadVault, and before restores and link updates.
+  See what changed since any version and restore it as an undoable edit.
 - Errors are logged to `%AppData%\BadVault\errors.log`. Startup failures show the error instead of vanishing.
 
 ---

@@ -31,6 +31,11 @@ public sealed class AppSettings
     public bool AutoComplete { get; set; } = true;
     public bool AutoSave { get; set; } = true;
     public int AutoSaveDelaySeconds { get; set; } = 2;
+
+    // Local history (File > History): how often routine saves keep a version, and for how long.
+    public int HistoryIntervalMinutes { get; set; } = 10;
+    public int HistoryMaxVersions { get; set; } = 100;
+    public int HistoryMaxAgeDays { get; set; } = 90;
     public double PreviewFontSize { get; set; } = 15;
 
     // Layout
@@ -90,7 +95,7 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(AppDataDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch
         {

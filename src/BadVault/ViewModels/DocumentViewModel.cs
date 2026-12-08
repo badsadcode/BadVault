@@ -32,6 +32,7 @@ public sealed partial class DocumentViewModel : ObservableObject
 {
     private readonly DispatcherTimer _autoSaveTimer;
     private readonly DispatcherTimer _analysisTimer;
+    private readonly DispatcherTimer _draftTimer;
     private DateTime _lastKnownWriteUtc;
     private bool _hasBom;
 
@@ -64,7 +65,9 @@ public sealed partial class DocumentViewModel : ObservableObject
         Document.UndoStack.MarkAsOriginalFile();
         Document.UndoStack.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(UndoStack.IsOriginalFile)) IsDirty = !Document.UndoStack.IsOriginalFile;
+            if (e.PropertyName != nameof(UndoStack.IsOriginalFile)) return;
+            IsDirty = !Document.UndoStack.IsOriginalFile;
+            if (!IsDirty) Owner.Drafts.Delete(FilePath);   // undone back to the saved text: nothing to recover
         };
         _viewMode = IsMarkdown ? ViewMode.Split : ViewMode.Edit;
 
@@ -78,9 +81,14 @@ public sealed partial class DocumentViewModel : ObservableObject
         _analysisTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _analysisTimer.Tick += (_, _) => { _analysisTimer.Stop(); Analyze(); };
 
+        // Crash insurance: mirror unsaved text to a draft shortly after typing pauses.
+        _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+        _draftTimer.Tick += (_, _) => { _draftTimer.Stop(); WriteDraft(); };
+
         Document.TextChanged += (_, _) =>
         {
             _analysisTimer.Stop(); _analysisTimer.Start();
+            _draftTimer.Stop(); _draftTimer.Start();
             if (Owner.Settings.AutoSave) { _autoSaveTimer.Stop(); _autoSaveTimer.Start(); }
         };
 
@@ -102,6 +110,13 @@ public sealed partial class DocumentViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowsPreview));
     }
 
+    partial void OnFilePathChanged(string? oldValue, string newValue)
+    {
+        // Renamed: the draft belongs to the new path now.
+        if (oldValue is not null) Owner.Drafts.Delete(oldValue);
+        if (IsDirty) WriteDraft();
+    }
+
     partial void OnFilePathChanged(string value)
     {
         Document.FileName = value;
@@ -121,22 +136,32 @@ public sealed partial class DocumentViewModel : ObservableObject
 
     private string Load(string path)
     {
-        var bytes = File.ReadAllBytes(path);
         _lastKnownWriteUtc = File.GetLastWriteTimeUtc(path);
-        _hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
+        return AtomicFile.ReadAllText(path, out _hasBom);
     }
 
-    public bool Save()
+    /// <summary>
+    /// Saves atomically. The version being overwritten goes to local history first: routine saves are
+    /// throttled (autosave runs every few seconds), <paramref name="forceSnapshot"/> always keeps one.
+    /// </summary>
+    public bool Save(string snapshotReason = "save", bool forceSnapshot = false)
     {
         try
         {
             string text = Document.Text;
-            File.WriteAllText(FilePath, text, new UTF8Encoding(_hasBom));
+            if (File.Exists(FilePath))
+            {
+                bool external = File.GetLastWriteTimeUtc(FilePath) != _lastKnownWriteUtc;
+                string onDisk = AtomicFile.ReadAllText(FilePath);
+                if (onDisk != text)
+                    Owner.Snapshots.Take(FilePath, onDisk, external ? "external" : snapshotReason, force: external || forceSnapshot);
+            }
+            AtomicFile.WriteAllText(FilePath, text, new UTF8Encoding(_hasBom));
             _lastKnownWriteUtc = File.GetLastWriteTimeUtc(FilePath);
             Document.UndoStack.MarkAsOriginalFile();
             IsDirty = false;
+            _draftTimer.Stop();
+            Owner.Drafts.Delete(FilePath);
             if (IsMarkdown) Owner.OnNoteSaved(FilePath, text);
             return true;
         }
@@ -157,16 +182,43 @@ public sealed partial class DocumentViewModel : ObservableObject
         if (IsDirty)
         {
             _lastKnownWriteUtc = stamp; // ask only once per external change
-            Owner.ShowToast($"⚠ {FileName} changed on disk, but you have unsaved edits. Keeping yours.");
+            // Our next save will overwrite their version, so keep it in history first.
+            try { Owner.Snapshots.Take(FilePath, AtomicFile.ReadAllText(FilePath), "external", force: true); } catch (IOException) { }
+            Owner.ShowToast($"⚠ {FileName} changed on disk, but you have unsaved edits. Keeping yours; the other version is in History.");
             return false;
         }
 
         string text = Load(FilePath);
         if (text == Document.Text) return false;
-        Document.Text = text;
+        // Keep what we had (it was on disk until a moment ago) and make the reload undoable.
+        Owner.Snapshots.Take(FilePath, Document.Text, "before-external", force: true);
+        ReplaceAll(text);
         Document.UndoStack.MarkAsOriginalFile();
         IsDirty = false;
         return true;
+    }
+
+    /// <summary>Puts recovered draft text into the editor as one undoable edit (Ctrl+Z shows the saved version).</summary>
+    public void ApplyRecoveredText(string text) => ReplaceAll(text);
+
+    /// <summary>Restores an older version from history, as an unsaved, undoable edit.</summary>
+    public void RestoreVersion(string text)
+    {
+        Owner.Snapshots.Take(FilePath, Document.Text, "before-restore", force: true);
+        ReplaceAll(text);
+    }
+
+    /// <summary>Replaces the whole text as a single undo step instead of wiping the undo history.</summary>
+    public void ReplaceAll(string text)
+    {
+        if (text == Document.Text) return;
+        Document.Replace(0, Document.TextLength, text);
+    }
+
+    private void WriteDraft()
+    {
+        if (!IsDirty) return;
+        Owner.Drafts.Write(new Draft(FilePath, DateTime.UtcNow, File.Exists(FilePath) ? _lastKnownWriteUtc : null, Document.Text));
     }
 
     // ------------------------------------------------------------------ analysis (outline, counts)
@@ -194,6 +246,7 @@ public sealed partial class DocumentViewModel : ObservableObject
     {
         _autoSaveTimer.Stop();
         _analysisTimer.Stop();
+        _draftTimer.Stop();
     }
 
     [RelayCommand]
