@@ -28,7 +28,7 @@
     <Rule color="Code">`[^`]+`</Rule>
     <Rule color="WikiLink">!?\[\[[^\]]+\]\]</Rule>
     <Rule color="Link">!?\[[^\]]*\]\([^)]*\)|&lt;https?://[^&gt;]+&gt;|https?://\S+</Rule>
-    <Rule color="Bold">(\*\*|__)(?=\S).+?(?&lt;=\S)\1</Rule>
+    <Rule color="Bold">(?&lt;d&gt;\*\*|__)(?=\S).+?(?&lt;=\S)\k&lt;d&gt;</Rule>
     <Rule color="Italic">(?&lt;![\w*])[*_](?=\S)[^*_]+?(?&lt;=\S)[*_](?![\w*])</Rule>
     <Rule color="Tag">(?&lt;=^|\s)\#[\p{L}\p{N}_/\-]+</Rule>
     <Rule color="Html">&lt;/?[a-zA-Z][^&gt;]*&gt;</Rule>
