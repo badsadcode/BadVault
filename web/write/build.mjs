@@ -4,9 +4,10 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, copyFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const check = process.argv.includes('--check');
-const assets = new URL('../../src/BadVault/Assets/', import.meta.url).pathname;
+const assets = fileURLToPath(new URL('../../src/BadVault/Assets/', import.meta.url));
 const out = check ? mkdtempSync(join(tmpdir(), 'bvw-')) : assets;
 
 await build({
