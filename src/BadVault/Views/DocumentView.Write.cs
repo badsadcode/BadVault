@@ -146,8 +146,17 @@ public partial class DocumentView
         _writeStale = false;
         string text = _vm.Document.Text;
         string baseHref = _vm.Owner.Renderer.BaseHref(_vm.FilePath);
-        string script = WriteThemeScript() + $"bv.load({JsonSerializer.Serialize(text)}, {JsonSerializer.Serialize(baseHref)});";
+        string script = WriteThemeScript() + $"bv.load({JsonSerializer.Serialize(text)}, {JsonSerializer.Serialize(baseHref)});" + WriteVaultScript();
         try { await _write.CoreWebView2.ExecuteScriptAsync(script); } catch { }
+    }
+
+    /// <summary>Note names and tags for [[ / # completion and for dimming links to missing notes.</summary>
+    private string WriteVaultScript()
+    {
+        var vault = _vm!.Owner.Vault;
+        var notes = vault.Notes.Select(n => n.Name).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList();
+        var tags = vault.GetTags().Select(t => t.Tag).Distinct().ToList();
+        return $"bv.setVault({JsonSerializer.Serialize(new { notes, tags })});";
     }
 
     /// <summary>Make the page send any edit it is still debouncing, and wait until it's in the TextDocument.</summary>
@@ -217,8 +226,9 @@ public partial class DocumentView
     {
         if (_write is null || _vm?.ShowsWrite != true) return;
         _write.Focus();
+        // Notes may have been created since the page loaded: refresh the completion lists too.
         if (_writeReady && _write.CoreWebView2 is not null)
-            try { await _write.CoreWebView2.ExecuteScriptAsync("bv.focus()"); } catch { }
+            try { await _write.CoreWebView2.ExecuteScriptAsync(WriteVaultScript() + "bv.focus()"); } catch { }
     }
 
     private async void RunWriteScript(string script)

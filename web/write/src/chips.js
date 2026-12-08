@@ -11,7 +11,8 @@ const CALLOUT = /^\[!([A-Za-z-]+)\]([+-]?)/;
 
 export const chipsKey = new PluginKey('bv-chips');
 
-export function findChips(doc) {
+/** isMissing(target) says whether a [[link]] points at a note that doesn't exist (drawn dimmed). */
+export function findChips(doc, isMissing = () => false) {
   const decos = [];
   doc.descendants((node, pos, parent) => {
     if (!node.isTextblock) return true;
@@ -29,8 +30,9 @@ export function findChips(doc) {
       for (const m of text.matchAll(WIKI)) {
         const from = run.from + m.index, to = from + m[0].length;
         const target = (m[2] + (m[3] ?? '')).trim();
+        const missing = !m[1] && isMissing(m[2].trim());
         decos.push(Decoration.inline(from, to, {
-          class: m[1] ? 'bv-chip bv-wiki bv-embed' : 'bv-chip bv-wiki',
+          class: (m[1] ? 'bv-chip bv-wiki bv-embed' : 'bv-chip bv-wiki') + (missing ? ' bv-missing' : ''),
           'data-kind': 'wiki', 'data-target': target,
           title: target,
         }));
@@ -46,21 +48,29 @@ export function findChips(doc) {
     // Callout marker: first text of the first paragraph of a blockquote.
     if (parent?.type.name === 'blockquote' && parent.firstChild === node && runs[0] && runs[0].from === pos + 1) {
       const m = CALLOUT.exec(runs[0].text);
-      if (m) decos.push(Decoration.inline(runs[0].from, runs[0].from + m[0].length, {
-        class: `bv-callout-marker bv-callout-${m[1].toLowerCase()}`, 'data-callout': m[1].toLowerCase(),
-      }));
+      if (m) {
+        const type = m[1].toLowerCase();
+        decos.push(Decoration.inline(runs[0].from, runs[0].from + m[0].length, {
+          class: `bv-callout-marker bv-callout-${type}`, 'data-callout': type,
+        }));
+        // The whole blockquote becomes a callout box.
+        const $q = doc.resolve(pos);
+        const qPos = $q.before($q.depth);
+        decos.push(Decoration.node(qPos, qPos + parent.nodeSize, { class: `bv-callout bv-callout-${type}`, 'data-callout': type }));
+      }
     }
     return false;
   });
   return decos;
 }
 
-export function chipsPlugin(onOpen) {
+/** Dispatch tr.setMeta(chipsKey, true) to redraw (e.g. the note list changed). */
+export function chipsPlugin(onOpen, isMissing) {
   return new Plugin({
     key: chipsKey,
     state: {
-      init: (_, state) => DecorationSet.create(state.doc, findChips(state.doc)),
-      apply: (tr, set) => (tr.docChanged ? DecorationSet.create(tr.doc, findChips(tr.doc)) : set),
+      init: (_, state) => DecorationSet.create(state.doc, findChips(state.doc, isMissing)),
+      apply: (tr, set) => (tr.docChanged || tr.getMeta(chipsKey) ? DecorationSet.create(tr.doc, findChips(tr.doc, isMissing)) : set),
     },
     props: {
       decorations(state) { return chipsKey.getState(state); },

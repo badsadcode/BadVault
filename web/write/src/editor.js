@@ -13,18 +13,13 @@ import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import { history } from '@milkdown/kit/plugin/history';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
-import { getMarkdown, replaceAll, callCommand, setMarkdownSource } from '@milkdown/kit/utils';
+import { getMarkdown, replaceAll, setMarkdownSource } from '@milkdown/kit/utils';
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
-import {
-  toggleStrongCommand, toggleEmphasisCommand, toggleInlineCodeCommand,
-  wrapInHeadingCommand, wrapInBlockquoteCommand, wrapInBulletListCommand,
-  wrapInOrderedListCommand, turnIntoTextCommand, insertHrCommand,
-  createCodeBlockCommand,
-} from '@milkdown/kit/preset/commonmark';
-import { toggleStrikethroughCommand } from '@milkdown/kit/preset/gfm';
-import { undoCommand, redoCommand } from '@milkdown/kit/plugin/history';
 import { splitFrontmatter, joinFrontmatter } from './frontmatter.js';
-import { chipsPlugin } from './chips.js';
+import { chipsPlugin, chipsKey } from './chips.js';
+import { runCommand } from './commands.js';
+import { suggestPlugin } from './suggest.js';
+import { bubblePlugin, tableBarPlugin } from './toolbars.js';
 import { minimalText } from './escaping.js';
 import { keepTightSeams } from './separators.js';
 
@@ -32,12 +27,19 @@ import { keepTightSeams } from './separators.js';
  * @param {HTMLElement} root
  * onDirty fires synchronously after every user change; call getMarkdown() (it
  * serialises, so debounce it) to get the new text.
- * @param {{ markdown: string, onDirty?: () => void, onLink?: (kind: string, target: string, ctrl: boolean) => void }} opts
+ * onSpecial(name) handles / menu items that live outside the document ("properties").
+ * @param {{ markdown: string, onDirty?: () => void, onLink?: (kind: string, target: string, ctrl: boolean) => void,
+ *           onSpecial?: (name: string) => void }} opts
  */
 export async function createEditor(root, opts) {
   let { frontmatter, body } = splitFrontmatter(opts.markdown ?? '');
   let lastMarkdown = opts.markdown ?? '';
   let silent = 0;
+  /** Note names and tags for autocomplete and missing-link dimming. */
+  let vault = { notes: [], tags: [] };
+  let known = new Set();
+  const isMissing = (target) => known.size > 0 && !known.has(target.split('/').pop().replace(/\.md$/i, '').toLowerCase());
+  const run = (name, arg) => runCommand(editor, name, arg);
   // Click a task's checkbox (drawn with ::before, left of the item) to tick it.
   const taskPlugin = new Plugin({
     props: {
@@ -89,7 +91,12 @@ export async function createEditor(root, opts) {
     .use(history)
     .use(clipboard)
     .config((ctx) => {
-      ctx.update(prosePluginsCtx, (ps) => [...ps, dirtyPlugin, taskPlugin, chipsPlugin((kind, target, ctrl) => opts.onLink?.(kind, target, ctrl))]);
+      ctx.update(prosePluginsCtx, (ps) => [
+        ...ps, dirtyPlugin, taskPlugin,
+        suggestPlugin({ getVault: () => vault, runCommand: run, onSpecial: (n) => opts.onSpecial?.(n) }),
+        bubblePlugin(run), tableBarPlugin(run),
+        chipsPlugin((kind, target, ctrl) => opts.onLink?.(kind, target, ctrl), isMissing),
+      ]);
     })
     .create();
 
@@ -107,21 +114,6 @@ export async function createEditor(root, opts) {
     return md;
   }
 
-  const commands = {
-    bold: toggleStrongCommand,
-    italic: toggleEmphasisCommand,
-    code: toggleInlineCodeCommand,
-    strike: toggleStrikethroughCommand,
-    quote: wrapInBlockquoteCommand,
-    bullets: wrapInBulletListCommand,
-    numbers: wrapInOrderedListCommand,
-    paragraph: turnIntoTextCommand,
-    rule: insertHrCommand,
-    codeblock: createCodeBlockCommand,
-    undo: undoCommand,
-    redo: redoCommand,
-  };
-
   return {
     editor,
     /** The whole note, frontmatter included. Untouched notes come back byte-identical. */
@@ -135,12 +127,19 @@ export async function createEditor(root, opts) {
       silent++;
       try { editor.action(replaceAll(body, true)); } finally { silent--; }
     },
-    command(name, arg) {
-      if (name.startsWith('h') && /^h[1-6]$/.test(name))
-        return editor.action(callCommand(wrapInHeadingCommand.key, Number(name[1])));
-      const cmd = commands[name];
-      if (!cmd) return false;
-      return editor.action(callCommand(cmd.key, arg));
+    command(name, arg) { return run(name, arg); },
+    /** Note names and tags (from BadVault) for [[ and # completion. */
+    setVault(v) {
+      vault = { notes: v.notes ?? [], tags: v.tags ?? [] };
+      known = new Set(vault.notes.map((n) => n.toLowerCase()));
+      const view = this.view();
+      view.dispatch(view.state.tr.setMeta(chipsKey, true));
+    },
+    /** Replace the frontmatter (Properties box). Counts as a change. */
+    setFrontmatter(fm) {
+      if (fm === frontmatter) return;
+      frontmatter = fm;
+      opts.onDirty?.();
     },
     /** Type text at the caret (replacing the selection), as if the user had. */
     insertText(text) {

@@ -3,12 +3,12 @@
 //
 //   host -> page  bv.load(markdown, baseHref)   bv.setTheme(vars, isDark, fontSize)
 //                 bv.command(name)  bv.insertText(text)  bv.flush() -> markdown|null  bv.focus()
-//                 bv.scrollToHeading(text)
+//                 bv.scrollToHeading(text)  bv.setVault({notes, tags})
 //   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
 //                 {type:'key', key}  (shortcuts the page doesn't own)
 
 import { createEditor } from './editor.js';
-import { frontmatterYaml } from './frontmatter.js';
+import { propertiesBox } from './properties.js';
 import './write.css';
 
 const post = (msg) => window.chrome?.webview?.postMessage(msg);
@@ -16,6 +16,7 @@ const root = document.getElementById('editor');
 const fmBox = document.getElementById('frontmatter');
 
 let ed = null;
+let pendingVault = null;
 let pending = null;      // debounce timer
 let firstDirty = 0;      // when the current unsent burst started
 const IDLE_MS = 250, MAX_WAIT_MS = 1500;
@@ -35,11 +36,11 @@ function onDirty() {
   pending = setTimeout(sendNow, now - firstDirty > MAX_WAIT_MS ? 0 : IDLE_MS);
 }
 
-function showFrontmatter() {
-  const fm = ed?.frontmatter ?? '';
-  fmBox.hidden = !fm;
-  if (fm) fmBox.querySelector('pre').textContent = frontmatterYaml(fm);
-}
+const props = propertiesBox(fmBox, {
+  get: () => ed?.frontmatter ?? '',
+  set: (fm) => { ed?.setFrontmatter(fm); props.render(); },
+});
+const showFrontmatter = () => props.render();
 
 window.bv = {
   async load(markdown, baseHref) {
@@ -51,7 +52,9 @@ window.bv = {
         markdown,
         onDirty,
         onLink: (kind, target) => post({ type: 'link', kind, target }),
+        onSpecial: (name) => { if (name === 'properties') props.create(); },
       });
+      if (pendingVault) ed.setVault(pendingVault);
     }
     showFrontmatter();
   },
@@ -61,6 +64,7 @@ window.bv = {
     if (fontSize) s.setProperty('--font-size', fontSize + 'px');
     document.documentElement.classList.toggle('light', !isDark);
   },
+  setVault(v) { if (ed) ed.setVault(v); else pendingVault = v; },
   /** Send any pending change right away; returns the markdown, or null if nothing was pending. */
   flush() { return pending ? sendNow() : null; },
   command(name) { if (ed) { ed.command(name); ed.focus(); } },
@@ -81,6 +85,13 @@ root.addEventListener('click', (e) => {
   e.preventDefault();
   post({ type: 'link', kind: 'url', target: a.getAttribute('href') });
 }, true);
+
+// Ctrl+K: link the selection (opens the bubble's link box).
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k')) return;
+  const btn = document.querySelector('.bv-bubble:not([hidden]) [data-cmd="link"]');
+  if (btn) { e.preventDefault(); btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); }
+});
 
 // Never navigate away by dropping a file onto the page.
 window.addEventListener('dragover', (e) => e.preventDefault());
