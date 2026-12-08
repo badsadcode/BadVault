@@ -331,9 +331,11 @@ public static class SmokeTest
         double w0 = window.Width;
         window.Width = 760;
         await Settle(900);
+        Check(!window.RightPanel.IsVisible && window.Sidebar.IsVisible, "a narrow window folds the right side away and keeps the left");
         Shot(window, "22-mini-player-narrow");
         window.Width = w0;
         await Settle(600);
+        Check(window.RightPanel.IsVisible, "widening the window brings the right side back");
     }
 
     // ------------------------------------------------------------------ themes

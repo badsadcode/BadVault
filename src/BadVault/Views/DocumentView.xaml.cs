@@ -470,4 +470,12 @@ public partial class DocumentView : UserControl, IDocumentHost
     private void OnDuplicate(object sender, RoutedEventArgs e) => _controller?.DuplicateSelectionOrLine();
     private void OnFindReplace(object sender, RoutedEventArgs e) => ShowFindReplace();
     private void OnSearchVault(object sender, RoutedEventArgs e) => _vm?.Owner.SearchInVaultCommand.Execute(Editor.SelectedText);
+
+    /// <summary>Narrow header: drop "195 words · 1 min read" (still a markdown doc, so the binding brings it back).</summary>
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 520;
+        DocStats.MaxWidth = narrow ? 0 : double.PositiveInfinity;
+        DocStats.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 12, 0);
+    }
 }

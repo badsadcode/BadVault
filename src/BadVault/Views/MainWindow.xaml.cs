@@ -35,7 +35,8 @@ public partial class MainWindow : Window
         ApplyPanelLayout();
 
         vm.PropertyChanged += OnVmPropertyChanged;
-        vm.Layout.Changed += () => { RememberPanelWidths(); ApplyPanelLayout(); };
+        vm.Layout.Changed += OnLayoutChanged;
+        MainArea.SizeChanged += (_, e) => { if (e.WidthChanged) ApplyPanelLayout(); };
         vm.Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.IsPlaying)) UpdateEqualizer(); };
         vm.PaletteRequested += ShowPalette;
         vm.FocusSearchRequested += () => Dispatcher.BeginInvoke(() => (_dock.Panel("Search") as Panels.SearchPanel)?.FocusSearchBox(),
@@ -210,13 +211,42 @@ public partial class MainWindow : Window
         if (RightColumn.ActualWidth > 50) _rightWidth = RightColumn.ActualWidth;
     }
 
-    /// <summary>Column widths and visibility from the layout (and Zen), then the panels into their hosts.</summary>
+    private Services.DockSide _preferredSide = Services.DockSide.Left;
+    private (bool, string?, bool, string?) _lastSides;
+
+    private void OnLayoutChanged()
+    {
+        // Whichever side was just opened or switched is the one to keep when the window is too narrow for both.
+        var l = _vm.Layout;
+        var now = (l.IsOpen(Services.DockSide.Left), l.ActiveLeft, l.IsOpen(Services.DockSide.Right), l.ActiveRight);
+        if (now.Item3 && (now.Item3 != _lastSides.Item3 || now.Item4 != _lastSides.Item4)) _preferredSide = Services.DockSide.Right;
+        else if (now.Item1 && (now.Item1 != _lastSides.Item1 || now.Item2 != _lastSides.Item2)) _preferredSide = Services.DockSide.Left;
+        _lastSides = now;
+        RememberPanelWidths();
+        ApplyPanelLayout();
+    }
+
+    /// <summary>Column widths and visibility from the layout (and Zen), then the panels into their hosts.
+    /// A window too narrow for both sides folds one away for now (the saved layout doesn't change).</summary>
     private void ApplyPanelLayout()
     {
         bool zen = _vm.IsZenMode;
         bool side = _vm.Layout.IsOpen(Services.DockSide.Left) && !zen;
         bool right = _vm.Layout.IsOpen(Services.DockSide.Right) && !zen;
         bool rightBar = _vm.HasRightPanels && !zen;
+
+        double avail = MainArea.ActualWidth;
+        if (avail > 0)
+        {
+            const double editorRoom = 380;
+            double Need(bool l, bool r) => (zen ? 0 : 48) + (rightBar ? 48 : 0) + editorRoom
+                + (l ? _sidebarWidth + 3 : 0) + (r ? _rightWidth + 3 : 0);
+            if (side && right && Need(true, true) > avail)
+            {
+                if (_preferredSide == Services.DockSide.Right) side = false;
+                else right = false;
+            }
+        }
 
         ActivityColumn.Width = zen ? new GridLength(0) : new GridLength(48);
         ActivityBar.Visibility = zen ? Visibility.Collapsed : Visibility.Visible;
