@@ -84,4 +84,8 @@ public static class Dialogs
         var dlg = new SettingsWindow(settings) { Owner = Owner };
         return dlg.ShowDialog() == true;
     }
+
+    /// <summary>The Theme Browser. Returns the chosen theme, or null if cancelled (old theme restored).</summary>
+    public static string? BrowseThemes(string currentTheme, string? accentOverride, List<string> favourites) =>
+        ThemeBrowserWindow.Browse(Owner, currentTheme, accentOverride, favourites);
 }

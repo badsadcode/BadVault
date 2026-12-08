@@ -46,21 +46,7 @@ public partial class SettingsWindow : Window
     {
         _loading = true;
         ThemeService.LoadCatalog();
-        var cards = new List<ThemeCard>();
-        foreach (var file in ThemeService.All)
-        {
-            try
-            {
-                var t = ThemeResolver.Resolve(ThemeService.All.ToList(), file.Name);
-                Brush B(Rgba c) { var b = new SolidColorBrush(ThemeService.ToColor(c)); b.Freeze(); return b; }
-                Rgba S(string key, string ui) => t.Syntax.TryGetValue(key, out var c) ? c : t[ui];
-                cards.Add(new ThemeCard(t.Name, t.Description, B(t["Bg2"]), B(t["Border"]), B(t["TextDim"]), B(t["Accent"]),
-                    B(S("Keyword", "Accent")), B(S("String", "Success")), B(S("Function", "Accent2"))));
-            }
-            catch (Exception) { /* broken custom theme: listed in the hint instead */ }
-        }
-        ThemeList.ItemsSource = cards;
-        ThemeList.SelectedItem = cards.FirstOrDefault(c => c.Name.Equals(_draft.Theme, StringComparison.OrdinalIgnoreCase)) ?? cards.FirstOrDefault();
+        ShowCurrentTheme();
         AccentHex.Text = _draft.AccentOverride ?? "";
         RefreshAccents();
         RefreshHint();
@@ -105,11 +91,28 @@ public partial class SettingsWindow : Window
         ThemeHint.Text = string.Join("\n", lines);
     }
 
-    private void OnThemePicked(object sender, SelectionChangedEventArgs e)
+    /// <summary>The small card for the theme being edited (the browser has the full list).</summary>
+    private void ShowCurrentTheme()
     {
-        if (_loading || ThemeList.SelectedItem is not ThemeCard card) return;
-        _draft.Theme = card.Name;
+        try
+        {
+            var t = ThemeResolver.Resolve(ThemeService.All.ToList(), _draft.Theme);
+            Brush B(Rgba c) { var b = new SolidColorBrush(ThemeService.ToColor(c)); b.Freeze(); return b; }
+            Rgba S(string key, string ui) => t.Syntax.TryGetValue(key, out var c) ? c : t[ui];
+            CurrentTheme.DataContext = new ThemeCard(t.Name, t.Description, B(t["Bg2"]), B(t["Border"]), B(t["TextDim"]), B(t["Accent"]),
+                B(S("Keyword", "Accent")), B(S("String", "Success")), B(S("Function", "Accent2")));
+        }
+        catch (Exception) { CurrentTheme.DataContext = null; }
+    }
+
+    private void OnBrowseThemes(object sender, RoutedEventArgs e)
+    {
+        // Favourites are edited on the draft, so Cancel in Settings forgets them too.
+        var chosen = ThemeBrowserWindow.Browse(this, _draft.Theme, _draft.AccentOverride, _draft.FavoriteThemes);
+        if (chosen is null) return;   // the browser already put the draft theme back
+        _draft.Theme = chosen;
         PreviewAppearance();
+        ShowCurrentTheme();
     }
 
     private void OnAccentPicked(object sender, RoutedEventArgs e)
@@ -142,6 +145,16 @@ public partial class SettingsWindow : Window
         foreach (var prop in typeof(AppSettings).GetProperties().Where(p => p.CanWrite))
             prop.SetValue(_target, prop.GetValue(_draft));
         DialogResult = true;
+    }
+
+    /// <summary>
+    /// The theme ListBox (and text boxes) have scrollers of their own that swallow the wheel even
+    /// with nothing to scroll, so the wheel did nothing over most of the page. Scroll the page instead.
+    /// </summary>
+    private void OnWheel(object sender, MouseWheelEventArgs e)
+    {
+        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.Delta * 0.6);   // ~72 px per notch
+        e.Handled = true;
     }
 
     private void OnDrag(object sender, MouseButtonEventArgs e)

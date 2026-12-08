@@ -1111,6 +1111,25 @@ public sealed partial class MainViewModel : ObservableObject
         ShowToast($"🎨 {ThemeService.Current.Name} theme");
     }
 
+    /// <summary>Open the Theme Browser; keeps the chosen theme and any favourites starred there.</summary>
+    [RelayCommand]
+    public void BrowseThemes()
+    {
+        var chosen = Views.Dialogs.BrowseThemes(Settings.Theme, Settings.AccentOverride, Settings.FavoriteThemes);
+        if (chosen is not null) SetTheme(chosen);
+        else Settings.Save();   // favourites may have changed
+    }
+
+    /// <summary>Show a theme without keeping it (command palette preview).</summary>
+    public void PreviewTheme(string name) => ThemeService.Apply(name, Settings.AccentOverride);
+
+    /// <summary>Put the saved theme back after a preview.</summary>
+    public void EndThemePreview()
+    {
+        if (!ThemeService.Current.Name.Equals(Settings.Theme, StringComparison.OrdinalIgnoreCase))
+            ThemeService.Apply(Settings.Theme, Settings.AccentOverride);
+    }
+
     // ================================================================== safety: history + recovery
 
     private void ApplyHistorySettings()
@@ -1238,8 +1257,10 @@ public sealed partial class MainViewModel : ObservableObject
         Add("File: Close Other Tabs", null, "\uE8BB", () => CloseOthers(null));
         Add("File: Reopen Closed Tab", "Ctrl+Shift+T", "\uE7A7", ReopenClosedTab);
         Add("File: History (earlier versions)", "Ctrl+Shift+H", "\uE81C", () => ShowHistory(null));
+        Add("Theme: Browse Themes\u2026", null, "\uE790", BrowseThemes);
+        // Arrowing through these in the palette previews the theme (see CommandPaletteViewModel).
         foreach (var theme in ThemeService.All.ToList())
-            Add($"Theme: {theme.Name}", null, "\uE790", () => SetTheme(theme.Name));
+            Commands.Add(new PaletteCommand($"Theme: {theme.Name}", null, "\uE790", () => SetTheme(theme.Name)) { PreviewTheme = theme.Name });
         Add("File: Rename Selected", "F2", "\uE8AC", () => Rename(null));
         Add("File: Reveal Active File in Explorer", null, "\uE838", () => RevealInExplorer(null));
         Add("File: Copy Path of Active File", null, "\uE8C8", () => CopyPath(null));

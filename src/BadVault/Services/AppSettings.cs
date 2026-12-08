@@ -35,6 +35,8 @@ public sealed class AppSettings
     // Appearance: theme name (built-in or a file in %AppData%\BadVault\themes) and an optional accent colour.
     public string Theme { get; set; } = "Night";
     public string? AccentOverride { get; set; }
+    /// <summary>Themes starred in the Theme Browser: listed first there and in View → Theme.</summary>
+    public List<string> FavoriteThemes { get; set; } = new();
 
     // Local history (File > History): how often routine saves keep a version, and for how long.
     public int HistoryIntervalMinutes { get; set; } = 10;

@@ -33,6 +33,7 @@ public partial class CommandPaletteWindow : Window
             QueryBox.CaretIndex = QueryBox.Text.Length;
         };
         Deactivated += (_, _) => SafeClose();
+        Closed += (_, _) => vm.Closed();   // undo a theme preview if nothing ran
         PreviewKeyDown += OnKey;
     }
 

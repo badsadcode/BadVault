@@ -39,8 +39,24 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     {
         item ??= SelectedItem;
         if (item is null) return;
+        _ran = true;
         Done?.Invoke();
         item.Execute();
+    }
+
+    // Theme rows preview the theme while highlighted; closing without running one puts the saved theme back.
+    private bool _previewing, _ran;
+
+    partial void OnSelectedItemChanged(PaletteItem? value)
+    {
+        if (value?.PreviewTheme is { } theme) { _main.PreviewTheme(theme); _previewing = true; }
+        else if (_previewing) { _main.EndThemePreview(); _previewing = false; }
+    }
+
+    /// <summary>The palette window is closing.</summary>
+    public void Closed()
+    {
+        if (_previewing && !_ran) _main.EndThemePreview();
     }
 
     public void Move(int delta)
@@ -72,7 +88,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
     private IEnumerable<PaletteItem> Commands(string q) =>
         Ranked(_main.Commands, c => c.Title, q)
-            .Select(x => new PaletteItem { Title = x.item.Title, Shortcut = x.item.Shortcut, Glyph = x.item.Glyph, Execute = x.item.Execute, Score = x.score });
+            .Select(x => new PaletteItem
+            {
+                Title = x.item.Title, Shortcut = x.item.Shortcut, Glyph = x.item.Glyph, Execute = x.item.Execute, Score = x.score,
+                PreviewTheme = x.item.PreviewTheme,
+            });
 
     private IEnumerable<PaletteItem> Files(string q)
     {

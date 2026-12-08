@@ -12,10 +12,16 @@ public sealed class PaletteItem
     public string? Shortcut { get; init; }
     public required Action Execute { get; init; }
     public int Score { get; set; }
+    /// <summary>A theme to show while this row is highlighted (put back if the palette closes without running it).</summary>
+    public string? PreviewTheme { get; init; }
 }
 
 /// <summary>A command that shows up in the palette (and usually has a shortcut).</summary>
-public sealed record PaletteCommand(string Title, string? Shortcut, string Glyph, Action Execute);
+public sealed record PaletteCommand(string Title, string? Shortcut, string Glyph, Action Execute)
+{
+    /// <inheritdoc cref="PaletteItem.PreviewTheme"/>
+    public string? PreviewTheme { get; init; }
+}
 
 public sealed class TagItem
 {

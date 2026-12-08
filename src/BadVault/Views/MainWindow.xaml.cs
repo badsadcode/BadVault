@@ -92,13 +92,26 @@ public partial class MainWindow : Window
         if (e.OriginalSource != ThemeMenu) return;
         Services.ThemeService.LoadCatalog();
         ThemeMenu.Items.Clear();
-        foreach (var theme in Services.ThemeService.All)
+        var browse = new MenuItem { Header = "Browse themes…", FontWeight = FontWeights.SemiBold };
+        browse.Click += (_, _) => _vm.BrowseThemes();
+        ThemeMenu.Items.Add(browse);
+        ThemeMenu.Items.Add(new Separator());
+
+        // Short list: favourites, the built-ins and the current theme. Everything else is in the browser.
+        var favourites = _vm.Settings.FavoriteThemes;
+        string current = Services.ThemeService.Current.Name;
+        var shown = Services.ThemeFilter.Apply(
+                Services.ThemeService.All.Select(t => new Services.ThemeEntry(t.Name, t.IsDark ?? true, Services.ThemeService.IsBuiltIn(t.Name), t.Description)),
+                null, Services.ThemeKind.All, favourites)
+            .Where(t => t.IsBuiltIn || favourites.Contains(t.Name, StringComparer.OrdinalIgnoreCase) || t.Name.Equals(current, StringComparison.OrdinalIgnoreCase));
+        foreach (var theme in shown)
         {
+            bool fav = favourites.Contains(theme.Name, StringComparer.OrdinalIgnoreCase);
             var item = new MenuItem
             {
-                Header = theme.Name,
+                Header = fav ? "★ " + theme.Name : theme.Name,
                 IsCheckable = true,
-                IsChecked = theme.Name.Equals(Services.ThemeService.Current.Name, StringComparison.OrdinalIgnoreCase),
+                IsChecked = theme.Name.Equals(current, StringComparison.OrdinalIgnoreCase),
                 ToolTip = theme.Description,
             };
             string name = theme.Name;

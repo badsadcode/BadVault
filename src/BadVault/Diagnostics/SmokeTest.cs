@@ -474,6 +474,18 @@ public static class SmokeTest
         Shot(settings, "18-settings-appearance");
         settings.Close();
         await Settle(300);
+
+        // The Theme Browser, with one favourite starred; closing it must put the theme back.
+        string before = Services.ThemeService.Current.Name;
+        var browser = new ThemeBrowserWindow(vm.Settings.Theme, vm.Settings.AccentOverride, ["Ember"]) { Owner = window };
+        browser.Show();
+        await Settle(1200);
+        Check(browser.FindName("List") is System.Windows.Controls.ListBox { Items.Count: > 0 } list
+              && ((dynamic)list.Items[0]).Name == "Ember", "theme browser lists favourites first");
+        Shot(browser, "19-theme-browser");
+        browser.Close();
+        await Settle(300);
+        Check(Services.ThemeService.Current.Name == before, "closing the theme browser keeps the theme");
     }
 
     private static string Slug(string s) => new(s.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());

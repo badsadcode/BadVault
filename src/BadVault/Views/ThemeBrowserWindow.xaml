@@ -1,0 +1,165 @@
+<Window x:Class="BadVault.Views.ThemeBrowserWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" Width="960" Height="700" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13"
+        Foreground="{DynamicResource Text}">
+    <Window.Resources>
+        <!-- One theme as a miniature BadVault: sidebar, a Write page, a callout, code and buttons. -->
+        <DataTemplate x:Key="Card">
+            <!-- 3 per row: 256 + margins + ListBoxItem padding must fit the list's ~878 px. -->
+            <StackPanel Width="256" Margin="4,6" ToolTip="{Binding Description}">
+                <Border Height="150" CornerRadius="8" Background="{Binding Bg0}" BorderBrush="{Binding Edge}" BorderThickness="1"
+                        ClipToBounds="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="56"/>
+                            <ColumnDefinition/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="8,11,6,0">
+                            <Border Height="4" Width="28" CornerRadius="2" Background="{Binding Faint}" HorizontalAlignment="Left"/>
+                            <Border Height="15" CornerRadius="3" Background="{Binding Bg3}" Margin="-3,7,0,0" Padding="3,0">
+                                <Border Height="4" Width="30" CornerRadius="2" Background="{Binding Accent}" HorizontalAlignment="Left"/>
+                            </Border>
+                            <Border Height="4" Width="34" CornerRadius="2" Background="{Binding Dim}" HorizontalAlignment="Left" Margin="0,7,0,0"/>
+                            <Border Height="4" Width="24" CornerRadius="2" Background="{Binding Dim}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                            <Border Height="4" Width="30" CornerRadius="2" Background="{Binding Dim}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                            <Border Height="4" Width="20" CornerRadius="2" Background="{Binding Dim}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="{Binding Bg1}" BorderBrush="{Binding Edge}" BorderThickness="1,0,0,0">
+                            <StackPanel Margin="10,8,8,0">
+                                <TextBlock Text="Bad Ideas" FontSize="14" FontWeight="Bold" Foreground="{Binding Heading}"/>
+                                <TextBlock FontSize="9.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                                    <Run Text="Plain notes with a " Foreground="{Binding Text}"/><Run Text="link" Foreground="{Binding Link}" TextDecorations="Underline"/><Run Text=" and a " Foreground="{Binding Text}"/><Run Text="#tag" Foreground="{Binding Hashtag}"/>
+                                </TextBlock>
+                                <Border Margin="0,6,0,0" BorderThickness="2,0,0,0" BorderBrush="{Binding Accent2}" Background="{Binding Accent2Soft}"
+                                        Padding="6,3" CornerRadius="2">
+                                    <TextBlock FontSize="9" Foreground="{Binding Text}">
+                                        <Run Text="TIP  " FontWeight="Bold" Foreground="{Binding Accent2}"/><Run Text="Ship it anyway."/>
+                                    </TextBlock>
+                                </Border>
+                                <Border Margin="0,6,0,0" Background="{Binding Bg2}" CornerRadius="3" Padding="6,4">
+                                    <TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="9">
+                                        <Run Text="local " Foreground="{Binding Keyword}"/><Run Text="idea" Foreground="{Binding Text}"/><Run Text=" = " Foreground="{Binding Punct}"/><Run Text="spark" Foreground="{Binding Function}"/><Run Text="(" Foreground="{Binding Punct}"/><Run Text="&quot;bad&quot;" Foreground="{Binding String}"/><Run Text=")" Foreground="{Binding Punct}"/><Run Text=" -- ok" Foreground="{Binding Comment}"/>
+                                    </TextBlock>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                    <Border Background="{Binding Accent}" CornerRadius="3" Padding="8,1">
+                                        <TextBlock Text="Save" FontSize="9" FontWeight="SemiBold" Foreground="{Binding OnAccent}"/>
+                                    </Border>
+                                    <Ellipse Width="7" Height="7" Fill="{Binding Success}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                    <Ellipse Width="7" Height="7" Fill="{Binding Warning}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                    <Ellipse Width="7" Height="7" Fill="{Binding Danger}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+                <Grid Margin="2,6,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Click="OnStar" VerticalAlignment="Center"
+                            ToolTip="Favourite: keep it at the top">
+                        <TextBlock FontSize="15">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                    <Setter Property="Text" Value="&#xE734;"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFaint}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFavourite}" Value="True">
+                                            <Setter Property="Text" Value="&#xE735;"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border Margin="16" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Bg4}" BorderThickness="1"
+            CornerRadius="{StaticResource RadiusLarge}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.55"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Background="Transparent" MouseLeftButtonDown="OnDrag" Margin="22,16,16,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="280"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE790;" FontSize="18" Foreground="{DynamicResource Accent}"/>
+                    <TextBlock Text="Themes" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                </StackPanel>
+                <TextBox x:Name="Search" Grid.Column="2" Tag="Search themes…  (just start typing)" TextChanged="OnSearch"
+                         PreviewKeyDown="OnSearchKey" VerticalAlignment="Center"/>
+                <Button Grid.Column="3" Style="{StaticResource IconButton}" Click="OnCancel" Margin="8,0,0,0" ToolTip="Close (Esc)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE711;"/>
+                </Button>
+            </Grid>
+
+            <DockPanel Grid.Row="1" Margin="22,0,22,8">
+                <TextBlock x:Name="Count" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextFaint}" FontSize="12"/>
+                <Border HorizontalAlignment="Left" Background="{DynamicResource Bg0}" CornerRadius="6" Padding="2">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="All" Tag="All" IsChecked="True" Checked="OnKind"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="Dark" Tag="Dark" Checked="OnKind"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="Light" Tag="Light" Checked="OnKind"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="Built-in" Tag="BuiltIn" Checked="OnKind"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="Custom" Tag="Custom" Checked="OnKind"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" GroupName="Kind" Content="★ Favourites" Tag="Favourites" Checked="OnKind"/>
+                    </StackPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- The ListBox is the scroller itself (no outer ScrollViewer), so the mouse wheel just works. -->
+            <ListBox x:Name="List" Grid.Row="2" Margin="14,0,8,0" Background="Transparent" BorderThickness="0"
+                     ItemTemplate="{StaticResource Card}" SelectionChanged="OnPicked" MouseDoubleClick="OnListDoubleClick"
+                     PreviewMouseWheel="OnWheel"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+            </ListBox>
+            <TextBlock x:Name="Empty" Grid.Row="2" Text="No themes match. Try another word or filter." Visibility="Collapsed"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextFaint}"/>
+
+            <Grid Grid.Row="3" Margin="22,10,22,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="DetailName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="DetailText" Foreground="{DynamicResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Open themes folder" Margin="0,0,8,0" Click="OnFolder"
+                            ToolTip="Drop .json themes here; they show up next time you open this window"/>
+                    <Button Content="Cancel" Margin="0,0,8,0" IsCancel="True" Click="OnCancel"/>
+                    <Button x:Name="UseButton" Content="Use theme" Style="{StaticResource AccentButton}" IsDefault="True" Click="OnUse"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
