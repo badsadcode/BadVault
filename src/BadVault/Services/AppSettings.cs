@@ -53,6 +53,14 @@ public sealed class AppSettings
     public string ActivePanel { get; set; } = "Explorer";
     public bool MiniPlayerHidden { get; set; }
 
+    // Focus mode (Ctrl+Shift+F11)
+    public bool FocusDim { get; set; } = true;
+    public bool FocusTypewriter { get; set; } = true;
+    public string FocusGoal { get; set; } = "None";      // None, Words, Minutes
+    public int FocusGoalTarget { get; set; } = 500;
+    public bool FocusSoundtrack { get; set; }
+    public int FocusColumnChars { get; set; } = 72;
+
     // Window
     public double WindowLeft { get; set; } = double.NaN;
     public double WindowTop { get; set; } = double.NaN;

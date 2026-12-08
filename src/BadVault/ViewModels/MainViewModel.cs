@@ -439,6 +439,7 @@ public sealed partial class MainViewModel : ObservableObject
             int insertAt = ActiveDocument is null ? Documents.Count : Documents.IndexOf(ActiveDocument) + 1;
             Documents.Insert(insertAt, doc);
             OnPropertyChanged(nameof(HasDocuments));
+            OnPropertyChanged(nameof(ShowTabStrip));
             if (activate) ActiveDocument = doc;
             return doc;
         }
@@ -773,6 +774,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (ActiveDocument == doc)
             ActiveDocument = Documents.Count == 0 ? null : Documents[Math.Clamp(index, 0, Documents.Count - 1)];
         OnPropertyChanged(nameof(HasDocuments));
+        OnPropertyChanged(nameof(ShowTabStrip));
     }
 
     [RelayCommand]
@@ -837,15 +839,125 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ToggleRightPanel() => Layout.ToggleSide(DockSide.Right);
 
+    /// <summary>F11. In Focus mode F11 leaves Focus instead (it's the "get me out" key in both).</summary>
     [RelayCommand]
-    private void ToggleZen() => IsZenMode = !IsZenMode;
+    private void ToggleZen()
+    {
+        if (IsFocusMode) { IsFocusMode = false; return; }
+        IsZenMode = !IsZenMode;
+    }
 
     partial void OnIsZenModeChanged(bool value) => NotifyMiniPlayer();
+
+    // ================================================================== focus mode
+
+    /// <summary>Full screen, one centred column, nothing else. Ctrl+Shift+F11; Esc or F11 to leave.</summary>
+    [ObservableProperty] private bool _isFocusMode;
+    [ObservableProperty] private string _focusStatus = "";
+    [ObservableProperty] private double _focusProgress;
+
+    public FocusSession? Focus { get; private set; }
+    private DispatcherTimer? _focusTimer;
+    private bool _focusStartedMusic;
+
+    /// <summary>The goal was met: the window shows its bar for a moment.</summary>
+    public event Action? FocusGoalReached;
+
+    /// <summary>Dim / typewriter changed: open editors re-apply Focus.</summary>
+    public event Action? FocusOptionsChanged;
+
+    public bool HasFocusGoal => Focus?.Goal is FocusGoalKind.Words or FocusGoalKind.Minutes;
+
+    public bool FocusDim
+    {
+        get => Settings.FocusDim;
+        set { Settings.FocusDim = value; OnPropertyChanged(); FocusOptionsChanged?.Invoke(); }
+    }
+
+    public bool FocusTypewriter
+    {
+        get => Settings.FocusTypewriter;
+        set { Settings.FocusTypewriter = value; OnPropertyChanged(); FocusOptionsChanged?.Invoke(); }
+    }
+
+    public bool FocusSoundtrack
+    {
+        get => Settings.FocusSoundtrack;
+        set
+        {
+            Settings.FocusSoundtrack = value;
+            OnPropertyChanged();
+            if (IsFocusMode && value && !Music.IsPlaying && Music.HasTracks) { Music.TogglePlay(); _focusStartedMusic = true; }
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleFocus() => IsFocusMode = !IsFocusMode;
+
+    [RelayCommand]
+    private void ExitFocus() => IsFocusMode = false;
+
+    /// <summary>"Words:500", "Minutes:25" or "None". Restarts the count from now.</summary>
+    [RelayCommand]
+    private void SetFocusGoal(string spec)
+    {
+        var parts = (spec ?? "None").Split(':');
+        Settings.FocusGoal = Enum.TryParse<FocusGoalKind>(parts[0], true, out var k) ? k.ToString() : "None";
+        if (parts.Length > 1 && int.TryParse(parts[1], out int n) && n > 0) Settings.FocusGoalTarget = n;
+        if (IsFocusMode) StartFocusSession();
+    }
+
+    partial void OnIsFocusModeChanged(bool value)
+    {
+        NotifyMiniPlayer();
+        OnPropertyChanged(nameof(ShowTabStrip));
+        if (value)
+        {
+            StartFocusSession();
+            _focusTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => TickFocus(), Dispatcher.CurrentDispatcher);
+            _focusTimer.Start();
+            _focusStartedMusic = false;
+            if (Settings.FocusSoundtrack && !Music.IsPlaying && Music.HasTracks) { Music.TogglePlay(); _focusStartedMusic = true; }
+        }
+        else
+        {
+            _focusTimer?.Stop();
+            if (Focus is { } f && f.WordsWritten > 0) ShowToast($"✍ Focus session: {f.Describe(DateTime.UtcNow)}");
+            Focus = null;
+            OnPropertyChanged(nameof(HasFocusGoal));
+            // Only stop the music we started; if it was already playing, it keeps going.
+            if (_focusStartedMusic && Music.IsPlaying) Music.TogglePlay();
+            _focusStartedMusic = false;
+        }
+    }
+
+    private void StartFocusSession()
+    {
+        var kind = Enum.TryParse<FocusGoalKind>(Settings.FocusGoal, true, out var k) ? k : FocusGoalKind.None;
+        Focus = new FocusSession(kind, Settings.FocusGoalTarget, DateTime.UtcNow);
+        foreach (var d in Documents) Focus.Observe(d.FilePath, d.WordCount);
+        OnPropertyChanged(nameof(HasFocusGoal));
+        TickFocus();
+    }
+
+    /// <summary>Once a second while focusing: word counts in, status and progress out.</summary>
+    private void TickFocus()
+    {
+        if (Focus is not { } f) return;
+        foreach (var d in Documents.Where(d => d.IsMarkdown)) f.Observe(d.FilePath, d.WordCount);
+        var now = DateTime.UtcNow;
+        FocusStatus = f.Describe(now);
+        FocusProgress = f.Progress(now);
+        if (f.JustReached(now)) FocusGoalReached?.Invoke();
+    }
+
+    /// <summary>The tab strip hides in Focus mode.</summary>
+    public bool ShowTabStrip => HasDocuments && !IsFocusMode;
 
     // ================================================================== mini player
 
     /// <summary>The bar along the bottom: shown once something is playing, unless you hid it (or Zen hides it).</summary>
-    public bool IsMiniPlayerVisible => Music.HasCurrentTrack && !Settings.MiniPlayerHidden && !IsZenMode;
+    public bool IsMiniPlayerVisible => Music.HasCurrentTrack && !Settings.MiniPlayerHidden && !IsZenMode && !IsFocusMode;
 
     /// <summary>The View menu tick: on unless you hid it.</summary>
     public bool IsMiniPlayerEnabled => !Settings.MiniPlayerHidden;
@@ -1141,6 +1253,10 @@ public sealed partial class MainViewModel : ObservableObject
         Add("View: Toggle Sidebar", "Ctrl+B", "\uE700", ToggleSidebar);
         Add("View: Toggle Right Panel", "Ctrl+Shift+B", "\uE8A0", ToggleRightPanel);
         Add("View: Zen Mode", "F11", "\uE740", ToggleZen);
+        Add("View: Focus Mode", "Ctrl+Shift+F11", "\uE7B3", ToggleFocus);
+        Add("Focus: Goal 500 Words", null, "\uE7C1", () => SetFocusGoal("Words:500"));
+        Add("Focus: Goal 25 Minutes", null, "\uE916", () => SetFocusGoal("Minutes:25"));
+        Add("Focus: No Goal", null, "\uE711", () => SetFocusGoal("None"));
         Add("View: Markdown Edit / Split / Preview", "Ctrl+E", "\uE890", CycleViewMode);
         Add("View: Explorer", "Ctrl+Shift+E", "\uE8B7", () => ShowPanel("Explorer"));
         Add("View: Tags", null, "\uE8EC", () => ShowPanel("Tags"));

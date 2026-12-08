@@ -52,10 +52,19 @@ public partial class MainWindow : Window
             new Shortcut("Ctrl+D", "Duplicate line"), new Shortcut("Alt+↑ / ↓", "Move line"),
             new Shortcut("Ctrl+/", "Toggle comment"), new Shortcut("Ctrl+Space", "Autocomplete"),
             new Shortcut("Ctrl+B / I / K", "Bold / italic / link"), new Shortcut("Ctrl+T", "Toggle task"),
-            new Shortcut("F11", "Zen mode"), new Shortcut("Ctrl+Alt+Space", "Play / pause music"),
+            new Shortcut("F11", "Zen mode"), new Shortcut("Ctrl+Shift+F11", "Focus mode"), new Shortcut("Ctrl+Alt+Space", "Play / pause music"),
         };
 
         StateChanged += (_, _) => UpdateMaximizedState();
+        PreviewMouseMove += OnFocusMouseMove;
+        KeyDown += (_, e) =>
+        {
+            // Esc leaves Focus mode, unless something inside (search box, completion) already used it.
+            if (e.Key == Key.Escape && _vm.IsFocusMode && !e.Handled) { _vm.IsFocusMode = false; e.Handled = true; }
+        };
+        vm.FocusGoalReached += () => ShowFocusBar(TimeSpan.FromSeconds(5));
+        _focusBarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+        _focusBarTimer.Tick += (_, _) => { _focusBarTimer.Stop(); if (!KeepFocusBar()) SetFocusBar(false); };
         Services.ThemeService.Changed += ApplyThemeToChrome;
         Closed += (_, _) => Services.ThemeService.Changed -= ApplyThemeToChrome;
         SourceInitialized += (_, _) => EnableRoundedCorners();
@@ -111,6 +120,7 @@ public partial class MainWindow : Window
 
     private void UpdateMaximizedState()
     {
+        if (_focusRestore is not null) return; // Focus mode owns the frame
         bool max = WindowState == WindowState.Maximized;
         // A maximized WindowChrome window hangs off the screen by the resize border; pad it back in.
         RootBorder.BorderThickness = max ? new Thickness(7) : new Thickness(1);
@@ -172,6 +182,7 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (!_vm.ConfirmUnsaved()) { e.Cancel = true; return; }
+        _vm.IsFocusMode = false; // so the normal window size is what gets saved
         var s = _vm.Settings;
         _vm.CaptureSession();
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
@@ -195,6 +206,11 @@ public partial class MainWindow : Window
     {
         switch (e.PropertyName)
         {
+            case nameof(MainViewModel.IsFocusMode):
+                RememberPanelWidths();
+                ApplyFocusChrome(_vm.IsFocusMode);
+                ApplyPanelLayout();
+                break;
             case nameof(MainViewModel.IsZenMode):
                 RememberPanelWidths();
                 ApplyPanelLayout();
@@ -230,7 +246,7 @@ public partial class MainWindow : Window
     /// A window too narrow for both sides folds one away for now (the saved layout doesn't change).</summary>
     private void ApplyPanelLayout()
     {
-        bool zen = _vm.IsZenMode;
+        bool zen = _vm.IsZenMode || _vm.IsFocusMode;
         bool side = _vm.Layout.IsOpen(Services.DockSide.Left) && !zen;
         bool right = _vm.Layout.IsOpen(Services.DockSide.Right) && !zen;
         bool rightBar = _vm.HasRightPanels && !zen;
@@ -278,6 +294,136 @@ public partial class MainWindow : Window
     {
         if (_vm.Music.IsPlaying) _equalizer.Begin(this, true);
         else _equalizer.Pause(this);
+    }
+
+    // ================================================================== focus mode
+
+    private record FocusRestore(WindowState State, Rect Bounds);
+    private FocusRestore? _focusRestore;
+    private readonly System.Windows.Threading.DispatcherTimer _focusBarTimer;
+    private ContextMenu? _goalMenu;
+
+    /// <summary>Full screen on the current monitor, no title/status bar, no resize border; and back.</summary>
+    private void ApplyFocusChrome(bool on)
+    {
+        var chrome = (System.Windows.Shell.WindowChrome)System.Windows.Shell.WindowChrome.GetWindowChrome(this).Clone();
+        if (on && _focusRestore is null)
+        {
+            var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+            _focusRestore = new FocusRestore(WindowState, bounds);
+            chrome.CaptionHeight = 0;               // else the top 38px would drag the window instead of placing the caret
+            chrome.ResizeBorderThickness = new Thickness(0);
+            TitleRow.Height = new GridLength(0);
+            TitleBar.Visibility = Visibility.Collapsed;
+            StatusRow.Height = new GridLength(0);
+            StatusBar.Visibility = Visibility.Collapsed;
+            RootBorder.BorderThickness = new Thickness(0);
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, chrome);
+            WindowState = WindowState.Normal;
+            var screen = MonitorBounds();
+            Left = screen.Left; Top = screen.Top; Width = screen.Width; Height = screen.Height;
+            FocusOverlay.Visibility = Visibility.Visible;
+            ShowFocusBar(TimeSpan.FromSeconds(3)); // a moment to see where the controls are and that Esc leaves
+            Dispatcher.BeginInvoke(() => _vm.ActiveDocument?.Host?.FocusEditor(), System.Windows.Threading.DispatcherPriority.Input);
+        }
+        else if (!on && _focusRestore is { } r)
+        {
+            _focusRestore = null;
+            FocusOverlay.Visibility = Visibility.Collapsed;
+            SetFocusBar(false);
+            chrome.CaptionHeight = 38;
+            chrome.ResizeBorderThickness = new Thickness(6);
+            TitleRow.Height = new GridLength(38);
+            TitleBar.Visibility = Visibility.Visible;
+            StatusRow.Height = new GridLength(26);
+            StatusBar.Visibility = Visibility.Visible;
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, chrome);
+            Left = r.Bounds.Left; Top = r.Bounds.Top; Width = r.Bounds.Width; Height = r.Bounds.Height;
+            WindowState = r.State;
+            UpdateMaximizedState();
+        }
+    }
+
+    /// <summary>The bar appears when the mouse goes near the top edge (or over the bar), and fades a moment after.</summary>
+    private void OnFocusMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_focusRestore is null) return;
+        if (e.GetPosition(this).Y < 70 || FocusBar.IsMouseOver) ShowFocusBar(null);
+        else if (FocusBar.Opacity > 0 && !_focusBarTimer.IsEnabled) _focusBarTimer.Start();
+    }
+
+    private void ShowFocusBar(TimeSpan? forAtLeast)
+    {
+        if (_focusRestore is null) return;
+        SetFocusBar(true);
+        _focusBarTimer.Stop();
+        _focusBarTimer.Interval = forAtLeast ?? TimeSpan.FromSeconds(1.2);
+        _focusBarTimer.Start();
+    }
+
+    private bool KeepFocusBar() => FocusBar.IsMouseOver || _goalMenu?.IsOpen == true;
+
+    private void SetFocusBar(bool visible)
+    {
+        if (visible == FocusBar.IsHitTestVisible && (visible ? FocusBar.Opacity > 0.99 : FocusBar.Opacity < 0.01)) return;
+        FocusBar.IsHitTestVisible = visible;
+        FocusBar.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(visible ? 1 : 0, TimeSpan.FromMilliseconds(visible ? 140 : 380)) { EasingFunction = new QuadraticEase() });
+    }
+
+    /// <summary>The goal button: no goal, some word counts, some lengths of time.</summary>
+    private void OnFocusGoalClick(object sender, RoutedEventArgs e)
+    {
+        var s = _vm.Settings;
+        _goalMenu = new ContextMenu { PlacementTarget = FocusGoalButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        Add("No goal, just count", "None");
+        _goalMenu.Items.Add(new Separator());
+        foreach (int n in new[] { 250, 500, 1000, 2000 }) Add($"{n} words", $"Words:{n}");
+        _goalMenu.Items.Add(new Separator());
+        foreach (int n in new[] { 15, 25, 45, 60 }) Add($"{n} minutes", $"Minutes:{n}");
+        _goalMenu.Closed += (_, _) => ShowFocusBar(null);
+        _goalMenu.IsOpen = true;
+
+        void Add(string header, string spec)
+        {
+            string current = s.FocusGoal == "None" ? "None" : $"{s.FocusGoal}:{s.FocusGoalTarget}";
+            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = current.Equals(spec, StringComparison.OrdinalIgnoreCase) };
+            item.Click += (_, _) => _vm.SetFocusGoalCommand.Execute(spec);
+            _goalMenu!.Items.Add(item);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public NativeRect Monitor; public NativeRect Work; public uint Flags; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    /// <summary>The whole monitor this window is on (taskbar included), in DIPs.</summary>
+    private Rect MonitorBounds()
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (GetMonitorInfo(MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)
+                && PresentationSource.FromVisual(this)?.CompositionTarget is { } target)
+            {
+                var m = target.TransformFromDevice;
+                var tl = m.Transform(new Point(info.Monitor.Left, info.Monitor.Top));
+                var br = m.Transform(new Point(info.Monitor.Right, info.Monitor.Bottom));
+                return new Rect(tl, br);
+            }
+        }
+        catch { }
+        return new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
     }
 
     // ================================================================== palette

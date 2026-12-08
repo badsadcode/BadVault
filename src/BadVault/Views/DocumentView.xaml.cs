@@ -32,6 +32,9 @@ public partial class DocumentView : UserControl, IDocumentHost
     private bool _previewStale = true;
     private bool _syncingScroll;
     private readonly SearchPanel _search;
+    private FocusDimmer? _dimmer;
+    private bool _typewriter;
+    private MainViewModel? _owner;
 
     public DocumentView()
     {
@@ -63,7 +66,11 @@ public partial class DocumentView : UserControl, IDocumentHost
             if (_vm is null) return;
             _vm.CaretLine = Editor.TextArea.Caret.Line;
             _vm.CaretColumn = Editor.TextArea.Caret.Column;
+            _dimmer?.Update();
+            if (_typewriter) Dispatcher.BeginInvoke(CenterCaret, System.Windows.Threading.DispatcherPriority.Loaded);
         };
+        Editor.TextChanged += (_, _) => _dimmer?.Update();
+        Editor.SizeChanged += (_, e) => { if (e.WidthChanged && IsFocus) UpdateFocusColumn(); };
         Editor.TextArea.SelectionChanged += (_, _) => { if (_vm is not null) _vm.SelectionLength = Editor.SelectionLength; };
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => SyncPreviewScroll();
         Editor.PreviewMouseWheel += OnEditorWheel;
@@ -87,6 +94,7 @@ public partial class DocumentView : UserControl, IDocumentHost
 
     private void OnThemeChanged()
     {
+        _dimmer?.ClearCache();
         ApplyThemeBrushes();
         ApplySettings();                 // re-fetches the regenerated syntax highlighting
         Editor.TextArea.TextView.Redraw();
@@ -110,13 +118,29 @@ public partial class DocumentView : UserControl, IDocumentHost
             _vm.TextSettled -= OnTextSettled;
             _vm.Host = null;
         }
+        if (_owner is not null)
+        {
+            _owner.PropertyChanged -= OnOwnerPropertyChanged;
+            _owner.FocusOptionsChanged -= ApplySettings;
+            _owner = null;
+        }
         _vm = vm;
         if (vm is null) return;
+        _owner = vm.Owner;
+        _owner.PropertyChanged += OnOwnerPropertyChanged;
+        _owner.FocusOptionsChanged += ApplySettings;
 
         Editor.Document = vm.Document;
         vm.Host = this;
         vm.PropertyChanged += OnVmPropertyChanged;
         vm.TextSettled += OnTextSettled;
+        ApplySettings();
+        UpdateLayoutForMode();
+    }
+
+    private void OnOwnerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.IsFocusMode)) return;
         ApplySettings();
         UpdateLayoutForMode();
     }
@@ -168,6 +192,77 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_foldingStrategy is not null && _folding is null) _folding = FoldingManager.Install(Editor.TextArea);
         if (_foldingStrategy is null && _folding is not null) { FoldingManager.Uninstall(_folding); _folding = null; }
         UpdateFoldings();
+        ApplyFocus();
+    }
+
+    // ================================================================== focus mode
+
+    private bool IsFocus => _vm?.Owner.IsFocusMode == true;
+
+    /// <summary>
+    /// Focus mode on this tab: no header, margins or scrollbar, a centred column, bigger text; for Markdown also the
+    /// dimming and typewriter scrolling (if switched on). Called at the end of ApplySettings, so leaving Focus is just
+    /// ApplySettings again.
+    /// </summary>
+    private void ApplyFocus()
+    {
+        if (_vm is null) return;
+        var s = _vm.Owner.Settings;
+        bool focus = IsFocus;
+        DocHeader.Visibility = focus ? Visibility.Collapsed : Visibility.Visible;
+        Editor.VerticalScrollBarVisibility = focus ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
+        Editor.HorizontalScrollBarVisibility = focus ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto;
+        foreach (var margin in Editor.TextArea.LeftMargins.OfType<UIElement>())
+            margin.Visibility = focus ? Visibility.Collapsed : Visibility.Visible;
+        if (focus)
+        {
+            Editor.ShowLineNumbers = false;
+            Editor.FontSize = s.EditorFontSize + 2;
+            if (_vm.IsMarkdown) Editor.WordWrap = true;
+            Editor.Options.HighlightCurrentLine = false;
+            UpdateFocusColumn();
+        }
+
+        bool dim = focus && s.FocusDim && _vm.IsMarkdown;
+        if (dim && _dimmer is null)
+        {
+            _dimmer = new FocusDimmer(Editor);
+            Editor.TextArea.TextView.LineTransformers.Add(_dimmer); // after the syntax colouriser, so it fades its colours
+        }
+        else if (!dim && _dimmer is not null)
+        {
+            Editor.TextArea.TextView.LineTransformers.Remove(_dimmer);
+            _dimmer = null;
+        }
+        _dimmer?.Update(force: true);
+        Editor.TextArea.TextView.Redraw();
+
+        _typewriter = focus && s.FocusTypewriter && _vm.IsMarkdown;
+        if (_typewriter) Dispatcher.BeginInvoke(CenterCaret, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Pads the editor so the text is a column about FocusColumnChars wide, centred.</summary>
+    private void UpdateFocusColumn()
+    {
+        if (_vm is null || Editor.ActualWidth <= 0) return;
+        var probe = new FormattedText("0000000000", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(Editor.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), Editor.FontSize, Brushes.Black,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        double column = probe.WidthIncludingTrailingWhitespace / 10 * Math.Clamp(_vm.Owner.Settings.FocusColumnChars, 40, 160);
+        double side = Math.Max(24, (Editor.ActualWidth - column) / 2);
+        Editor.Padding = new Thickness(side, 28, side, 0);
+    }
+
+    /// <summary>Typewriter scrolling: keep the line you're typing on in the middle of the screen.</summary>
+    private void CenterCaret()
+    {
+        if (!_typewriter || !Editor.IsVisible) return;
+        var view = Editor.TextArea.TextView;
+        view.EnsureVisualLines();
+        var caret = Editor.TextArea.Caret.CalculateCaretRectangle();
+        if (caret.IsEmpty) return;
+        double target = caret.Top + caret.Height / 2 - view.ActualHeight / 2;
+        if (Math.Abs(view.VerticalOffset - target) > 1) Editor.ScrollToVerticalOffset(Math.Max(0, target));
     }
 
     private void UpdateFoldings()
@@ -195,7 +290,8 @@ public partial class DocumentView : UserControl, IDocumentHost
     private void UpdateLayoutForMode()
     {
         if (_vm is null) return;
-        bool editor = _vm.ShowsEditor, preview = _vm.ShowsPreview;
+        // Focus mode is for writing: editor only, whatever the tab's view mode (which is left as it was).
+        bool editor = _vm.ShowsEditor || IsFocus, preview = _vm.ShowsPreview && !IsFocus;
 
         EditorColumn.Width = editor ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         PreviewColumn.Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -438,7 +534,7 @@ public partial class DocumentView : UserControl, IDocumentHost
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         // Esc in reading view goes back to editing.
-        if (e.Key == Key.Escape && _vm?.ViewMode == ViewMode.Preview) { _vm.ViewMode = ViewMode.Split; e.Handled = true; }
+        if (e.Key == Key.Escape && _vm?.ViewMode == ViewMode.Preview && !IsFocus) { _vm.ViewMode = ViewMode.Split; e.Handled = true; }
     }
 
     // ================================================================== IDocumentHost

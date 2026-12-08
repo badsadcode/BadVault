@@ -11,7 +11,7 @@
         </Grid.RowDefinitions>
 
         <!-- Breadcrumb / document toolbar -->
-        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Background="{DynamicResource Bg2}">
+        <Border x:Name="DocHeader" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Background="{DynamicResource Bg2}">
             <!-- Name on the left (clipped when tight), stats + view switch on the right; stats go first on narrow windows. -->
             <Grid x:Name="HeaderBar" Margin="14,0,8,0" SizeChanged="OnHeaderSizeChanged">
                 <Grid.ColumnDefinitions>

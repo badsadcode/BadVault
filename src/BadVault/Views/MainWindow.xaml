@@ -35,6 +35,7 @@
         <KeyBinding Gesture="Ctrl+B" Command="{Binding ToggleSidebarCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+B" Command="{Binding ToggleRightPanelCommand}"/>
         <KeyBinding Gesture="F11" Command="{Binding ToggleZenCommand}"/>
+        <KeyBinding Gesture="Ctrl+Shift+F11" Command="{Binding ToggleFocusCommand}"/>
         <KeyBinding Gesture="Ctrl+E" Command="{Binding CycleViewModeCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+E" Command="{Binding ShowPanelCommand}" CommandParameter="Explorer"/>
         <KeyBinding Gesture="Ctrl+Shift+F" Command="{Binding SearchInVaultCommand}"/>
@@ -153,10 +154,10 @@
     <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="38"/>
+                <RowDefinition x:Name="TitleRow" Height="38"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="26"/>
+                <RowDefinition x:Name="StatusRow" Height="26"/>
             </Grid.RowDefinitions>
 
             <!-- ================================================= TITLE BAR -->
@@ -230,6 +231,7 @@
                         <MenuItem Header="Right side" InputGestureText="Ctrl+Shift+B" IsCheckable="True" IsChecked="{Binding IsRightPanelVisible}"/>
                         <MenuItem Header="Mini player" IsChecked="{Binding IsMiniPlayerEnabled, Mode=OneWay}" Command="{Binding ToggleMiniPlayerCommand}"/>
                         <MenuItem Header="Zen mode" InputGestureText="F11" IsCheckable="True" IsChecked="{Binding IsZenMode}"/>
+                        <MenuItem Header="Focus mode" Tag="&#xE7B3;" InputGestureText="Ctrl+Shift+F11" Command="{Binding ToggleFocusCommand}"/>
                         <Separator/>
                         <MenuItem Header="Markdown: edit / split / preview" Tag="&#xE890;" InputGestureText="Ctrl+E" Command="{Binding CycleViewModeCommand}"/>
                     </MenuItem>
@@ -317,7 +319,7 @@
                     </Grid.RowDefinitions>
 
                     <Border Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                            Visibility="{Binding HasDocuments, Converter={StaticResource BoolToVis}}">
+                            Visibility="{Binding ShowTabStrip, Converter={StaticResource BoolToVis}}">
                         <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                       PreviewMouseWheel="OnTabWheel">
                             <ListBox x:Name="Tabs" ItemsSource="{Binding Documents}" SelectedItem="{Binding ActiveDocument}"
@@ -472,7 +474,7 @@
             <views:MiniPlayer x:Name="MiniPlayerBar" Grid.Row="2" Visibility="{Binding IsMiniPlayerVisible, Converter={StaticResource BoolToVis}}"/>
 
             <!-- ================================================= STATUS BAR -->
-            <Border Grid.Row="3" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Border x:Name="StatusBar" Grid.Row="3" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                 <Grid Margin="8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -541,6 +543,52 @@
                     </Border>
                 </Grid>
             </Border>
+
+            <!-- ================================================= FOCUS MODE OVERLAY -->
+            <!-- Only its children catch the mouse; the empty grid lets clicks through to the page. -->
+            <Grid x:Name="FocusOverlay" Grid.RowSpan="4" Visibility="Collapsed">
+                <Border x:Name="FocusBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Padding="16,6,8,6"
+                        CornerRadius="12" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        Opacity="0" IsHitTestVisible="False">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.35" Color="{DynamicResource ShadowColor}"/>
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding ActiveDocument.Title}" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis"/>
+                        <Border Width="1" Margin="14,6" Background="{DynamicResource BorderBrush}"/>
+                        <TextBlock Text="{Binding FocusStatus}" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" MinWidth="110"/>
+                        <ProgressBar Width="90" Height="4" Margin="10,0,4,0" Minimum="0" Maximum="1" Value="{Binding FocusProgress, Mode=OneWay}"
+                                     VerticalAlignment="Center" Visibility="{Binding HasFocusGoal, Converter={StaticResource BoolToVis}}"
+                                     Foreground="{DynamicResource Accent}" Background="{DynamicResource Bg3}" BorderThickness="0"/>
+                        <Border Width="1" Margin="12,6" Background="{DynamicResource BorderBrush}"/>
+                        <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE7B3;" IsChecked="{Binding FocusDim}"
+                                      ToolTip="Dim everything but the paragraph you're in (Markdown)"/>
+                        <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE8E3;" IsChecked="{Binding FocusTypewriter}"
+                                      ToolTip="Typewriter scrolling: keep the line you're on in the middle (Markdown)"/>
+                        <Button x:Name="FocusGoalButton" Style="{StaticResource IconButton}" Content="&#xE7C1;" Click="OnFocusGoalClick"
+                                ToolTip="Session goal: words or minutes"/>
+                        <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE8D6;" IsChecked="{Binding FocusSoundtrack}"
+                                      ToolTip="Focus soundtrack: play music while you're in Focus mode"/>
+                        <Button Style="{StaticResource FlatButton}" Padding="10,3" Margin="6,0,0,0" Command="{Binding ExitFocusCommand}"
+                                ToolTip="Leave Focus mode">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Leave" Foreground="{DynamicResource TextDim}"/>
+                                <Border Background="{DynamicResource Bg3}" CornerRadius="4" Padding="5,0" Margin="6,0,0,0">
+                                    <TextBlock Text="Esc" FontSize="11" Foreground="{DynamicResource Text}"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Goal progress: a thin line along the very bottom -->
+                <Border VerticalAlignment="Bottom" Height="3" Background="{DynamicResource AccentGradient}" RenderTransformOrigin="0,0.5"
+                        IsHitTestVisible="False" Visibility="{Binding HasFocusGoal, Converter={StaticResource BoolToVis}}">
+                    <Border.RenderTransform>
+                        <ScaleTransform ScaleX="{Binding FocusProgress}"/>
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>

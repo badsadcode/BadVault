@@ -83,7 +83,15 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   or in their own window. Drag a panel by its title (drop it on either half of the window, or outside to pop it
   out), or use its ⋯ menu or right-click its icon. Close a pop-out and it docks back where it came from.
   Each side has its own icon bar; the layout is remembered.
-- Zen mode (`F11`), collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
+- **Zen mode** (`F11`): hides the side panels, their icon bars and the mini player; the tabs and status bar stay.
+- **Focus mode** (`Ctrl+Shift+F11`, `Esc` or `F11` to leave): full screen, just the page, a centred column of
+  about 72 characters. Move the mouse to the top for its bar:
+  - **Dim** everything but the paragraph you're in (Markdown)
+  - **Typewriter scrolling**: the line you're typing on stays in the middle (Markdown)
+  - **Session goal**: 250 to 2000 words, or 15 to 60 minutes, with a thin progress line along the bottom
+  - **Focus soundtrack**: starts the music when you go in and stops it when you leave (only if it started it)
+  Tabs keep their own edit/split/preview setting; Focus just shows the editor while it's on.
+- Collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
 - **Themes**: Night, Daylight, Ember, Frost and High Contrast, switched live (View → Theme, the palette, or Settings),
   plus any accent colour. One theme file colours the UI, the code editor and the Markdown preview together.
@@ -111,6 +119,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 | `Ctrl+E` | Markdown: edit → split → preview |
 | `Ctrl+Shift+F` | Search vault |
 | `Ctrl+Shift+E` / `Ctrl+Shift+M` | Explorer / music panel |
+| `F11` / `Ctrl+Shift+F11` | Zen mode / Focus mode (`Esc` leaves Focus) |
 | `Ctrl+B` / `Ctrl+Shift+B` / `F11` | Sidebar / right panel / zen |
 | `Ctrl+Alt+Space`, `Ctrl+Alt+←/→` | Music play-pause / previous / next |
 | `Ctrl+,` | Settings |

@@ -184,6 +184,7 @@ public static class SmokeTest
 
             await SafeSavingChecks(window, vm, vaultDir);
             await DockingChecks(window, vm, vaultDir);
+            await FocusChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -336,6 +337,47 @@ public static class SmokeTest
         window.Width = w0;
         await Settle(600);
         Check(window.RightPanel.IsVisible, "widening the window brings the right side back");
+    }
+
+    // ------------------------------------------------------------------ focus mode
+
+    private static async Task FocusChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("focus mode");
+        var doc = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (doc is null) { Problems.Add("Focus: couldn't open Welcome.md"); return; }
+        doc.ViewMode = ViewMode.Split;
+        await Settle(800);
+        doc.Host?.GoTo(14);
+        var before = new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight);
+
+        vm.IsFocusMode = true;
+        await Settle(1200);
+        Check(!window.TitleBar.IsVisible && !window.StatusBar.IsVisible, "Focus hides the title bar and status bar");
+        Check(!window.Sidebar.IsVisible && !window.RightPanel.IsVisible && !window.ActivityBar.IsVisible, "Focus hides the side panels");
+        Check(!window.MiniPlayerBar.IsVisible, "Focus hides the mini player");
+        Check(window.ActualWidth >= SystemParameters.PrimaryScreenWidth - 2, $"Focus fills the screen ({window.ActualWidth:0} wide)");
+        Check(doc.ViewMode == ViewMode.Split, "Focus leaves the tab's own view mode alone");
+        Check(window.FocusBar.Opacity > 0.5, "the Focus bar shows for a moment on entry");
+        Shot(window, "23-focus-bar");
+        await Settle(4000);
+        Check(window.FocusBar.Opacity < 0.1, "…and then fades so it's just the page");
+        Shot(window, "24-focus-writing");
+
+        vm.SetFocusGoalCommand.Execute("Words:20");
+        int at = doc.Document.GetLineByNumber(Math.Min(14, doc.Document.LineCount)).EndOffset;
+        doc.Document.Insert(at, " Twenty five brand new words appear here because the smoke test is writing a very small paragraph to reach its tiny goal today, hooray.");
+        await Settle(3000);
+        Check(vm.FocusProgress >= 1 && vm.FocusStatus.Contains("🎯"), $"a word goal fills up as you write ({vm.FocusStatus})");
+        Shot(window, "25-focus-goal");
+        doc.Document.UndoStack.Undo();
+
+        vm.ToggleZenCommand.Execute(null); // F11 leaves Focus
+        await Settle(1000);
+        Check(!vm.IsFocusMode && window.TitleBar.IsVisible && window.StatusBar.IsVisible, "F11 leaves Focus and brings the chrome back");
+        Check(Math.Abs(window.ActualWidth - before.Width) < 2 && Math.Abs(window.Left - before.Left) < 2, "the window goes back to its size");
+        vm.SetFocusGoalCommand.Execute("None");
+        vm.Settings.FocusSoundtrack = false;
     }
 
     // ------------------------------------------------------------------ themes
