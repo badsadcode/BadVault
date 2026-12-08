@@ -4,11 +4,14 @@
 //   host -> page  bv.load(markdown, baseHref)   bv.setTheme(vars, isDark, fontSize)
 //                 bv.command(name)  bv.insertText(text)  bv.flush() -> markdown|null  bv.focus()
 //                 bv.scrollToHeading(text)  bv.setVault({notes, tags})
+//                 bv.setToolbar(show)  bv.insertImage(src, alt)
 //   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
 //                 {type:'key', key}  (shortcuts the page doesn't own)
+//                 {type:'pickImage'}  (toolbar: ask for a picture; host answers with bv.insertImage)
 
 import { createEditor } from './editor.js';
 import { propertiesBox } from './properties.js';
+import { createTopBar } from './topbar.js';
 import './write.css';
 
 const post = (msg) => window.chrome?.webview?.postMessage(msg);
@@ -42,6 +45,12 @@ const props = propertiesBox(fmBox, {
 });
 const showFrontmatter = () => props.render();
 
+const topbar = createTopBar({
+  run: (name, arg) => ed?.command(name, arg),
+  onImage: () => post({ type: 'pickImage' }),
+});
+document.body.classList.add('bv-has-toolbar');
+
 window.bv = {
   async load(markdown, baseHref) {
     if (baseHref) document.getElementById('base').href = baseHref;
@@ -53,6 +62,7 @@ window.bv = {
         onDirty,
         onLink: (kind, target) => post({ type: 'link', kind, target }),
         onSpecial: (name) => { if (name === 'properties') props.create(); },
+        plugins: [topbar.plugin],
       });
       if (pendingVault) ed.setVault(pendingVault);
     }
@@ -70,6 +80,8 @@ window.bv = {
   command(name) { if (ed) { ed.command(name); ed.focus(); } },
   select(text) { return ed ? ed.select(text) : false; },
   insertText(text) { if (ed) { ed.insertText(text); ed.focus(); } },
+  insertImage(src, alt) { if (ed) { ed.command('image', { src, alt: alt ?? '' }); ed.focus(); } },
+  setToolbar(show) { document.body.classList.toggle('bv-has-toolbar', !!show); },
   focus() { ed?.focus(); },
   scrollToHeading(text) {
     const want = text.trim().toLowerCase();
@@ -86,11 +98,13 @@ root.addEventListener('click', (e) => {
   post({ type: 'link', kind: 'url', target: a.getAttribute('href') });
 }, true);
 
-// Ctrl+K: link the selection (opens the bubble's link box).
+// Ctrl+K: link the selection (the bubble's link box), or with nothing selected
+// open the toolbar's link editor to type both the text and the address.
 document.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k')) return;
   const btn = document.querySelector('.bv-bubble:not([hidden]) [data-cmd="link"]');
   if (btn) { e.preventDefault(); btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); }
+  else if (root.contains(document.activeElement) && topbar.openLink()) e.preventDefault();
 });
 
 // Never navigate away by dropping a file onto the page.

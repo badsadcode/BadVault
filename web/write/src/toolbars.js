@@ -3,7 +3,7 @@
 
 import { Plugin, NodeSelection } from '@milkdown/kit/prose/state';
 import { CellSelection } from '@milkdown/kit/prose/tables';
-import { inTable } from './commands.js';
+import { inTable, markActive } from './commands.js';
 
 function button(bar, { id, arg, label, title, cls }, run) {
   const b = document.createElement('button');
@@ -18,13 +18,6 @@ function button(bar, { id, arg, label, title, cls }, run) {
 }
 
 const sep = (bar) => bar.appendChild(Object.assign(document.createElement('span'), { className: 'bv-bar-sep' }));
-
-function markActive(state, name) {
-  const { from, to, empty, $from } = state.selection;
-  const type = state.schema.marks[name];
-  if (!type) return false;
-  return empty ? !!type.isInSet(state.storedMarks || $from.marks()) : state.doc.rangeHasMark(from, to, type);
-}
 
 const BUBBLE = [
   { id: 'bold', label: '<b>B</b>', title: 'Bold (Ctrl+B)', mark: 'strong' },
@@ -89,7 +82,11 @@ export function bubblePlugin(runCommand) {
       let mouseDown = false;
       const down = () => { mouseDown = true; };
       const up = () => { mouseDown = false; setTimeout(() => update(view), 0); };
+      // Focus moving elsewhere (Properties box, host app) isn't a state change,
+      // so ProseMirror won't call update(): check again once focus has settled.
+      const blur = () => setTimeout(() => update(view), 0);
       view.dom.addEventListener('mousedown', down);
+      view.dom.addEventListener('focusout', blur);
       document.addEventListener('mouseup', up);
 
       function update(view) {
@@ -110,7 +107,12 @@ export function bubblePlugin(runCommand) {
       }
       return {
         update,
-        destroy() { bar.remove(); view.dom.removeEventListener('mousedown', down); document.removeEventListener('mouseup', up); },
+        destroy() {
+          bar.remove();
+          view.dom.removeEventListener('mousedown', down);
+          view.dom.removeEventListener('focusout', blur);
+          document.removeEventListener('mouseup', up);
+        },
       };
     },
   });
@@ -136,22 +138,26 @@ export function tableBarPlugin(runCommand) {
       bar.hidden = true;
       for (const item of TABLE) item ? button(bar, item, (id) => { runCommand(id); view.focus(); }) : sep(bar);
       document.body.appendChild(bar);
+      function update(view) {
+        const { state } = view;
+        if (!view.hasFocus() || !inTable(state)) { bar.hidden = true; return; }
+        const $from = state.selection.$from;
+        let depth = $from.depth;
+        while (depth > 0 && $from.node(depth).type.name !== 'table') depth--;
+        const dom = depth > 0 ? view.nodeDOM($from.before(depth)) : null;
+        bar.hidden = false;
+        if (dom instanceof HTMLElement) {
+          const r = dom.getBoundingClientRect();
+          bar.style.left = Math.max(8, r.left) + scrollX + 'px';
+          bar.style.top = Math.max(4, r.top - bar.offsetHeight - 6) + scrollY + 'px';
+        }
+      }
+      // See the bubble: leaving the editor doesn't call update() by itself.
+      const blur = () => setTimeout(() => update(view), 0);
+      view.dom.addEventListener('focusout', blur);
       return {
-        update(view) {
-          const { state } = view;
-          if (!view.hasFocus() || !inTable(state)) { bar.hidden = true; return; }
-          const $from = state.selection.$from;
-          let depth = $from.depth;
-          while (depth > 0 && $from.node(depth).type.name !== 'table') depth--;
-          const dom = depth > 0 ? view.nodeDOM($from.before(depth)) : null;
-          bar.hidden = false;
-          if (dom instanceof HTMLElement) {
-            const r = dom.getBoundingClientRect();
-            bar.style.left = Math.max(8, r.left) + scrollX + 'px';
-            bar.style.top = Math.max(4, r.top - bar.offsetHeight - 6) + scrollY + 'px';
-          }
-        },
-        destroy() { bar.remove(); },
+        update,
+        destroy() { bar.remove(); view.dom.removeEventListener('focusout', blur); },
       };
     },
   });

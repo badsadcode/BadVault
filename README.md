@@ -52,6 +52,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 ### ✍️ Markdown
 - Edit / **Split (live preview)** / Preview / **Write** modes (`Ctrl+E`), with scroll sync.
 - **Write mode** is formatted (WYSIWYG) editing built on [Milkdown](https://milkdown.dev). The file stays plain Markdown: blocks you don't touch are kept byte for byte, and an edit only rewrites the block you changed. `[[links]]` and `#tags` show as chips (`Ctrl+click` to follow), task boxes are clickable, frontmatter shows as a Properties box, and `Ctrl+B`/`Ctrl+I`/`Ctrl+1…3` format. Notes open in Split by default (Settings → Notes → *Open notes in*).
+  - **No Markdown knowledge needed:** a toolbar along the top has buttons for headings, bold/italic/strikethrough, lists and checklists, quotes, callouts, code, links, note links, tables, dividers and **images**. Buttons light up for the formatting you're in, and pressing a lit one turns it off. The image button copies the picture into `Attachments/` (unless it's already in the vault) and shows it right away. Hide the toolbar in Settings → Notes.
+  - Prefer the keyboard? Type `/` for the block menu, `[[` to link a note, `#` for tags, or select text for a formatting bubble.
 - Preview has GitHub-flavoured tables, task lists, footnotes, emoji, callouts (`> [!tip] Title`), and **syntax-coloured code blocks** using the editor's own highlighters.
 - **Click a checkbox in the preview** to tick it in the source. Double-click preview text to jump to it in the editor.
 - List continuation on Enter, `Ctrl+B/I` bold/italic, `Ctrl+K` link, `Ctrl+T` toggle task, `` Ctrl+` `` inline code.

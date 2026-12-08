@@ -43,6 +43,8 @@ public sealed class AppSettings
     public double PreviewFontSize { get; set; } = 15;
     /// <summary>How notes open: Edit, Split, Preview or Write.</summary>
     public string DefaultNoteView { get; set; } = "Split";
+    /// <summary>Formatting buttons along the top of Write mode.</summary>
+    public bool WriteToolbar { get; set; } = true;
 
     // Layout
     public double SidebarWidth { get; set; } = 270;

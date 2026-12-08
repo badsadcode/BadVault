@@ -172,6 +172,42 @@ describe('formatting and tables', () => {
     expect(out.split('\n').filter((l) => l.startsWith('|')).length).toBe(4);
   });
 
+  // GFM tables can't have a body row above the header: inserting one there used
+  // to split the note into two tables (found by hand in the real app).
+  it('"row above" in the header row keeps one table', async () => {
+    const md = 'Intro.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nOutro.\n';
+    const ed = await open(md);
+    caretAfter(ed, 'A');
+    ed.command('rowAbove');
+    const out = ed.getMarkdown();
+    const tableLines = out.split('\n').filter((l) => l.startsWith('|'));
+    expect(tableLines.filter((l) => /^\|\s*:?-/.test(l)).length).toBe(1); // one separator = one table
+    expect(tableLines.length).toBe(4);
+    expect(out.startsWith('Intro.\n\n| A | B |')).toBe(true);
+  });
+
+  it('"delete row" in the header row keeps one table', async () => {
+    const md = '| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n';
+    const ed = await open(md);
+    caretAfter(ed, 'A');
+    ed.command('deleteRow');
+    const tableLines = ed.getMarkdown().split('\n').filter((l) => l.startsWith('|'));
+    expect(tableLines.filter((l) => /^\|\s*:?-/.test(l)).length).toBe(1);
+  });
+
+  it('the table bar hides when focus leaves the editor', async () => {
+    const ed = await open('| A | B |\n| --- | --- |\n| 1 | 2 |\n');
+    const view = ed.view();
+    view.focus();
+    caretAfter(ed, '1');
+    const bar = document.querySelector('.bv-tablebar');
+    expect(bar.hidden).toBe(false);
+    const other = document.body.appendChild(document.createElement('input'));
+    other.focus(); // e.g. the Properties box
+    await new Promise((r) => setTimeout(r, 0));
+    expect(bar.hidden).toBe(true);
+  });
+
   it('callout boxes get a class', async () => {
     const ed = await open('> [!warning] Careful\n> body\n');
     const decos = chipsKey.getState(ed.view().state).find();

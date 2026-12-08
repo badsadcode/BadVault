@@ -123,3 +123,34 @@ html.light .bv-popup { box-shadow: 0 8px 24px rgba(0,0,0,.15); }
 .bv-tablebar .bv-bar-btn { height: 24px; font-size: 12px; color: var(--dim); }
 .bv-write .selectedCell { background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
 @media (max-width: 640px) { body { padding: 20px 18px 40vh; } }
+
+/* Fixed formatting toolbar (topbar.js). Shown while <body> has .bv-has-toolbar. */
+.bv-toolbar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: var(--bg);
+  border-bottom: 1px solid var(--border); padding: 5px 12px; font-size: 13px; line-height: 1.4; }
+body:not(.bv-has-toolbar) .bv-toolbar { display: none; }
+body.bv-has-toolbar { padding-top: calc(var(--toolbar-h, 40px) + 28px); }
+html:has(body.bv-has-toolbar) { scroll-padding-top: calc(var(--toolbar-h, 40px) + 12px); }
+.bv-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px; max-width: 980px; margin: 0 auto; }
+.bv-tb-btn { display: inline-grid; place-items: center; grid-auto-flow: column; gap: 2px; color: var(--dim); }
+.bv-tb-btn.wide { padding: 0 9px; }
+.bv-tb-btn:hover:not(:disabled), .bv-tb-btn.open { color: var(--text); }
+.bv-tb-btn.on { color: var(--accent); }
+.bv-tb-btn:disabled { opacity: .35; cursor: default; background: none; }
+.bv-tb-btn svg { display: block; }
+.bv-tb-btn code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; background: none; padding: 0; color: inherit; }
+.bv-tb-wiki { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; letter-spacing: -.02em; }
+.bv-tb-drop { top: 0; left: 0; }
+.bv-tb-menu { min-width: 170px; padding: 4px; }
+.bv-callout-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--accent2); color: inherit; }
+.bv-callout-dot.bv-callout-tip { background: var(--success); }
+.bv-callout-dot.bv-callout-warning { background: var(--warning); }
+.bv-callout-dot.bv-callout-danger { background: var(--danger); }
+.bv-callout-dot.bv-callout-quote { background: var(--dim); }
+.bv-tb-link { padding: 10px 12px; width: 300px; display: grid; gap: 8px; }
+.bv-tb-field { display: grid; gap: 3px; color: var(--faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+.bv-tb-field .bv-bar-input { width: auto; text-transform: none; letter-spacing: normal; border-color: var(--border); }
+.bv-tb-field .bv-bar-input:focus { border-color: var(--accent); }
+.bv-tb-actions { display: flex; gap: 8px; margin-top: 2px; }
+.bv-tb-actions button { font: inherit; font-size: 12.5px; border-radius: 6px; padding: 4px 12px; cursor: pointer; border: 1px solid var(--border); background: none; color: var(--text); }
+.bv-tb-actions .bv-tb-ok { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.bv-tb-actions .bv-tb-remove:hover { color: var(--danger); border-color: var(--danger); }

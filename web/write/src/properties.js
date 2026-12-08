@@ -65,6 +65,7 @@ const EMPTY = '---\n---\n';
  */
 export function propertiesBox(root, host) {
   let raw = false;
+  let focusKey = null; // after adding a property, put the caret in its value
 
   function commit(yaml, f) {
     host.set(joinFences(f, yaml));
@@ -102,6 +103,7 @@ export function propertiesBox(root, host) {
         const x = document.createElement('button'); x.className = 'bv-prop-del'; x.type = 'button'; x.textContent = '✕'; x.title = 'Remove ' + row.key;
         x.addEventListener('click', () => commit(removeRow(f.yaml, row), f));
         table.append(k, v, x);
+        if (row.key === focusKey) { focusKey = null; queueMicrotask(() => v.focus()); }
       });
       root.appendChild(table);
       const add = document.createElement('div');
@@ -109,11 +111,14 @@ export function propertiesBox(root, host) {
       const name = document.createElement('input');
       name.placeholder = '+ Add property';
       name.spellcheck = false;
+      // Enter or Tab adds the property and moves on to its value (Tab used to
+      // fall through to "Edit as YAML" and drop the name).
       name.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
+        if (e.key !== 'Enter' && !(e.key === 'Tab' && !e.shiftKey)) return;
         const key = name.value.trim().replace(/:.*$/, '');
-        if (key) commit(addRow(f.yaml, key), f);
+        if (!key && e.key === 'Tab') return;
+        e.preventDefault();
+        if (key) { focusKey = key; commit(addRow(f.yaml, key), f); }
       });
       add.appendChild(name);
       root.appendChild(add);

@@ -128,10 +128,13 @@ public partial class DocumentView
     private string WriteThemeScript()
     {
         var theme = ThemeService.Current;
+        var settings = _vm!.Owner.Settings;
         return $"bv.setTheme({ThemeService.PreviewVariablesJson(theme)}, {(theme.IsDark ? "true" : "false")}, " +
-               $"{_vm!.Owner.Settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)});";
+               $"{settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)});" +
+               $"bv.setToolbar({(settings.WriteToolbar ? "true" : "false")});";
     }
 
+    /// <summary>Theme, font size and toolbar setting (after a theme switch or Settings → OK).</summary>
     private async void ApplyWriteTheme()
     {
         if (_write is not null) _write.DefaultBackgroundColor = PreviewBackground();
@@ -189,7 +192,42 @@ public partial class DocumentView
             case "link":
                 OpenWriteLink(root.GetProperty("kind").GetString() ?? "", root.GetProperty("target").GetString() ?? "");
                 break;
+            case "pickImage":
+                PickWriteImage();
+                break;
         }
+    }
+
+    /// <summary>Toolbar "Insert image": pick a picture, bring it into the vault, insert it at the caret.</summary>
+    private void PickWriteImage()
+    {
+        if (_vm is null) return;
+        var owner = _vm.Owner;
+        if (owner.Vault.RootPath is not { } vault)
+        {
+            owner.ShowToast("⚠ Open a vault first: images are stored inside it");
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Insert image",
+            Filter = "Images|" + string.Join(";", ImageImport.Extensions.Select(e => "*" + e)) + "|All files|*.*",
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+        {
+            try
+            {
+                var (src, file, copied) = ImageImport.Import(vault, owner.Settings.AttachmentsFolder, _vm.FilePath, dialog.FileName);
+                if (copied) owner.ShowToast($"🖼 Copied {Path.GetFileName(file)} into {owner.Settings.AttachmentsFolder}");
+                string alt = Path.GetFileNameWithoutExtension(file);
+                RunWriteScript($"bv.insertImage({JsonSerializer.Serialize(src)}, {JsonSerializer.Serialize(alt)})");
+            }
+            catch (Exception ex)
+            {
+                owner.ShowToast($"⚠ Couldn't insert image: {ex.Message}");
+            }
+        }
+        FocusWrite();
     }
 
     /// <summary>Apply the page's version of the note as one minimal replacement (one undo step in Edit mode).</summary>

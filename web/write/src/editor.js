@@ -84,7 +84,8 @@ export async function createEditor(root, opts) {
         listItemIndent: 'one',
         handlers: { ...o.handlers, text: minimalText(o.handlers?.text) },
       }));
-      ctx.update(editorViewOptionsCtx, (o) => ({ ...o, attributes: { class: 'bv-write', spellcheck: 'true' } }));
+      // scrollMargin: keep the caret clear of the fixed toolbar when scrolling to it.
+      ctx.update(editorViewOptionsCtx, (o) => ({ ...o, attributes: { class: 'bv-write', spellcheck: 'true' }, scrollMargin: { top: 90, bottom: 40, left: 5, right: 5 } }));
     })
     .use(commonmark)
     .use(gfm)
@@ -96,6 +97,7 @@ export async function createEditor(root, opts) {
         suggestPlugin({ getVault: () => vault, runCommand: run, onSpecial: (n) => opts.onSpecial?.(n) }),
         bubblePlugin(run), tableBarPlugin(run),
         chipsPlugin((kind, target, ctrl) => opts.onLink?.(kind, target, ctrl), isMissing),
+        ...(opts.plugins ?? []),
       ]);
     })
     .create();

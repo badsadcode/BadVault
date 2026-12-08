@@ -15,6 +15,7 @@
     <Compile Include="..\..\src\BadVault\Services\PanelLayout.cs" Link="Linked\PanelLayout.cs" />
     <Compile Include="..\..\src\BadVault\Services\FocusSession.cs" Link="Linked\FocusSession.cs" />
     <Compile Include="..\..\src\BadVault\Services\TextPatch.cs" Link="Linked\TextPatch.cs" />
+    <Compile Include="..\..\src\BadVault\Services\ImageImport.cs" Link="Linked\ImageImport.cs" />
     <None Include="..\..\src\BadVault\Themes\Builtin\*.json" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\BadVault\Highlighting\*.xshd" Link="Highlighting\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

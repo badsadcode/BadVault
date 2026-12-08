@@ -144,6 +144,7 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                    <CheckBox Content="Show formatting buttons in Write mode" IsChecked="{Binding WriteToolbar}"/>
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
                         <TextBlock Text="Preview font size" VerticalAlignment="Center"/>
