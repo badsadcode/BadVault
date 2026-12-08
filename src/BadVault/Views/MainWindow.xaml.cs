@@ -50,6 +50,8 @@ public partial class MainWindow : Window
         };
 
         StateChanged += (_, _) => UpdateMaximizedState();
+        Services.ThemeService.Changed += ApplyThemeToChrome;
+        Closed += (_, _) => Services.ThemeService.Changed -= ApplyThemeToChrome;
         SourceInitialized += (_, _) => EnableRoundedCorners();
         Closing += OnClosing;
         Drop += OnDrop;
@@ -62,6 +64,38 @@ public partial class MainWindow : Window
     private void OnMaximize(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void OnClose(object sender, RoutedEventArgs e) => Close();
     private void OnExit(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>View → Theme: rebuilt each time it opens, so new custom theme files show up.</summary>
+    private void OnThemeMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != ThemeMenu) return;
+        Services.ThemeService.LoadCatalog();
+        ThemeMenu.Items.Clear();
+        foreach (var theme in Services.ThemeService.All)
+        {
+            var item = new MenuItem
+            {
+                Header = theme.Name,
+                IsCheckable = true,
+                IsChecked = theme.Name.Equals(Services.ThemeService.Current.Name, StringComparison.OrdinalIgnoreCase),
+                ToolTip = theme.Description,
+            };
+            string name = theme.Name;
+            item.Click += (_, _) => _vm.SetTheme(name);
+            ThemeMenu.Items.Add(item);
+        }
+        ThemeMenu.Items.Add(new Separator());
+        var more = new MenuItem { Header = "Accent colour and more…" };
+        more.Click += (_, _) => _vm.OpenSettingsCommand.Execute(null);
+        ThemeMenu.Items.Add(more);
+        var folder = new MenuItem { Header = "Open custom themes folder" };
+        folder.Click += (_, _) =>
+        {
+            Directory.CreateDirectory(Services.ThemeService.CustomFolder);
+            MainViewModel.ShellOpen(Services.ThemeService.CustomFolder);
+        };
+        ThemeMenu.Items.Add(folder);
+    }
 
     private void UpdateMaximizedState()
     {
@@ -83,10 +117,25 @@ public partial class MainWindow : Window
             var hwnd = new WindowInteropHelper(this).Handle;
             int round = 2; // DWMWCP_ROUND
             DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref round, sizeof(int));
-            int dark = 1;
-            DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
         }
         catch { }
+        ApplyThemeToChrome();
+    }
+
+    /// <summary>Things the theme can't reach through DynamicResource: the DWM frame and the window border.</summary>
+    private void ApplyThemeToChrome()
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero)
+            {
+                int dark = Services.ThemeService.Current?.IsDark == false ? 0 : 1;
+                DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
+            }
+        }
+        catch { }
+        UpdateMaximizedState();
     }
 
     private void RestoreWindowBounds()

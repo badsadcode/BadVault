@@ -32,6 +32,10 @@ public sealed class AppSettings
     public bool AutoSave { get; set; } = true;
     public int AutoSaveDelaySeconds { get; set; } = 2;
 
+    // Appearance: theme name (built-in or a file in %AppData%\BadVault\themes) and an optional accent colour.
+    public string Theme { get; set; } = "Night";
+    public string? AccentOverride { get; set; }
+
     // Local history (File > History): how often routine saves keep a version, and for how long.
     public int HistoryIntervalMinutes { get; set; } = 10;
     public int HistoryMaxVersions { get; set; } = 100;

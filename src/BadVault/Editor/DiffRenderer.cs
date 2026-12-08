@@ -2,6 +2,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using BadVault.Services;
+using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Rendering;
 
 namespace BadVault.Editor;
@@ -93,5 +94,19 @@ public sealed class DiffBackgroundRenderer : IBackgroundRenderer
         var b = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
         b.Freeze();
         return b;
+    }
+}
+
+/// <summary>Dims unchanged and folded diff rows so the changed lines stand out.</summary>
+public sealed class DiffDimmer : DocumentColorizingTransformer
+{
+    public DiffRowKind[] Rows { get; set; } = [];
+
+    protected override void ColorizeLine(DocumentLine line)
+    {
+        int n = line.LineNumber - 1;
+        if (n >= Rows.Length || Rows[n] is DiffRowKind.Added or DiffRowKind.Removed || line.Length == 0) return;
+        if (Application.Current.TryFindResource(Rows[n] == DiffRowKind.Fold ? "TextFaint" : "TextDim") is not Brush brush) return;
+        ChangeLinePart(line.Offset, line.EndOffset, e => e.TextRunProperties.SetForegroundBrush(brush));
     }
 }

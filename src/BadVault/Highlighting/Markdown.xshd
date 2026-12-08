@@ -7,7 +7,7 @@
   <Color name="Code" foreground="#C3E88D" />
   <Color name="Link" foreground="#7DD3FC" />
   <Color name="WikiLink" foreground="#7DD3FC" fontWeight="bold" />
-  <Color name="Tag" foreground="#F0ABFC" />
+  <Color name="Hashtag" foreground="#F0ABFC" />
   <Color name="Quote" foreground="#8B94A9" fontStyle="italic" />
   <Color name="List" foreground="#F78C6C" fontWeight="bold" />
   <Color name="Task" foreground="#86EFAC" />
@@ -30,7 +30,7 @@
     <Rule color="Link">!?\[[^\]]*\]\([^)]*\)|&lt;https?://[^&gt;]+&gt;|https?://\S+</Rule>
     <Rule color="Bold">(?&lt;d&gt;\*\*|__)(?=\S).+?(?&lt;=\S)\k&lt;d&gt;</Rule>
     <Rule color="Italic">(?&lt;![\w*])[*_](?=\S)[^*_]+?(?&lt;=\S)[*_](?![\w*])</Rule>
-    <Rule color="Tag">(?&lt;=^|\s)\#[\p{L}\p{N}_/\-]+</Rule>
+    <Rule color="Hashtag">(?&lt;=^|\s)\#[\p{L}\p{N}_/\-]+</Rule>
     <Rule color="Html">&lt;/?[a-zA-Z][^&gt;]*&gt;</Rule>
   </RuleSet>
 </SyntaxDefinition>

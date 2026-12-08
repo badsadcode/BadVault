@@ -1,0 +1,21 @@
+{
+  // Cool dark: slate blue-greys with ice blue and mint.
+  "name": "Frost",
+  "isDark": true,
+  "description": "Cool slate greys with ice blue and mint. Calm and clear.",
+  "ui": {
+    "Bg0": "#0E141B", "Bg1": "#131B24", "Bg2": "#18222D", "Bg3": "#213040", "Bg4": "#2B3D50",
+    "Border": "#223040",
+    "Text": "#DCE6F0", "TextDim": "#8FA3B8", "TextFaint": "#687D93",
+    "Accent": "#67C3F3", "Accent2": "#8BE3D0",
+    "Success": "#8BE3B0", "Warning": "#F2D38A", "Danger": "#F28B9A"
+  },
+  "syntax": {
+    "Comment": "#6C8499", "Keyword": "#67C3F3", "Control": "#B5A6F5", "Type": "#8BE3D0", "String": "#A8E6A1",
+    "Escape": "#F2D38A", "Number": "#F5B88B", "Function": "#9DD5FF", "Operator": "#B8C7D6", "Constant": "#F28B9A",
+    "Builtin": "#7FD1E8", "Preprocessor": "#F2D38A", "Attribute": "#F5B88B", "Tag": "#F28B9A", "Punct": "#8FA3B8",
+    "Heading1": "#9DD5FF", "Heading": "#67C3F3", "Bold": "#F4F8FC", "Italic": "#E3EBF3", "Code": "#A8E6A1",
+    "Link": "#8BE3D0", "WikiLink": "#8BE3D0", "Hashtag": "#C7B8FF", "Quote": "#8FA3B8", "List": "#F5B88B",
+    "Task": "#8BE3B0", "Rule": "#687D93", "Html": "#F28B9A", "Front": "#8FA3B8"
+  }
+}

@@ -66,6 +66,7 @@ public sealed partial class MainViewModel : ObservableObject
         Music = new MusicViewModel(settings);
         Music.Notify += ShowToast;
         ApplyHistorySettings();
+        ThemeService.Changed += OnThemeChanged;
 
         _activePanel = settings.ActivePanel;
         _isSidebarVisible = settings.SidebarVisible;
@@ -895,6 +896,24 @@ public sealed partial class MainViewModel : ObservableObject
         if (tag is not null) SelectedTag = tag;
     }
 
+    // ================================================================== themes
+
+    private void OnThemeChanged()
+    {
+        foreach (var d in Documents) d.RefreshGlyph();
+        foreach (var n in AllNodes(RootNodes)) n.RefreshGlyph();
+    }
+
+    /// <summary>Switches theme (keeping any accent override) and remembers it.</summary>
+    [RelayCommand]
+    public void SetTheme(string name)
+    {
+        Settings.Theme = name;
+        ThemeService.Apply(name, Settings.AccentOverride);
+        Settings.Save();
+        ShowToast($"🎨 {ThemeService.Current.Name} theme");
+    }
+
     // ================================================================== safety: history + recovery
 
     private void ApplyHistorySettings()
@@ -1022,6 +1041,8 @@ public sealed partial class MainViewModel : ObservableObject
         Add("File: Close Other Tabs", null, "\uE8BB", () => CloseOthers(null));
         Add("File: Reopen Closed Tab", "Ctrl+Shift+T", "\uE7A7", ReopenClosedTab);
         Add("File: History (earlier versions)", "Ctrl+Shift+H", "\uE81C", () => ShowHistory(null));
+        foreach (var theme in ThemeService.All.ToList())
+            Add($"Theme: {theme.Name}", null, "\uE790", () => SetTheme(theme.Name));
         Add("File: Rename Selected", "F2", "\uE8AC", () => Rename(null));
         Add("File: Reveal Active File in Explorer", null, "\uE838", () => RevealInExplorer(null));
         Add("File: Copy Path of Active File", null, "\uE8C8", () => CopyPath(null));

@@ -31,6 +31,7 @@ public partial class DocumentView : UserControl, IDocumentHost
     private bool _previewReady;
     private bool _previewStale = true;
     private bool _syncingScroll;
+    private readonly SearchPanel _search;
 
     public DocumentView()
     {
@@ -45,19 +46,17 @@ public partial class DocumentView : UserControl, IDocumentHost
             }
         };
 
-        var search = SearchPanel.Install(Editor);
-        search.MarkerBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xFC, 0xD3, 0x4D));
+        _search = SearchPanel.Install(Editor);
 
         Editor.TextArea.TextView.BackgroundRenderers.Add(new BracketHighlighter(Editor));
         Editor.TextArea.TextView.BackgroundRenderers.Add(new OccurrenceHighlighter(Editor));
-        Editor.TextArea.SelectionBrush = (Brush)FindResource("SelectionBrush");
         Editor.TextArea.SelectionForeground = null;
         Editor.TextArea.SelectionBorder = null;
         Editor.TextArea.SelectionCornerRadius = 3;
-        Editor.TextArea.Caret.CaretBrush = (Brush)FindResource("Accent");
-        Editor.TextArea.TextView.CurrentLineBackground = (Brush)FindResource("CurrentLineBrush");
         Editor.TextArea.TextView.CurrentLineBorder = null;
-        Editor.TextArea.TextView.LinkTextForegroundBrush = (Brush)FindResource("Accent2");
+        ApplyThemeBrushes();
+        Loaded += (_, _) => { ThemeService.Changed -= OnThemeChanged; ThemeService.Changed += OnThemeChanged; };
+        Unloaded += (_, _) => ThemeService.Changed -= OnThemeChanged;
 
         Editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
@@ -71,6 +70,34 @@ public partial class DocumentView : UserControl, IDocumentHost
         Editor.TextArea.PreviewMouseLeftButtonDown += OnEditorClick;
         CommandManager.AddPreviewExecutedHandler(Editor.TextArea, OnPreviewCommand);
         PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    // ================================================================== theme
+
+    /// <summary>Editor colours that AvalonEdit takes as plain properties rather than resources.</summary>
+    private void ApplyThemeBrushes()
+    {
+        Editor.TextArea.SelectionBrush = ThemeService.Brush("Selection");
+        Editor.TextArea.Caret.CaretBrush = ThemeService.Brush("Accent");
+        Editor.TextArea.TextView.CurrentLineBackground = ThemeService.Brush("CurrentLine");
+        Editor.TextArea.TextView.LinkTextForegroundBrush = ThemeService.Brush("Accent2");
+        _search.MarkerBrush = ThemeService.Brush("SearchMatch");
+        if (_preview is not null) _preview.DefaultBackgroundColor = PreviewBackground();
+    }
+
+    private void OnThemeChanged()
+    {
+        ApplyThemeBrushes();
+        ApplySettings();                 // re-fetches the regenerated syntax highlighting
+        Editor.TextArea.TextView.Redraw();
+        _previewStale = true;            // code blocks in the preview are coloured by the theme too
+        if (_vm?.ShowsPreview == true) RenderPreview();
+    }
+
+    private static System.Drawing.Color PreviewBackground()
+    {
+        var c = ThemeService.Current["Bg2"];
+        return System.Drawing.Color.FromArgb(c.R, c.G, c.B);
     }
 
     // ================================================================== wiring
@@ -196,7 +223,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_preview is not null || _vm is null) return;
         _preview = new WebView2
         {
-            DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x17, 0x1B, 0x25),
+            DefaultBackgroundColor = PreviewBackground(),
             AllowExternalDrop = false, // dropping a file on the preview must not navigate away from it
         };
         PreviewHost.Children.Add(_preview);
@@ -248,7 +275,8 @@ public partial class DocumentView : UserControl, IDocumentHost
             html = $"<pre>Render error: {System.Net.WebUtility.HtmlEncode(ex.Message)}</pre>";
         }
         string baseHref = _vm.Owner.Renderer.BaseHref(_vm.FilePath);
-        string script = $"setContent({JsonSerializer.Serialize(html)}, {JsonSerializer.Serialize(baseHref)}, {_vm.Owner.Settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+        var theme = ThemeService.Current;
+        string script = $"setTheme({ThemeService.PreviewVariablesJson(theme)}, {(theme.IsDark ? "true" : "false")}); setContent({JsonSerializer.Serialize(html)}, {JsonSerializer.Serialize(baseHref)}, {_vm.Owner.Settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
         try { await _preview.CoreWebView2.ExecuteScriptAsync(script); } catch { /* view closing */ }
     }
 

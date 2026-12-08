@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Xml;
+using System.Xml.Linq;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 
@@ -76,19 +77,31 @@ public static class LanguageService
         lang.Highlighting is null ? null : HighlightingManager.Instance.GetDefinition(lang.Highlighting);
 
     /// <summary>
-    /// Registers our dark-theme definitions, replacing AvalonEdit's built-in light ones.
+    /// Registers our definitions, replacing AvalonEdit's built-in ones. With <paramref name="syntaxColors"/>
+    /// (from the current theme) every &lt;Color name="X"&gt; in the .xshd files gets that theme's colour for X,
+    /// so one set of grammar files serves every theme. Calling it again re-registers (theme switch).
     /// Order matters: HTML imports JavaScript and CSS, so those load first.
     /// </summary>
-    public static void RegisterHighlighting()
+    public static void RegisterHighlighting(IReadOnlyDictionary<string, Rgba>? syntaxColors = null)
     {
         string[] files = { "CSS", "JavaScript", "HTML", "CSharp", "Lua", "Luau", "JSON", "XML", "Markdown" };
         var asm = Assembly.GetExecutingAssembly();
+        XNamespace ns = "http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008";
         foreach (var file in files)
         {
             string resource = $"BadVault.Highlighting.{file}.xshd";
             using var stream = asm.GetManifestResourceStream(resource)
                 ?? throw new InvalidOperationException($"Missing embedded resource {resource}");
-            using var reader = XmlReader.Create(stream);
+            var doc = XDocument.Load(stream);
+            if (syntaxColors is not null)
+            {
+                foreach (var color in doc.Descendants(ns + "Color"))
+                {
+                    if (color.Attribute("name")?.Value is { } name && syntaxColors.TryGetValue(name, out var c))
+                        color.SetAttributeValue("foreground", c.ToHex());
+                }
+            }
+            using var reader = doc.CreateReader();
             var xshd = HighlightingLoader.LoadXshd(reader);
             var definition = HighlightingLoader.Load(xshd, HighlightingManager.Instance);
             var extensions = xshd.Extensions.ToArray();

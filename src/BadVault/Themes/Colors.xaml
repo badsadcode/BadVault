@@ -1,7 +1,8 @@
 <!--
-  BadVault Night palette.
-  Every colour in the app comes from here. Change a value here and the whole app follows,
-  except the syntax colours, which live in the .xshd files under /Highlighting.
+  Fallback palette (Night), used only until a theme is applied at startup.
+  The real colours live in Themes/Builtin/*.json and are applied by ThemeService, which adds a
+  ResourceDictionary on top of this one. XAML must reference colours with DynamicResource so
+  theme switches apply live; syntax colours come from the same theme file.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

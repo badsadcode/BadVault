@@ -19,6 +19,7 @@ public partial class HistoryWindow : Window
 {
     private readonly DocumentViewModel _doc;
     private readonly DiffBackgroundRenderer _diffRenderer = new();
+    private readonly DiffDimmer _dimmer = new();
     private string? _selectedText;
 
     /// <summary>Set when the user restored a version, so the caller can report it.</summary>
@@ -30,6 +31,7 @@ public partial class HistoryWindow : Window
         _doc = doc;
         FileText.Text = doc.Owner.Vault.IsOpen ? doc.Owner.Vault.RelativePath(doc.FilePath) : doc.FilePath;
         Viewer.TextArea.TextView.BackgroundRenderers.Add(_diffRenderer);
+        Viewer.TextArea.TextView.LineTransformers.Add(_dimmer);
         Viewer.TextArea.SelectionBrush = (Brush)FindResource("SelectionBrush");
         EmptyText.Text =
             $"BadVault keeps a version before a save overwrites this file (at most every {doc.Owner.Settings.HistoryIntervalMinutes} minutes), " +
@@ -91,6 +93,7 @@ public partial class HistoryWindow : Window
             Viewer.SyntaxHighlighting = null;
             Viewer.Text = rows.Length == 0 ? "" : text;
             _diffRenderer.Rows = rows;
+            _dimmer.Rows = rows;
         }
         else ShowPlain(_selectedText, highlight: true);
         Viewer.ScrollToHome();
@@ -100,6 +103,7 @@ public partial class HistoryWindow : Window
     private void ShowPlain(string text, bool highlight)
     {
         _diffRenderer.Rows = [];
+        _dimmer.Rows = [];
         Viewer.SyntaxHighlighting = highlight ? LanguageService.GetHighlighting(_doc.Language) : null;
         Viewer.Text = text;
     }

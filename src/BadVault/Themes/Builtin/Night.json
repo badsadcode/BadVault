@@ -1,0 +1,23 @@
+{
+  // The original BadVault look: deep blue-black with violet and sky accents.
+  "name": "Night",
+  "isDark": true,
+  "description": "Deep blue-black, violet and sky accents. The original.",
+  "ui": {
+    "Bg0": "#0D0F15", "Bg1": "#12151D", "Bg2": "#171B25", "Bg3": "#1F2431", "Bg4": "#2A3142",
+    "Border": "#232938",
+    "Text": "#D8DEEA", "TextDim": "#8B94A9", "TextFaint": "#6A7389",
+    "Accent": "#A78BFA", "AccentHover": "#BDA6FF", "AccentDim": "#3B3363", "OnAccent": "#14121F",
+    "Accent2": "#7DD3FC",
+    "Success": "#86EFAC", "Warning": "#FCD34D", "Danger": "#F87171",
+    "Selection": "#4D7C5CFA"
+  },
+  "syntax": {
+    "Comment": "#6E7A94", "Keyword": "#C792EA", "Control": "#C792EA", "Type": "#FFCB6B", "String": "#C3E88D",
+    "Escape": "#89DDFF", "Number": "#F78C6C", "Function": "#82AAFF", "Operator": "#89DDFF", "Constant": "#FF9CAC",
+    "Builtin": "#7FDBCA", "Preprocessor": "#F78C6C", "Attribute": "#FFCB6B", "Tag": "#F07178", "Punct": "#89DDFF",
+    "Heading1": "#C4B5FD", "Heading": "#A78BFA", "Bold": "#F2F4F8", "Italic": "#E2E6EF", "Code": "#C3E88D",
+    "Link": "#7DD3FC", "WikiLink": "#7DD3FC", "Hashtag": "#F0ABFC", "Quote": "#8B94A9", "List": "#F78C6C",
+    "Task": "#86EFAC", "Rule": "#6A7389", "Html": "#F07178", "Front": "#8B94A9"
+  }
+}

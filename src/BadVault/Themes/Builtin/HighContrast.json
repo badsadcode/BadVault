@@ -1,0 +1,22 @@
+{
+  // Maximum legibility: pure black, white text, bright yellow accent, visible borders.
+  "name": "High Contrast",
+  "isDark": true,
+  "description": "Black, white and bright yellow. For bright rooms and tired eyes.",
+  "ui": {
+    "Bg0": "#000000", "Bg1": "#0A0A0A", "Bg2": "#000000", "Bg3": "#1E1E1E", "Bg4": "#333333",
+    "Border": "#8C8C8C",
+    "Text": "#FFFFFF", "TextDim": "#E6E6E6", "TextFaint": "#C2C2C2",
+    "Accent": "#FFD400", "Accent2": "#00E5FF",
+    "Success": "#3DFF6E", "Warning": "#FFD400", "Danger": "#FF6B6B",
+    "Selection": "#80007ACC", "CurrentLine": "#1AFFFFFF", "SearchMatch": "#80FFD400"
+  },
+  "syntax": {
+    "Comment": "#B3B3B3", "Keyword": "#FFD400", "Control": "#FF9EFF", "Type": "#00E5FF", "String": "#3DFF6E",
+    "Escape": "#FFB86B", "Number": "#FFB86B", "Function": "#8FD0FF", "Operator": "#FFFFFF", "Constant": "#FF8A8A",
+    "Builtin": "#00E5FF", "Preprocessor": "#FFD400", "Attribute": "#FFB86B", "Tag": "#FF8A8A", "Punct": "#E6E6E6",
+    "Heading1": "#FFD400", "Heading": "#FFD400", "Bold": "#FFFFFF", "Italic": "#FFFFFF", "Code": "#3DFF6E",
+    "Link": "#00E5FF", "WikiLink": "#00E5FF", "Hashtag": "#FF9EFF", "Quote": "#E6E6E6", "List": "#FFB86B",
+    "Task": "#3DFF6E", "Rule": "#C2C2C2", "Html": "#FF8A8A", "Front": "#C2C2C2"
+  }
+}

@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="False"
         ResizeMode="NoResize" SizeToContent="Height" Width="460" ShowInTaskbar="False"
-        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{StaticResource Text}">
-    <Border Margin="14" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Bg4}" BorderThickness="1"
+        FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text}">
+    <Border Margin="14" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Bg4}" BorderThickness="1"
             CornerRadius="{StaticResource RadiusLarge}" Padding="16,12">
         <Border.Effect>
             <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.5"/>
@@ -22,7 +22,7 @@
                     <ToggleButton x:Name="CaseToggle" Style="{StaticResource IconToggle}" FontFamily="{StaticResource UiFont}" FontSize="12" Content="Aa" ToolTip="Match case"/>
                     <ToggleButton x:Name="WordToggle" Style="{StaticResource IconToggle}" FontFamily="{StaticResource UiFont}" FontSize="12" Content="ab" ToolTip="Whole words"/>
                     <ToggleButton x:Name="RegexToggle" Style="{StaticResource IconToggle}" FontFamily="{StaticResource CodeFont}" FontSize="12" Content=".*" ToolTip="Regular expression ($1 works in replace)"/>
-                    <TextBlock x:Name="StatusText" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource TextFaint}" FontSize="12"/>
+                    <TextBlock x:Name="StatusText" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFaint}" FontSize="12"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="Find next" Style="{StaticResource FlatButton}" Click="OnFindNext" IsDefault="True"/>

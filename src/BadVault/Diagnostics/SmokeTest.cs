@@ -117,6 +117,7 @@ public static class SmokeTest
             Shot(window, "13-links");
 
             await SafeSavingChecks(window, vm, vaultDir);
+            await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
             await Settle(1000);
@@ -212,6 +213,48 @@ public static class SmokeTest
 
         vm.Settings.AutoSave = autoSave;
     }
+
+    // ------------------------------------------------------------------ themes
+
+    private static async Task ThemeChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        // Markdown in split view (UI + editor syntax + preview) with the explorer open, in every theme.
+        vm.ActivePanel = "Explorer";
+        vm.RightPanelTab = "Outline";
+        var md = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (md is not null) md.ViewMode = ViewMode.Split;
+        string original = vm.Settings.Theme;
+        foreach (var theme in Services.ThemeService.All.ToList())
+        {
+            vm.SetTheme(theme.Name);
+            Check(Services.ThemeService.Current.Name == theme.Name, $"theme \"{theme.Name}\" applies");
+            await Settle(1800);
+            Shot(window, "theme-" + Slug(theme.Name) + "-markdown");
+            vm.OpenFile(Path.Combine(vault, "Scripts", "DoorTrigger.luau"));
+            await Settle(700);
+            Shot(window, "theme-" + Slug(theme.Name) + "-code");
+            if (md is not null) vm.ActiveDocument = md;
+        }
+
+        // Accent override follows through, then back to normal.
+        vm.Settings.AccentOverride = "#2DD4BF";
+        vm.SetTheme("Daylight");
+        Check(Services.ThemeService.Current["Accent"] != Services.Rgba.Parse("#A78BFA"), "accent override applies");
+        await Settle(1500);
+        Shot(window, "theme-daylight-teal-accent");
+        vm.Settings.AccentOverride = null;
+        vm.SetTheme(original);
+
+        // The settings window, appearance section.
+        var settings = new SettingsWindow(vm.Settings) { Owner = window };
+        settings.Show();
+        await Settle(1000);
+        Shot(settings, "18-settings-appearance");
+        settings.Close();
+        await Settle(300);
+    }
+
+    private static string Slug(string s) => new(s.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
 
     private static string CopyVault(string source)
     {

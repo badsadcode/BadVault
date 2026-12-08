@@ -11,6 +11,9 @@
     <Compile Include="..\..\src\BadVault\Services\SnapshotStore.cs" Link="Linked\SnapshotStore.cs" />
     <Compile Include="..\..\src\BadVault\Services\DraftStore.cs" Link="Linked\DraftStore.cs" />
     <Compile Include="..\..\src\BadVault\Services\LineDiff.cs" Link="Linked\LineDiff.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Theme.cs" Link="Linked\Theme.cs" />
+    <None Include="..\..\src\BadVault\Themes\Builtin\*.json" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\BadVault\Highlighting\*.xshd" Link="Highlighting\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

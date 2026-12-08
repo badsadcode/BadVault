@@ -39,8 +39,8 @@ public sealed partial class FileNodeViewModel : ObservableObject
     {
         get
         {
-            string color = IsDirectory ? "#C4A86B"
-                : LanguageService.IsImage(FullPath) ? "#86EFAC"
+            if (IsDirectory) return ThemeService.Brush("Folder");
+            string color = LanguageService.IsImage(FullPath) ? "#86EFAC"
                 : Glyph == "\uE8D6" ? "#F0ABFC"
                 : LanguageService.FromPath(FullPath).Color;
             return BrushCache.Get(color);
@@ -48,6 +48,9 @@ public sealed partial class FileNodeViewModel : ObservableObject
     }
 
     partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(Glyph));
+
+    /// <summary>Theme switched: glyph colours may change.</summary>
+    public void RefreshGlyph() => OnPropertyChanged(nameof(GlyphBrush));
 }
 
 /// <summary>Frozen brushes by hex string, so the tree doesn't allocate one per node.</summary>
@@ -55,11 +58,16 @@ public static class BrushCache
 {
     private static readonly Dictionary<string, Brush> Cache = new();
 
+    /// <summary>Theme switched: glyph colours may need re-tuning for the new background.</summary>
+    public static void Clear() => Cache.Clear();
+
+    /// <summary>A frozen brush for a glyph colour, adjusted for the current theme (darkened on light themes).</summary>
     public static Brush Get(string hex)
     {
         if (!Cache.TryGetValue(hex, out var brush))
         {
-            brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            var c = ThemeService.Current?.Glyph(hex) ?? Rgba.Parse(hex);
+            brush = new SolidColorBrush(ThemeService.ToColor(c));
             brush.Freeze();
             Cache[hex] = brush;
         }

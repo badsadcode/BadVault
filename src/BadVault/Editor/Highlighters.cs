@@ -11,8 +11,24 @@ public sealed class BracketHighlighter : IBackgroundRenderer
 {
     private readonly TextEditor _editor;
     private (int a, int b)? _pair;
-    private static readonly Pen Border = CreatePen("#80A78BFA");
-    private static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromArgb(0x30, 0xA7, 0x8B, 0xFA)));
+    // Theme colours, read when drawing so a theme switch applies at once.
+    private static Brush Fill => Services.ThemeService.Brush("BracketMatch");
+    private static Pen Border => PenFor(Services.ThemeService.Brush("Accent"));
+    private static Pen? _pen;
+    private static Brush? _penBrush;
+
+    private static Pen PenFor(Brush brush)
+    {
+        if (_pen is null || !ReferenceEquals(_penBrush, brush))
+        {
+            var b = brush.Clone();
+            b.Opacity = 0.55;
+            _pen = new Pen(b, 1);
+            _pen.Freeze();
+            _penBrush = brush;
+        }
+        return _pen;
+    }
 
     private const string Open = "([{";
     private const string Close = ")]}";
@@ -94,7 +110,7 @@ public sealed class OccurrenceHighlighter : IBackgroundRenderer
 {
     private readonly TextEditor _editor;
     private string? _word;
-    private static readonly Brush Fill = BracketHighlighter.Freeze(new SolidColorBrush(Color.FromArgb(0x38, 0x7D, 0xD3, 0xFC)));
+    private static Brush Fill => Services.ThemeService.Brush("Occurrence");
 
     public OccurrenceHighlighter(TextEditor editor)
     {

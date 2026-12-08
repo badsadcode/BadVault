@@ -17,6 +17,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Highlighting\*.xshd" />
     <EmbeddedResource Include="Assets\preview.html" />
+    <EmbeddedResource Include="Themes\Builtin\*.json" />
     <Resource Include="Assets\badvault.png" />
     <Resource Include="Assets\badvault.ico" />
   </ItemGroup>

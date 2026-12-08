@@ -6,7 +6,7 @@
         xmlns:controls="clr-namespace:BadVault.Controls"
         x:Name="Root"
         Title="{Binding WindowTitle}" Width="1400" Height="860" MinWidth="720" MinHeight="460"
-        Background="{StaticResource Bg0}" Foreground="{StaticResource Text}"
+        Background="{DynamicResource Bg0}" Foreground="{DynamicResource Text}"
         FontFamily="{StaticResource UiFont}" FontSize="13"
         AllowDrop="True" UseLayoutRounding="True" Icon="/Assets/badvault.ico">
 
@@ -56,7 +56,7 @@
     <Window.Resources>
         <!-- Document tabs -->
         <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource NoFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -95,7 +95,7 @@
                                 <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            ToolTip="{Binding FilePath}"/>
                                 <Grid Grid.Column="2" Margin="4,0,0,0">
-                                    <Ellipse x:Name="Dirty" Width="7" Height="7" Fill="{StaticResource Accent}" Visibility="Collapsed"/>
+                                    <Ellipse x:Name="Dirty" Width="7" Height="7" Fill="{DynamicResource Accent}" Visibility="Collapsed"/>
                                     <Button x:Name="CloseBtn" Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="9"
                                             Width="20" Height="20" Visibility="Hidden"
                                             Command="{Binding DataContext.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
@@ -107,15 +107,15 @@
                                 <Setter TargetName="Dirty" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Bg1}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bg1}"/>
                                 <Setter TargetName="CloseBtn" Property="Visibility" Value="Visible"/>
                                 <Setter TargetName="Dirty" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Bg2}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Bg2}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="0,2,0,0"/>
-                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
@@ -142,7 +142,7 @@
         <Style x:Key="PanelTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource TextDim}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
@@ -158,14 +158,14 @@
 
         <DataTemplate x:Key="NoteLinkTemplate" DataType="{x:Type vm:NoteLink}">
             <StackPanel>
-                <TextBlock Text="{Binding Name}" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding Context}" Foreground="{StaticResource TextFaint}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Context}" Foreground="{DynamicResource TextFaint}" FontSize="11.5" TextTrimming="CharacterEllipsis"
                            Visibility="{Binding Context, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="RootBorder" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+    <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38"/>
@@ -174,7 +174,7 @@
             </Grid.RowDefinitions>
 
             <!-- ================================================= TITLE BAR -->
-            <Grid x:Name="TitleBar" Background="{StaticResource Bg0}">
+            <Grid x:Name="TitleBar" Background="{DynamicResource Bg0}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -228,6 +228,10 @@
                         <MenuItem Header="Command palette" Tag="&#xE756;" InputGestureText="Ctrl+Shift+P" Command="{Binding ShowCommandsCommand}"/>
                     </MenuItem>
                     <MenuItem Header="_View">
+                        <MenuItem x:Name="ThemeMenu" Header="Theme" Tag="&#xE790;" SubmenuOpened="OnThemeMenuOpened">
+                            <MenuItem Header="(loading)"/>
+                        </MenuItem>
+                        <Separator/>
                         <MenuItem Header="Explorer" Tag="&#xE8B7;" InputGestureText="Ctrl+Shift+E" Command="{Binding ShowPanelCommand}" CommandParameter="Explorer"/>
                         <MenuItem Header="Search" Tag="&#xE721;" InputGestureText="Ctrl+Shift+F" Command="{Binding ShowPanelCommand}" CommandParameter="Search"/>
                         <MenuItem Header="Tags" Tag="&#xE8EC;" Command="{Binding ShowPanelCommand}" CommandParameter="Tags"/>
@@ -259,14 +263,14 @@
 
                 <!-- Command palette "search box" in the middle of the title bar -->
                 <Button Grid.Column="3" Style="{StaticResource FlatButton}" Command="{Binding QuickOpenCommand}" Width="420" Height="26"
-                        Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="10,0"
+                        Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,0"
                         HorizontalContentAlignment="Stretch" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Grid>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Foreground="{StaticResource TextFaint}"/>
-                            <TextBlock Text="{Binding VaultName, StringFormat='Search {0}'}" Margin="8,0,0,0" Foreground="{StaticResource TextFaint}" FontSize="12"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+                            <TextBlock Text="{Binding VaultName, StringFormat='Search {0}'}" Margin="8,0,0,0" Foreground="{DynamicResource TextFaint}" FontSize="12"/>
                         </StackPanel>
-                        <TextBlock Text="Ctrl+P" HorizontalAlignment="Right" Foreground="{StaticResource TextFaint}" FontSize="11"/>
+                        <TextBlock Text="Ctrl+P" HorizontalAlignment="Right" Foreground="{DynamicResource TextFaint}" FontSize="11"/>
                     </Grid>
                 </Button>
 
@@ -289,7 +293,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- ===== Activity bar ===== -->
-                <Grid x:Name="ActivityBar" Background="{StaticResource Bg0}">
+                <Grid x:Name="ActivityBar" Background="{DynamicResource Bg0}">
                     <StackPanel>
                         <RadioButton Style="{StaticResource ActivityButton}" Content="&#xE8B7;" ToolTip="Explorer (Ctrl+Shift+E)" GroupName="Activity"
                                      IsChecked="{Binding ActivePanel, Converter={StaticResource EqualsToBool}, ConverterParameter=Explorer, Mode=OneWay}"
@@ -313,7 +317,7 @@
                 </Grid>
 
                 <!-- ===== Sidebar ===== -->
-                <Border x:Name="Sidebar" Grid.Column="1" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                <Border x:Name="Sidebar" Grid.Column="1" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
                     <Grid>
                         <!-- EXPLORER -->
                         <Grid Visibility="{Binding ActivePanel, Converter={StaticResource EqualsToVis}, ConverterParameter=Explorer}">
@@ -368,14 +372,14 @@
                             </TreeView>
                             <!-- No vault yet -->
                             <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasVault, Converter={StaticResource BoolToVisInv}}">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="36" Foreground="{StaticResource AccentDim}"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="36" Foreground="{DynamicResource AccentDim}"/>
                                 <TextBlock Text="No vault open" HorizontalAlignment="Center" Margin="0,12,0,4" FontWeight="SemiBold"/>
                                 <TextBlock Text="Any folder can be a vault: notes, scripts, the lot." TextWrapping="Wrap" TextAlignment="Center"
-                                           Foreground="{StaticResource TextDim}" FontSize="12"/>
+                                           Foreground="{DynamicResource TextDim}" FontSize="12"/>
                                 <Button Style="{StaticResource AccentButton}" Content="Open folder" Margin="0,16,0,0" HorizontalAlignment="Center"
                                         Command="{Binding OpenVaultCommand}"/>
                             </StackPanel>
-                            <TextBlock Grid.Row="1" Text="Indexing vault…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextDim}"
+                            <TextBlock Grid.Row="1" Text="Indexing vault…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}"
                                        Visibility="{Binding IsLoadingVault, Converter={StaticResource BoolToVis}}"/>
                         </Grid>
 
@@ -397,7 +401,7 @@
                                                   Content=".*" ToolTip="Regular expression" IsChecked="{Binding SearchRegex}"/>
                                 </StackPanel>
                             </Grid>
-                            <TextBlock Grid.Row="2" Text="{Binding SearchSummary}" Margin="14,8,14,4" FontSize="11.5" Foreground="{StaticResource TextFaint}"/>
+                            <TextBlock Grid.Row="2" Text="{Binding SearchSummary}" Margin="14,8,14,4" FontSize="11.5" Foreground="{DynamicResource TextFaint}"/>
                             <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsControl ItemsSource="{Binding SearchResults}" Margin="0,0,0,12">
                                     <ItemsControl.ItemTemplate>
@@ -406,10 +410,10 @@
                                                 <Grid Margin="14,2,14,2">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"/>
-                                                        <TextBlock Text="{Binding Folder}" Margin="8,0,0,0" FontSize="11.5" Foreground="{StaticResource TextFaint}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Folder}" Margin="8,0,0,0" FontSize="11.5" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center"/>
                                                     </StackPanel>
-                                                    <Border HorizontalAlignment="Right" Background="{StaticResource Bg3}" CornerRadius="8" Padding="6,0">
-                                                        <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{StaticResource TextDim}"/>
+                                                    <Border HorizontalAlignment="Right" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="6,0">
+                                                        <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource TextDim}"/>
                                                     </Border>
                                                 </Grid>
                                                 <ItemsControl ItemsSource="{Binding Hits}">
@@ -417,8 +421,8 @@
                                                         <DataTemplate DataType="{x:Type vm:SearchHit}">
                                                             <Button Style="{StaticResource FlatButton}" HorizontalContentAlignment="Stretch" Padding="24,3,10,3" Margin="6,0"
                                                                     Command="{Binding DataContext.OpenSearchHitCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                                                <TextBlock TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{StaticResource TextDim}">
-                                                                    <Run Text="{Binding Before, Mode=OneWay}"/><Run Text="{Binding Match, Mode=OneWay}" Background="#40FCD34D" Foreground="{StaticResource Text}"/><Run Text="{Binding After, Mode=OneWay}"/>
+                                                                <TextBlock TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource TextDim}">
+                                                                    <Run Text="{Binding Before, Mode=OneWay}"/><Run Text="{Binding Match, Mode=OneWay}" Background="{DynamicResource SearchMatch}" Foreground="{DynamicResource Text}"/><Run Text="{Binding After, Mode=OneWay}"/>
                                                                 </TextBlock>
                                                             </Button>
                                                         </DataTemplate>
@@ -444,17 +448,17 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:TagItem}">
                                         <Grid>
-                                            <TextBlock Foreground="#F0ABFC"><Run Text="#"/><Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
-                                            <Border HorizontalAlignment="Right" Background="{StaticResource Bg3}" CornerRadius="8" Padding="7,0">
-                                                <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{StaticResource TextDim}"/>
+                                            <TextBlock Foreground="{DynamicResource HashtagBrush}"><Run Text="#"/><Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
+                                            <Border HorizontalAlignment="Right" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="7,0">
+                                                <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{DynamicResource TextDim}"/>
                                             </Border>
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                             <TextBlock Grid.Row="1" Text="No #tags yet. Write #something in a note." Margin="20" TextWrapping="Wrap"
-                                       Foreground="{StaticResource TextFaint}" Visibility="{Binding Tags.Count, Converter={StaticResource BoolToVisInv}}"/>
-                            <Border Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+                                       Foreground="{DynamicResource TextFaint}" Visibility="{Binding Tags.Count, Converter={StaticResource BoolToVisInv}}"/>
+                            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                                 <TextBlock Style="{StaticResource SectionHeader}" Text="{Binding SelectedTag.Name, StringFormat='NOTES TAGGED #{0}', FallbackValue='SELECT A TAG'}"/>
                             </Border>
                             <ListBox Grid.Row="3" ItemsSource="{Binding TaggedNotes}" ItemTemplate="{StaticResource NoteLinkTemplate}"
@@ -482,15 +486,9 @@
                             <!-- Now playing card -->
                             <StackPanel Grid.Row="1" Margin="18,4,18,10">
                                 <Border Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}" MaxHeight="230" CornerRadius="14"
-                                        ClipToBounds="True">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#3B3363" Offset="0"/>
-                                            <GradientStop Color="#1E3A5F" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Border.Background>
+                                        ClipToBounds="True" Background="{DynamicResource ArtGradient}">
                                     <Grid>
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="56" Foreground="#55FFFFFF"/>
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" FontSize="56" Foreground="{DynamicResource ArtIcon}"/>
                                         <Border CornerRadius="14">
                                             <Border.Background>
                                                 <ImageBrush ImageSource="{Binding AlbumArt}" Stretch="UniformToFill"/>
@@ -499,12 +497,12 @@
                                     </Grid>
                                 </Border>
                                 <TextBlock Text="{Binding NowPlayingText}" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding CurrentTrack.Subtitle}" Foreground="{StaticResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding CurrentTrack.Subtitle}" Foreground="{DynamicResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
                                 <controls:SeekSlider Margin="0,12,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}"
                                                      IsUserSeeking="{Binding IsUserSeeking}"/>
                                 <Grid>
-                                    <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{StaticResource TextFaint}"/>
-                                    <TextBlock Text="{Binding Duration, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{StaticResource TextFaint}" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+                                    <TextBlock Text="{Binding Duration, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <Grid Margin="0,6,0,0">
                                     <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE8B1;" ToolTip="Shuffle" HorizontalAlignment="Left"
@@ -540,20 +538,20 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock x:Name="Playing" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="9" Foreground="{StaticResource Accent}"
+                                            <TextBlock x:Name="Playing" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="9" Foreground="{DynamicResource Accent}"
                                                        HorizontalAlignment="Left" Visibility="Hidden"/>
                                             <StackPanel Grid.Column="1">
                                                 <TextBlock x:Name="TrackTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{StaticResource TextFaint}" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"
                                                            Visibility="{Binding Subtitle, Converter={StaticResource BoolToVis}}"/>
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
-                                                       Foreground="{StaticResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                       Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                         </Grid>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                                 <Setter TargetName="Playing" Property="Visibility" Value="Visible"/>
-                                                <Setter TargetName="TrackTitle" Property="Foreground" Value="{StaticResource Accent}"/>
+                                                <Setter TargetName="TrackTitle" Property="Foreground" Value="{DynamicResource Accent}"/>
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -562,7 +560,7 @@
                             <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVisInv}}">
                                 <TextBlock Text="No music yet 🎧" HorizontalAlignment="Center" FontWeight="SemiBold"/>
                                 <TextBlock Text="Add a folder and BadVault will remember it. Drag audio files onto the window works too."
-                                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
+                                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
                                 <Button Style="{StaticResource AccentButton}" Content="Add music folder" Margin="0,14,0,0" HorizontalAlignment="Center"
                                         Command="{Binding OpenFolderCommand}"/>
                             </StackPanel>
@@ -573,13 +571,13 @@
                 <GridSplitter x:Name="SidebarSplitter" Grid.Column="2" Width="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
 
                 <!-- ===== Editor area ===== -->
-                <Grid Grid.Column="3" Background="{StaticResource Bg2}">
+                <Grid Grid.Column="3" Background="{DynamicResource Bg2}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                    <Border Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                             Visibility="{Binding HasDocuments, Converter={StaticResource BoolToVis}}">
                         <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                       PreviewMouseWheel="OnTabWheel">
@@ -618,9 +616,9 @@
                     <!-- Welcome screen -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasDocuments, Converter={StaticResource BoolToVisInv}}">
                         <StackPanel MaxWidth="640" Margin="40,60,40,40">
-                            <TextBlock Text="BadVault" FontSize="44" FontWeight="Bold" Foreground="{StaticResource AccentGradient}"/>
+                            <TextBlock Text="BadVault" FontSize="44" FontWeight="Bold" Foreground="{DynamicResource AccentGradient}"/>
                             <TextBlock Text="Notes, code and a soundtrack. Where bad ideas receive suspiciously serious engineering."
-                                       Foreground="{StaticResource TextDim}" FontSize="14" TextWrapping="Wrap" Margin="0,4,0,28"/>
+                                       Foreground="{DynamicResource TextDim}" FontSize="14" TextWrapping="Wrap" Margin="0,4,0,28"/>
 
                             <WrapPanel>
                                 <Button Style="{StaticResource AccentButton}" Margin="0,0,10,10" Command="{Binding OpenVaultCommand}">
@@ -657,8 +655,8 @@
                                         <Button Style="{StaticResource FlatButton}" HorizontalContentAlignment="Left" Padding="10,6"
                                                 Command="{Binding DataContext.OpenRecentVaultCommand, ElementName=Root}" CommandParameter="{Binding}">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" Foreground="{StaticResource Accent}" Margin="0,0,10,0"/>
-                                                <TextBlock Text="{Binding}" Foreground="{StaticResource Text}"/>
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" Foreground="{DynamicResource Accent}" Margin="0,0,10,0"/>
+                                                <TextBlock Text="{Binding}" Foreground="{DynamicResource Text}"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -679,10 +677,10 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Action}" Foreground="{StaticResource TextDim}" TextTrimming="CharacterEllipsis"
+                                            <TextBlock Text="{Binding Action}" Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis"
                                                        ToolTip="{Binding Action}" Margin="0,0,8,0"/>
-                                            <Border Grid.Column="1" Background="{StaticResource Bg3}" CornerRadius="4" Padding="6,1">
-                                                <TextBlock Text="{Binding Keys}" FontSize="11.5" Foreground="{StaticResource Text}"/>
+                                            <Border Grid.Column="1" Background="{DynamicResource Bg3}" CornerRadius="4" Padding="6,1">
+                                                <TextBlock Text="{Binding Keys}" FontSize="11.5" Foreground="{DynamicResource Text}"/>
                                             </Border>
                                         </Grid>
                                     </DataTemplate>
@@ -695,19 +693,19 @@
                 <GridSplitter x:Name="RightSplitter" Grid.Column="4" Width="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
 
                 <!-- ===== Right panel: outline + links ===== -->
-                <Border x:Name="RightPanel" Grid.Column="5" Background="{StaticResource Bg1}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                <Border x:Name="RightPanel" Grid.Column="5" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="40"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Border Background="{StaticResource Bg0}" CornerRadius="6" Padding="2" Margin="10,6" HorizontalAlignment="Left">
+                        <Border Background="{DynamicResource Bg0}" CornerRadius="6" Padding="2" Margin="10,6" HorizontalAlignment="Left">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource SegmentButton}" Content="Outline" GroupName="RightTab"
                                              IsChecked="{Binding RightPanelTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Outline}"/>
                                 <RadioButton Style="{StaticResource SegmentButton}" GroupName="RightTab"
                                              IsChecked="{Binding RightPanelTab, Converter={StaticResource EqualsToBool}, ConverterParameter=Links}">
-                                    <TextBlock><Run Text="Links "/><Run Text="{Binding Backlinks.Count, Mode=OneWay}" Foreground="{StaticResource Accent}"/></TextBlock>
+                                    <TextBlock><Run Text="Links "/><Run Text="{Binding Backlinks.Count, Mode=OneWay}" Foreground="{DynamicResource Accent}"/></TextBlock>
                                 </RadioButton>
                             </StackPanel>
                         </Border>
@@ -722,13 +720,13 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="{Binding Indent, Converter={x:Static views:IndentConverter.Instance}}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="10" Foreground="{StaticResource TextFaint}" Margin="0,0,8,0"/>
+                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="10" Foreground="{DynamicResource TextFaint}" Margin="0,0,8,0"/>
                                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="12.5"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock Text="Nothing to outline here." Margin="18" Foreground="{StaticResource TextFaint}"
+                            <TextBlock Text="Nothing to outline here." Margin="18" Foreground="{DynamicResource TextFaint}"
                                        Visibility="{Binding ActiveDocument.Outline.Count, Converter={StaticResource BoolToVisInv}, FallbackValue=Visible}"/>
                         </Grid>
 
@@ -738,17 +736,17 @@
                                 <TextBlock Style="{StaticResource SectionHeader}" Text="BACKLINKS"/>
                                 <ListBox ItemsSource="{Binding Backlinks}" ItemTemplate="{StaticResource NoteLinkTemplate}" MouseLeftButtonUp="OnNoteLinkClick"
                                          PreviewMouseWheel="BubbleWheel"/>
-                                <TextBlock Text="No notes link here yet." Margin="18,0,18,8" FontSize="12" Foreground="{StaticResource TextFaint}"
+                                <TextBlock Text="No notes link here yet." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
                                            Visibility="{Binding Backlinks.Count, Converter={StaticResource BoolToVisInv}}"/>
                                 <TextBlock Style="{StaticResource SectionHeader}" Text="OUTGOING LINKS"/>
                                 <ListBox ItemsSource="{Binding OutgoingLinks}" MouseLeftButtonUp="OnOutgoingLinkClick" PreviewMouseWheel="BubbleWheel">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:NoteLink}">
-                                            <TextBlock Text="{Binding Context}" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Context}" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <TextBlock Text="Link notes with [[Note name]]." Margin="18,0,18,8" FontSize="12" Foreground="{StaticResource TextFaint}"
+                                <TextBlock Text="Link notes with [[Note name]]." Margin="18,0,18,8" FontSize="12" Foreground="{DynamicResource TextFaint}"
                                            Visibility="{Binding OutgoingLinks.Count, Converter={StaticResource BoolToVisInv}}"/>
                             </StackPanel>
                         </ScrollViewer>
@@ -757,7 +755,7 @@
             </Grid>
 
             <!-- ================================================= STATUS BAR -->
-            <Border Grid.Row="2" Background="{StaticResource Bg0}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
                 <Grid Margin="8,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -768,19 +766,19 @@
 
                     <Button Style="{StaticResource FlatButton}" Padding="6,0" Command="{Binding ShowPanelCommand}" CommandParameter="Explorer">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="11" Foreground="{StaticResource Accent}" Margin="0,0,6,0"/>
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="11" Foreground="{DynamicResource Accent}" Margin="0,0,6,0"/>
                             <TextBlock Text="{Binding VaultName}" FontSize="11.5"/>
                         </StackPanel>
                     </Button>
 
                     <TextBlock Grid.Column="1" Text="{Binding Toast.Message}" Margin="16,0" FontSize="11.5" VerticalAlignment="Center"
-                               Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Toast.IsVisible, Converter={StaticResource BoolToVis}}"/>
 
                     <!-- Document info -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
                                 Visibility="{Binding HasDocuments, Converter={StaticResource BoolToVis}}" TextElement.FontSize="11.5"
-                                TextElement.Foreground="{StaticResource TextDim}">
+                                TextElement.Foreground="{DynamicResource TextDim}">
                         <TextBlock>
                             <Run Text="Ln "/><Run Text="{Binding ActiveDocument.CaretLine, Mode=OneWay}"/><Run Text=", Col "/><Run Text="{Binding ActiveDocument.CaretColumn, Mode=OneWay}"/>
                         </TextBlock>
@@ -789,23 +787,23 @@
                         </TextBlock>
                         <TextBlock Margin="16,0,0,0"><Run Text="{Binding ActiveDocument.LineCount, Mode=OneWay}"/><Run Text=" lines"/></TextBlock>
                         <TextBlock Margin="16,0,0,0" Text="UTF-8"/>
-                        <TextBlock Margin="16,0,0,0" Text="{Binding ActiveDocument.Language.DisplayName}" Foreground="{StaticResource Accent}"/>
+                        <TextBlock Margin="16,0,0,0" Text="{Binding ActiveDocument.Language.DisplayName}" Foreground="{DynamicResource Accent}"/>
                     </StackPanel>
 
                     <!-- Mini player -->
-                    <Border Grid.Column="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0" Padding="10,0,0,0" DataContext="{Binding Music}">
+                    <Border Grid.Column="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0" Padding="10,0,0,0" DataContext="{Binding Music}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Grid Width="14" Height="12" Margin="0,0,8,0" x:Name="Equalizer" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
-                                <Rectangle x:Name="Bar1" Width="3" Fill="{StaticResource Accent}" RenderTransformOrigin="0.5,1">
+                                <Rectangle x:Name="Bar1" Width="3" Fill="{DynamicResource Accent}" RenderTransformOrigin="0.5,1">
                                     <Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Rectangle x:Name="Bar2" Grid.Column="1" Width="3" Fill="{StaticResource Accent2}" RenderTransformOrigin="0.5,1">
+                                <Rectangle x:Name="Bar2" Grid.Column="1" Width="3" Fill="{DynamicResource Accent2}" RenderTransformOrigin="0.5,1">
                                     <Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Rectangle x:Name="Bar3" Grid.Column="2" Width="3" Fill="{StaticResource Accent}" RenderTransformOrigin="0.5,1">
+                                <Rectangle x:Name="Bar3" Grid.Column="2" Width="3" Fill="{DynamicResource Accent}" RenderTransformOrigin="0.5,1">
                                     <Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform>
                                 </Rectangle>
                             </Grid>
@@ -815,7 +813,7 @@
                             </Button>
                             <Button Style="{StaticResource IconButton}" Content="&#xE892;" FontSize="10" Width="22" Height="22" Command="{Binding PreviousCommand}"/>
                             <Button Style="{StaticResource IconButton}" Content="{Binding PlayGlyph}" FontSize="11" Width="22" Height="22" Command="{Binding TogglePlayCommand}"
-                                    Foreground="{StaticResource Accent}"/>
+                                    Foreground="{DynamicResource Accent}"/>
                             <Button Style="{StaticResource IconButton}" Content="&#xE893;" FontSize="10" Width="22" Height="22" Command="{Binding NextCommand}"/>
                         </StackPanel>
                     </Border>

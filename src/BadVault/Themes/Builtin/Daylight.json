@@ -1,0 +1,21 @@
+{
+  // A proper light theme: white paper, ink-dark text, violet accent.
+  "name": "Daylight",
+  "isDark": false,
+  "description": "Light and crisp, for sunny rooms and printouts.",
+  "ui": {
+    "Bg0": "#E6E9F0", "Bg1": "#F1F3F7", "Bg2": "#FFFFFF", "Bg3": "#E4E7EE", "Bg4": "#D5DAE4",
+    "Border": "#D9DDE5",
+    "Text": "#1C2130", "TextDim": "#545D72", "TextFaint": "#6F7891",
+    "Accent": "#6D28D9", "Accent2": "#0369A1",
+    "Success": "#15803D", "Warning": "#B45309", "Danger": "#C81E1E"
+  },
+  "syntax": {
+    "Comment": "#6B7489", "Keyword": "#7C3AED", "Control": "#9333EA", "Type": "#0E7490", "String": "#15803D",
+    "Escape": "#B45309", "Number": "#C2410C", "Function": "#1D4ED8", "Operator": "#475569", "Constant": "#B91C1C",
+    "Builtin": "#0369A1", "Preprocessor": "#A16207", "Attribute": "#B45309", "Tag": "#BE123C", "Punct": "#64748B",
+    "Heading1": "#5B21B6", "Heading": "#6D28D9", "Bold": "#0F172A", "Italic": "#334155", "Code": "#15803D",
+    "Link": "#0369A1", "WikiLink": "#0369A1", "Hashtag": "#A21CAF", "Quote": "#5B6475", "List": "#C2410C",
+    "Task": "#15803D", "Rule": "#737C90", "Html": "#BE123C", "Front": "#5B6475"
+  }
+}

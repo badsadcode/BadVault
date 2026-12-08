@@ -35,10 +35,11 @@ public partial class App : Application
         }
         try
         {
-            Trace("startup: highlighting");
-            LanguageService.RegisterHighlighting();
             Trace("startup: settings");
             var settings = AppSettings.Load();
+            Trace("startup: theme + highlighting");
+            ThemeService.LoadCatalog();
+            ThemeService.Apply(settings.Theme, settings.AccentOverride);   // also registers syntax highlighting
             Trace("startup: view model");
             var vm = new MainViewModel(settings);
             Trace("startup: main window");

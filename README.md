@@ -79,6 +79,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
 - Zen mode (`F11`), collapsible sidebar (`Ctrl+B`) and right panel (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
+- **Themes**: Night, Daylight, Ember, Frost and High Contrast, switched live (View → Theme, the palette, or Settings),
+  plus any accent colour. One theme file colours the UI, the code editor and the Markdown preview together.
+  Custom themes are `.json` files in `%AppData%\BadVault\themes`; start with `"base": "Night"` and list only
+  what differs. Built-in themes are unit-tested for WCAG contrast.
 - **Safe saving.** Saves are atomic (temp file + swap), so a crash can't leave a half-written note.
   Unsaved text is mirrored to a draft and recovered after a crash; Ctrl+Z after recovery shows the saved version.
 - **Local history** (File → History, Ctrl+Shift+H): earlier versions are kept before saves overwrite a file
@@ -116,6 +120,8 @@ src/BadVault/
   Themes/                    Colors.xaml (the palette), Controls.xaml (every control style)
   Highlighting/*.xshd        syntax colours (embedded resources)
   Assets/preview.html        markdown preview page (CSS + JS bridge)
+  Themes/Builtin/*.json      the built-in themes (UI + syntax colours)
+  Services/ThemeService.cs   applies a theme live; Theme.cs resolves/derives colours
   Diagnostics/SmokeTest.cs   --smoke-test mode used by CI (screenshots + report)
   Services/
     AppSettings.cs           everything persisted (%AppData%\BadVault\settings.json)

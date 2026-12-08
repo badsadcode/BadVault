@@ -101,6 +101,9 @@ public sealed partial class DocumentViewModel : ObservableObject
     public bool IsMarkdown => Language.Id == "markdown";
     public string Glyph => Language.Glyph;
     public System.Windows.Media.Brush GlyphBrush => BrushCache.Get(Language.Color);
+    /// <summary>Theme switched: the tab's glyph colour may change.</summary>
+    public void RefreshGlyph() => OnPropertyChanged(nameof(GlyphBrush));
+
     public bool ShowsEditor => ViewMode != ViewMode.Preview || !IsMarkdown;
     public bool ShowsPreview => IsMarkdown && ViewMode != ViewMode.Edit;
 

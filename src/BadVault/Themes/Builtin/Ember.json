@@ -1,0 +1,21 @@
+{
+  // Warm dark: espresso browns, amber and gold.
+  "name": "Ember",
+  "isDark": true,
+  "description": "Warm espresso darks with amber and gold. Late-night writing.",
+  "ui": {
+    "Bg0": "#120D0B", "Bg1": "#18110E", "Bg2": "#1E1612", "Bg3": "#2A1F19", "Bg4": "#382A22",
+    "Border": "#2E231C",
+    "Text": "#EDE0D4", "TextDim": "#A8968A", "TextFaint": "#7D6B60",
+    "Accent": "#FB923C", "Accent2": "#FCD34D",
+    "Success": "#A3E635", "Warning": "#FBBF24", "Danger": "#F87171"
+  },
+  "syntax": {
+    "Comment": "#8A776B", "Keyword": "#FB923C", "Control": "#F472B6", "Type": "#FCD34D", "String": "#A3E635",
+    "Escape": "#FDBA74", "Number": "#FCA5A5", "Function": "#FDE68A", "Operator": "#D6C2B4", "Constant": "#F87171",
+    "Builtin": "#FDBA74", "Preprocessor": "#C4B5FD", "Attribute": "#FCD34D", "Tag": "#FB7185", "Punct": "#A8968A",
+    "Heading1": "#FDBA74", "Heading": "#FB923C", "Bold": "#FFF7ED", "Italic": "#F5E6DA", "Code": "#A3E635",
+    "Link": "#FCD34D", "WikiLink": "#FCD34D", "Hashtag": "#F9A8D4", "Quote": "#A8968A", "List": "#FB923C",
+    "Task": "#A3E635", "Rule": "#7D6B60", "Html": "#FB7185", "Front": "#A8968A"
+  }
+}
