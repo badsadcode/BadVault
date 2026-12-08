@@ -60,7 +60,13 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             // Esc leaves Focus mode, unless something inside (search box, completion) already used it.
-            if (e.Key == Key.Escape && _vm.IsFocusMode && !e.Handled) { _vm.IsFocusMode = false; e.Handled = true; }
+            // In Write mode the page gets the first say (find bar, / menu, link box are its own).
+            if (e.Key == Key.Escape && _vm.IsFocusMode && !e.Handled)
+            {
+                e.Handled = true;
+                if (_vm.ActiveDocument is { ShowsWrite: true, Host: DocumentView view }) _ = view.WriteEscapeInFocusAsync();
+                else _vm.IsFocusMode = false;
+            }
         };
         vm.FocusGoalReached += () => ShowFocusBar(TimeSpan.FromSeconds(5));
         _focusBarTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };

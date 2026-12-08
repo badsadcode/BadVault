@@ -45,7 +45,7 @@ public partial class DocumentView : UserControl, IDocumentHost
             if (IsVisible && _vm is not null)
             {
                 UpdateLayoutForMode();
-                Dispatcher.BeginInvoke(() => { if (_vm?.ShowsWrite == true && !IsFocus) FocusWrite(); else if (_vm?.ShowsEditor == true) Editor.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
+                Dispatcher.BeginInvoke(() => { if (_vm?.ShowsWrite == true) FocusWrite(); else if (_vm?.ShowsEditor == true) Editor.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
             }
         };
 
@@ -293,9 +293,10 @@ public partial class DocumentView : UserControl, IDocumentHost
     private void UpdateLayoutForMode()
     {
         if (_vm is null) return;
-        // Focus mode is for writing: editor only, whatever the tab's view mode (which is left as it was).
+        // Focus mode is for writing: Write stays Write (the page has its own Focus layout), anything
+        // else shows the editor alone. The tab's view mode is left as it was.
         bool editor = _vm.ShowsEditor || IsFocus, preview = _vm.ShowsPreview && !IsFocus;
-        UpdateWriteLayout(_vm.ShowsWrite && !IsFocus);
+        UpdateWriteLayout(_vm.ShowsWrite);
 
         EditorColumn.Width = editor ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         PreviewColumn.Width = preview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
@@ -555,7 +556,7 @@ public partial class DocumentView : UserControl, IDocumentHost
     public void GoTo(int line, int column = 1, int selectLength = 0)
     {
         // Write mode: jump to a heading in place (an outline click); anything else needs the source.
-        if (_vm is { ShowsWrite: true } && !IsFocus && _vm.Outline.FirstOrDefault(o => o.Line == line) is { } heading)
+        if (_vm is { ShowsWrite: true } && _vm.Outline.FirstOrDefault(o => o.Line == line) is { } heading)
         {
             WriteScrollToHeading(heading.Title);
             return;
@@ -571,18 +572,29 @@ public partial class DocumentView : UserControl, IDocumentHost
 
     public void InsertText(string text)
     {
-        if (_vm is { ShowsWrite: true } && !IsFocus) { WriteInsertText(text); return; }
+        if (_vm is { ShowsWrite: true }) { WriteInsertText(text); return; }
         if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
         _controller?.InsertAtCaret(text);
     }
 
     public void FocusEditor()
     {
-        if (_vm is { ShowsWrite: true } && !IsFocus) FocusWrite();
+        if (_vm is { ShowsWrite: true }) FocusWrite();
         else Editor.Focus();
     }
 
-    public void ShowFindReplace() => FindReplaceWindow.ShowFor(Editor, Window.GetWindow(this)!);
+    public void ShowFind()
+    {
+        if (_vm is { ShowsWrite: true }) { WriteFind(replace: false); return; }
+        if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
+        _search.Open();
+    }
+
+    public void ShowFindReplace()
+    {
+        if (_vm is { ShowsWrite: true }) { WriteFind(replace: true); return; }   // the page's own find bar
+        FindReplaceWindow.ShowFor(Editor, Window.GetWindow(this)!);
+    }
 
     // ================================================================== context menu
 

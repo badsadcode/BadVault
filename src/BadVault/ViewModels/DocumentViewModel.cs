@@ -21,6 +21,7 @@ public interface IDocumentHost
     void InsertText(string text);
     void FocusEditor();
     void ApplySettings();
+    void ShowFind();
     void ShowFindReplace();
     void ScrollPreviewToHeading(string heading);
 }

@@ -159,3 +159,40 @@ html:has(body.bv-has-toolbar) { scroll-padding-top: calc(var(--toolbar-h, 40px) 
 .bv-tb-group { display: inline-flex; align-items: center; gap: 1px; }
 .bv-tb-group[hidden] { display: none; }
 .bv-tb-group[data-kind="table"] .bv-tb-btn { font-size: 12.5px; }
+
+/* Find bar (find.js): top right, under the toolbar. */
+.bv-find { position: fixed; top: 10px; right: 18px; z-index: 45; display: grid; gap: 4px; padding: 6px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+  font-size: 13px; line-height: 1.4; }
+.bv-find[hidden] { display: none; }
+body.bv-has-toolbar:not(.bv-focus) .bv-find { top: calc(var(--toolbar-h, 40px) + 8px); }
+.bv-find-row { display: flex; align-items: center; gap: 2px; }
+.bv-find-row[hidden] { display: none; }
+.bv-find input { width: 210px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 8px; outline: none; }
+.bv-find input:focus { border-color: var(--accent); }
+.bv-find-count { min-width: 64px; padding: 0 6px; color: var(--faint); font-size: 12px; text-align: right; white-space: nowrap; }
+.bv-find-count.none { color: var(--danger); }
+.bv-find-btn { font: inherit; min-width: 26px; height: 26px; padding: 0 6px; border: none; border-radius: 6px; background: none;
+  color: var(--dim); cursor: pointer; }
+.bv-find-btn.wide { padding: 0 10px; border: 1px solid var(--border); margin-left: 4px; color: var(--text); }
+.bv-find-btn:hover:not(:disabled) { background: var(--bg2); color: var(--text); }
+.bv-find-btn.on { color: var(--accent); }
+.bv-find-btn.case { font-weight: 600; font-size: 12px; }
+.bv-find-btn:disabled { opacity: .35; cursor: default; }
+.bv-write .bv-find-match { background: color-mix(in srgb, var(--warning) 28%, transparent); border-radius: 2px; }
+.bv-write .bv-find-current { background: color-mix(in srgb, var(--warning) 65%, transparent); color: var(--bg); }
+/* The find selection shouldn't hide the current-match colour. */
+body.bv-finding .bv-write .bv-find-current::selection { background: transparent; }
+
+/* Focus mode (focus.js): a narrower centred column, bigger text, no toolbar or properties. */
+body.bv-focus { font-size: calc(var(--font-size) + 2px); }
+body.bv-focus.bv-has-toolbar { padding-top: 36px; }
+body.bv-focus .bv-toolbar, body.bv-focus #frontmatter { display: none; }
+html:has(body.bv-focus) { scroll-padding-top: 12px; }
+body.bv-focus #page { max-width: calc(var(--focus-col, 72) * 1ch); }
+body.bv-focus.bv-typewriter { padding-top: 50vh; padding-bottom: 50vh; }
+body.bv-focus { scrollbar-width: none; }
+body.bv-focus::-webkit-scrollbar, html:has(body.bv-focus)::-webkit-scrollbar { display: none; }
+.bv-write > *, .bv-write li { transition: opacity .25s ease; }
+.bv-write .bv-dim { opacity: .3; }

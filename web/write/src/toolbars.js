@@ -142,7 +142,7 @@ export function tableBarPlugin(runCommand) {
         const { state } = view;
         // With the fixed toolbar on, the table buttons live there (topbar.js); this floating
         // bar is only for people who turned the toolbar off.
-        const toolbarOn = document.body.classList.contains('bv-has-toolbar');
+        const toolbarOn = document.body.classList.contains('bv-has-toolbar') && !document.body.classList.contains('bv-focus');
         if (toolbarOn || !view.hasFocus() || !inTable(state)) { bar.hidden = true; return; }
         const $from = state.selection.$from;
         let depth = $from.depth;

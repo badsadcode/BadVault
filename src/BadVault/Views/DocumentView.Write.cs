@@ -131,7 +131,16 @@ public partial class DocumentView
         var settings = _vm!.Owner.Settings;
         return $"bv.setTheme({ThemeService.PreviewVariablesJson(theme)}, {(theme.IsDark ? "true" : "false")}, " +
                $"{settings.PreviewFontSize.ToString(System.Globalization.CultureInfo.InvariantCulture)});" +
-               $"bv.setToolbar({(settings.WriteToolbar ? "true" : "false")});";
+               $"bv.setToolbar({(settings.WriteToolbar ? "true" : "false")});" +
+               WriteFocusScript();
+    }
+
+    /// <summary>Focus mode in the page: column, dimming and typewriter scrolling, from the same settings as the editor.</summary>
+    private string WriteFocusScript()
+    {
+        var s = _vm!.Owner.Settings;
+        var options = new { on = IsFocus, dim = s.FocusDim, typewriter = s.FocusTypewriter, columnChars = s.FocusColumnChars };
+        return $"bv.setFocus({JsonSerializer.Serialize(options)});";
     }
 
     /// <summary>Theme, font size and toolbar setting (after a theme switch or Settings → OK).</summary>
@@ -282,6 +291,23 @@ public partial class DocumentView
         try { return await _write.CoreWebView2.ExecuteScriptAsync(script); } catch { return null; }
     }
 
+    /// <summary>Open the page's find bar (Ctrl+F; Ctrl+H / Find and Replace with the replace row).</summary>
+    internal void WriteFind(bool replace)
+    {
+        _write?.Focus();
+        RunWriteScript($"bv.find({(replace ? "true" : "false")})");
+    }
+
+    /// <summary>
+    /// Esc in Focus mode: the page gets the first say (it closes the find bar, the / menu, the link box),
+    /// and only an Esc it didn't use leaves Focus.
+    /// </summary>
+    internal async Task WriteEscapeInFocusAsync()
+    {
+        string? used = await WriteEvalAsync("bv.escape()");
+        if (used != "true" && _vm is not null) _vm.Owner.IsFocusMode = false;
+    }
+
     internal void WriteCommand(string name) => RunWriteScript($"bv.command({JsonSerializer.Serialize(name)})");
     private void WriteInsertText(string text) => RunWriteScript($"bv.insertText({JsonSerializer.Serialize(text)})");
     private void WriteScrollToHeading(string text) => RunWriteScript($"bv.scrollToHeading({JsonSerializer.Serialize(text)})");
@@ -307,10 +333,10 @@ public partial class DocumentView
                 _ => null,
             };
             if (command is not null) { WriteCommand(command); return true; }
+            if (key is Key.F or Key.H) { WriteFind(replace: key == Key.H); return true; }
             if (key == Key.V && SavePastedImage() is { } link) { WriteInsertText(link); return true; }
         }
-        if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.X) { WriteCommand("strike"); return true; }
-        if (mods == ModifierKeys.Control && key == Key.OemTilde) { WriteCommand("code"); return true; }
+        if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.X) { WriteCommand("strike"); return true; }        if (mods == ModifierKeys.Control && key == Key.OemTilde) { WriteCommand("code"); return true; }
 
         // Plain typing and editing keys belong to the page.
         bool editingKey = mods == ModifierKeys.Control && key is Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y

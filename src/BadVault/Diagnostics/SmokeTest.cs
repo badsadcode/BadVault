@@ -432,6 +432,7 @@ public static class SmokeTest
         Check(reloaded?.Contains("Welcome to BadVault") == true && reloaded?.Contains("Smoke") == false, $"the page follows changes made outside it ({reloaded})");
 
         await WriteUiChecks(window, view);
+        await WriteFindAndFocusChecks(window, vm, doc, view);
         await view.FlushWriteAsync();
         while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
         Check(doc.Document.Text == original, "undo removes everything the Write UI checks added");
@@ -478,6 +479,48 @@ public static class SmokeTest
             "in a table the toolbar shows the table buttons");
         Check(await Js("document.querySelector('.bv-tablebar').hidden"), "no floating table bar while the toolbar is on");
         Shot(window, "30-write-table-toolbar");
+    }
+
+    /// <summary>Phase 3: the page's find bar, and Focus mode staying in Write.</summary>
+    private static async Task WriteFindAndFocusChecks(MainWindow window, MainViewModel vm, DocumentViewModel doc, DocumentView view)
+    {
+        Step("write mode find + focus");
+        async Task<bool> Js(string script) => await view.WriteEvalAsync(script) == "true";
+        const string typeVault = "(() => { const i = document.querySelector('.bv-find-input'); i.value = 'vault'; " +
+                                 "i.dispatchEvent(new Event('input', { bubbles: true })); })()";
+
+        view.ShowFind();
+        await Settle(300);
+        await view.WriteEvalAsync(typeVault);
+        await Settle(300);
+        Check(await Js("!document.querySelector('.bv-find').hidden && /^[0-9]+ of [0-9]+$/.test(document.querySelector('.bv-find-count').textContent)"),
+            "Find in Write mode opens the page's find bar and counts the matches");
+        Check(await Js("document.querySelectorAll('.bv-find-match').length > 1 && document.querySelectorAll('.bv-find-current').length === 1"),
+            "…and highlights them, the current one brighter");
+        Shot(window, "31-write-find");
+        view.ShowFindReplace();
+        await Settle(200);
+        Check(await Js("!document.querySelector('.bv-find-replace').hidden"), "Find and Replace shows the replace row");
+
+        // Focus mode keeps Write: column, no toolbar, dimming.
+        vm.IsFocusMode = true;
+        await Settle(1500);
+        Check(doc.ViewMode == ViewMode.Write && view.IsWriteReady, "Focus mode stays in Write mode");
+        Check(await Js("document.body.classList.contains('bv-focus') && getComputedStyle(document.querySelector('.bv-toolbar')).display === 'none'"),
+            "Focus in Write hides the toolbar");
+        await view.WriteEvalAsync("bv.select('A vault is just a folder.')");
+        await Settle(300);
+        Check(await Js("document.querySelectorAll('.bv-write .bv-dim').length > 0"), "Focus in Write dims all but the current paragraph");
+        Shot(window, "32-write-focus");
+
+        // Esc: first closes what the page has open, then leaves Focus.
+        await view.WriteEscapeInFocusAsync();
+        Check(vm.IsFocusMode && await Js("document.querySelector('.bv-find').hidden"), "Esc in Focus closes the find bar first");
+        await view.WriteEscapeInFocusAsync();
+        Check(!vm.IsFocusMode, "…and the next Esc leaves Focus");
+        await Settle(800);
+        Check(await Js("!document.body.classList.contains('bv-focus') && document.querySelectorAll('.bv-dim').length === 0"),
+            "leaving Focus brings the page back to normal");
     }
 
     // ------------------------------------------------------------------ themes

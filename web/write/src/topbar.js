@@ -23,6 +23,7 @@ const ICONS = {
   image: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>'),
   table: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M3 15h18M9.5 10v10M15 10v10"/>'),
   rule: svg('<path d="M3 12h18"/><path d="M7 6.5h10M7 17.5h10" opacity=".35"/>'),
+  find: svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
   chevron: '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
 };
 
@@ -63,6 +64,9 @@ const GROUPS = [
     { id: 'table', html: ICONS.table, title: 'Insert table' },
     { id: 'rule', html: ICONS.rule, title: 'Divider line' },
   ],
+  [
+    { id: 'find', html: ICONS.find, title: 'Find and replace (Ctrl+F)' },
+  ],
 ];
 
 // Inside a table the list and block groups (which can't go in a cell) make room for the
@@ -86,9 +90,10 @@ const OFF_IN_TABLE = ['h1', 'h2', 'h3', 'table', 'rule'];
 
 /**
  * opts.run(name, arg): run a named command. opts.onImage(): ask the host for a picture.
+ * opts.onFind(): open the find bar.
  * Returns { plugin, openLink() }. The bar shows while <body> has the bv-has-toolbar class.
  */
-export function createTopBar({ run, onImage }) {
+export function createTopBar({ run, onImage, onFind }) {
   const bar = document.createElement('div');
   bar.id = 'toolbar';
   bar.className = 'bv-toolbar';
@@ -233,6 +238,7 @@ export function createTopBar({ run, onImage }) {
         calloutMenu(el); return;
       case 'link': linkBox(el); return;
       case 'image': onImage?.(); return;
+      case 'find': onFind?.(); return;
       default: run(id);
     }
     view.focus();

@@ -62,7 +62,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 2. ✅ Themes: Night, Daylight, Ember, Frost, High Contrast
 3. ✅ Dockable panels (left / right / pop-out) + NoorMD-2.0-style mini player bar
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
-5. 🔨 **WYSIWYG "Write" mode** (Milkdown). Phase 1 ✅, **phase 2 in progress (see below)**, phase 3 next
+5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ⏳ Music overhaul:
    - NAudio, EQ, loudness levelling, library, smart collections
    - M3U, batch organizer, tag editor, artwork, up next, media keys
@@ -109,10 +109,11 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
 2. Add smoke checks + screenshots for the slash menu, bubble and table bar in `Diagnostics/SmokeTest.cs` (see `WriteChecks`). The page has test hooks: `bv.select(text)`, `bv.insertText(text)`, `bv.flush()`.
 3. Update the README, commit, push, check CI, give Tom the build.
 
-**Phase 3:**
+**Phase 3 ✅ (done):**
 
-- Focus mode inside Write: today Focus switches to the source editor. Needs dim + typewriter in the page.
-- Ctrl+F (find) in Write mode.
+- Focus mode inside Write (`focus.js`): `bv.setFocus({on, dim, typewriter, columnChars})` from the same settings as the source editor. Dimming is node decorations; typewriter scrolling centres the caret after every change.
+- Find and replace in Write (`find.js`): a floating bar, matches as decorations, replace through ProseMirror (keeps marks).
+- Keys: Ctrl+F/Ctrl+H are caught in `HandleWriteKey` (Ctrl+H is a window binding). Esc in Focus is caught by MainWindow's KeyDown, which asks the page first (`bv.escape()` returns whether it closed something). Note that WPF sees Esc before the page does, so a handled Esc never reaches it.
 
 ## Lessons learned (save yourself the pain)
 

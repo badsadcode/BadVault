@@ -53,6 +53,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Edit / **Split (live preview)** / Preview / **Write** modes (`Ctrl+E`), with scroll sync.
 - **Write mode** is formatted (WYSIWYG) editing built on [Milkdown](https://milkdown.dev). The file stays plain Markdown: blocks you don't touch are kept byte for byte, and an edit only rewrites the block you changed. `[[links]]` and `#tags` show as chips (`Ctrl+click` to follow), task boxes are clickable, frontmatter shows as a Properties box, and `Ctrl+B`/`Ctrl+I`/`Ctrl+1…3` format. Notes open in Split by default (Settings → Notes → *Open notes in*).
   - **No Markdown knowledge needed:** a toolbar along the top has buttons for headings, bold/italic/strikethrough, lists and checklists, quotes, callouts, code, links, note links, tables, dividers and **images**. Buttons light up for the formatting you're in, and pressing a lit one turns it off. The image button copies the picture into `Attachments/` (unless it's already in the vault) and shows it right away. Hide the toolbar in Settings → Notes.
+  - **Find and replace** (`Ctrl+F`, `Ctrl+H` or the 🔍 button): matches are highlighted as you type, `Enter`/`F3` steps through them, and replacing keeps the formatting (`**hello**` → `**goodbye**`). Replace all is one undo step.
   - Prefer the keyboard? Type `/` for the block menu, `[[` to link a note, `#` for tags, or select text for a formatting bubble.
 - Preview has GitHub-flavoured tables, task lists, footnotes, emoji, callouts (`> [!tip] Title`), and **syntax-coloured code blocks** using the editor's own highlighters.
 - **Click a checkbox in the preview** to tick it in the source. Double-click preview text to jump to it in the editor.
@@ -89,11 +90,12 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Zen mode** (`F11`): hides the side panels, their icon bars and the mini player; the tabs and status bar stay.
 - **Focus mode** (`Ctrl+Shift+F11`, `Esc` or `F11` to leave): full screen, just the page, a centred column of
   about 72 characters. Move the mouse to the top for its bar:
-  - **Dim** everything but the paragraph you're in (Markdown)
+  - **Dim** everything but the paragraph you're in (Markdown; in Write mode, in a list just the item you're in)
   - **Typewriter scrolling**: the line you're typing on stays in the middle (Markdown)
   - **Session goal**: 250 to 2000 words, or 15 to 60 minutes, with a thin progress line along the bottom
   - **Focus soundtrack**: starts the music when you go in and stops it when you leave (only if it started it)
-  Tabs keep their own edit/split/preview setting; Focus just shows the editor while it's on.
+  Tabs keep their own edit/split/preview setting; Focus shows the editor while it's on, or stays in Write mode (without
+  the toolbar) if the tab is in Write. There `Esc` first closes the find bar or a menu, then leaves Focus.
 - Collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
 - **Themes**: Night, Daylight, Ember, Frost and High Contrast, switched live (View → Theme, the palette, or Settings),

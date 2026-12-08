@@ -1265,7 +1265,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("File: Reveal Active File in Explorer", null, "\uE838", () => RevealInExplorer(null));
         Add("File: Copy Path of Active File", null, "\uE8C8", () => CopyPath(null));
         Add("File: Copy Wiki Link to Active Note", null, "\uE71B", () => CopyWikiLink(null));
-        Add("Edit: Find in File", "Ctrl+F", "\uE721", () => { });
+        Add("Edit: Find in File", "Ctrl+F", "\uE721", () => ActiveDocument?.Host?.ShowFind());
         Add("Edit: Find and Replace", "Ctrl+H", "\uE8EE", FindReplace);
         Add("Edit: Go to Line…", "Ctrl+G", "\uE8D2", GoToLine);
         Add("Edit: Insert Timestamp", "Ctrl+Shift+;", "\uE823", InsertTimestamp);
