@@ -73,7 +73,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
-- mp3, wav, wma, m4a/aac, flac (anything Windows Media Foundation can decode).
+- mp3, wav, wma, m4a/aac, flac (anything Windows Media Foundation can decode; ogg/opus only if Windows has the
+  Web Media Extensions).
+- **Gapless**: the next track is lined up in advance and starts on the very next sample. Pause and resume fade
+  instead of clicking, and when Windows switches output device (headphones, Bluetooth) the music follows.
 - Album art and tags via TagLib, shuffle, repeat off/all/one, seek, volume/mute, filter.
 - **Mini player** along the bottom of the window once something plays: art, title, shuffle / previous / play /
   next / random, seek, volume. ✕ hides it (the music keeps going) and ♫ in the status bar brings it back.
@@ -149,7 +152,7 @@ src/BadVault/
     VaultService.cs          note index, tags, links, search, file watcher
     MarkdownRenderer.cs      markdown → HTML (wiki links, tags, callouts, code colouring)
     LanguageService.cs       extension → language, highlighting registration
-    AudioEngine.cs           MediaPlayer wrapper
+    AudioEngine.cs           NAudio: decoders → Audio/PlaybackChain (gapless, fades) → WASAPI
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands
     Completion.cs            keywords, snippets, Roblox API words

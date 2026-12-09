@@ -1,0 +1,108 @@
+# Music overhaul: plan
+
+Status: slice 1 ✅ done; slice 2 next. Roadmap item 6 in `HANDOFF.md`.
+
+## Where we are today
+
+- `Services/AudioEngine.cs` wraps WPF's `MediaPlayer` (54 lines). It is easy, but it is a black box: no access to the
+  samples means **no EQ, no loudness levelling, no gapless**, and Windows decides which formats play (`.ogg`/`.opus`
+  are in our list but usually don't play on Windows 10).
+- `ViewModels/MusicViewModel.cs` holds one flat list of tracks. On **every start** it rescans every music folder and
+  reads every file's tags with TagLib, on the UI thread. That's fine for 200 songs and painful for 20,000.
+- Nothing is remembered about a track: no play counts, ratings or "added on", so smart collections have nothing to
+  work with yet.
+- Media keys work only while BadVault has focus.
+
+## Principles
+
+- **Your music files are sacred**, like notes are. Anything that writes to them (tags, artwork, renaming, moving)
+  previews first, writes safely (copy, change, swap) and can be undone.
+- **Each slice ships on its own**, keeps `main` green and gets smoke checks, like the Write mode phases did.
+- **One new dependency**: [NAudio](https://github.com/naudio/NAudio) (MIT, Windows, the de facto .NET audio
+  library). Plus small decoders for Ogg Vorbis / Opus if we want those formats.
+- **Library cache as a JSON file** in the data folder, not a database. It's fast enough for tens of thousands of
+  tracks, readable by humans and AIs, and avoids a SQLite dependency. Revisit only if it gets slow.
+
+## Slices (in order; each depends only on the ones above it)
+
+### 1. New engine: NAudio (parity first) ✅
+Swap `MediaPlayer` for NAudio (`MediaFoundationReader` → our own sample pipeline → `WasapiOut`). The user sees the
+same player, with a few bonuses:
+- gapless playback (the next track is opened before this one ends)
+- Ogg Vorbis / Opus actually play
+- a smooth fade on pause/resume instead of a click
+
+The sample pipeline is what makes slice 3 possible. **Risk:** device changes (headphones unplugged, Bluetooth). It
+needs a reconnect-to-default-device path, tested by hand. *Size: M.*
+
+**Done (notes for whoever continues):**
+- NAudio **3.x**, not 2.x: `ISampleProvider.Read(Span<float>)`, `WasapiOut` is obsolete, so it uses
+  `WasapiPlayerBuilder` with `WithDefaultDeviceStreamRouting()`, where Windows moves the stream to the new
+  default device. `IMMNotificationClient` is internal now.
+- `Services/Audio/PlaybackChain.cs` (WPF-free, unit-tested with generated audio) does format conversion, gapless
+  hand-over, fades, volume and mute. `Services/AudioEngine.cs` owns the device and is opened on the first Play
+  only, so CI never needs a sound card.
+- The chain runs at the device's mix rate, because shared mode doesn't resample.
+- Media Foundation readers are created on a pool (MTA) thread. One made on the UI thread can't be read on
+  the audio thread.
+- The view model queues the next track when a song starts (`QueueNext`) and re-queues when shuffle, repeat,
+  the filter or the list changes.
+- Hand-checked on Tom's PC:
+  - WAV → WAV → m4a advance on their own
+  - mp3 and m4a play
+  - pause/resume and seek work
+  - closing mid-song exits cleanly
+  - **.ogg fails** ("byte stream type is not supported": no Web Media Extensions), the same as the old
+    player. That's question 1 below.
+
+### 2. Up next + system media controls
+- **Up next queue:** "Play next" / "Add to queue" from the track's right-click menu, and a queue view you can
+  reorder and clear. Shuffle and repeat work around it.
+- **System Media Transport Controls (SMTC):** media keys work when BadVault isn't focused, and Windows' volume
+  overlay and lock screen show the title, artist and artwork. Needs the Windows 10 SDK target framework
+  (`net10.0-windows10.0.19041`). *Size: S–M.*
+
+### 3. EQ + loudness levelling
+- **10-band EQ** (BiQuad peaking filters) with presets (Flat, Bass boost, Vocal, Late night…) and your own. It lives in
+  the Music panel's ⋯ menu and its own small popup.
+- **Loudness levelling:** use ReplayGain tags when a file has them. Otherwise measure the track in the background
+  (EBU R128 integrated loudness) and cache the result. Modes: off / per track / per album. A soft limiter prevents
+  clipping. *Size: M.*
+
+### 4. Library
+A background scan builds the cache: incremental by file date and size, never on the UI thread, with a progress line.
+On top of it:
+- Music panel views: **Songs / Albums / Artists / Folders**, with search across all of them
+- per-track stats: play count, last played, date added, ★ rating (stored in the cache, not the files)
+- album art grid for Albums
+- startup loads the cache instantly instead of rescanning
+
+*Size: L.* This is the biggest slice and could be split: 4a scan + cache + Songs view; 4b Albums/Artists views + art
+grid; 4c ratings and stats.
+
+### 5. Playlists + smart collections
+- **Playlists:** M3U/M3U8 import and export, with relative paths so a playlist survives moving the music folder.
+- **Smart collections:** saved rules like "rating ≥ 4", "not played in 30 days", "added this month", "genre is
+  Synthwave", or "most played", combined with all/any. They update live and show next to playlists.
+- **Vault tie-in (optional, very BadVault):** a note can embed a playlist, e.g. a `music:` property, or a code block
+  that renders a "▶ Play this" button in Preview/Write. A writing session's soundtrack lives with the story. *Size: M.*
+
+### 6. Tag editor + artwork
+- Edit title, artist, album, album artist, track/disc number, year and genre, for one track or many at once (fields
+  that differ show "‹keep›").
+- Artwork: paste, drop or pick an image; remove it; "use folder.jpg".
+- Safe writing: copy, edit the copy with TagLib, swap it in. The old tags are kept in an undo log. *Size: M.*
+
+### 7. Batch organizer
+Rename and move files by a pattern like `{albumartist}/{year} - {album}/{disc}{track:00} {title}`. It is
+**preview-only until you press Apply**, shows clashes and illegal characters, keeps a full undo log (a move list you
+can reverse) and updates playlists and the library cache. *Size: M.* Last on purpose: it's the most dangerous one.
+
+## Questions for Tom
+
+1. **Formats:** is Ogg/Opus worth a second dependency? NAudio.Vorbis is small and MIT; Opus means Concentus.
+2. **Library scope:** only the folders you add (today's behaviour), or should it also offer to watch your Windows
+   Music folder?
+3. **Ratings:** in BadVault's cache only (safe, invisible to other players), or also written into the files' tags
+   (shared with foobar/MusicBee, but it touches the files)? I'd start cache-only.
+4. **Vault tie-in** (playlists in notes): yes, later, or never?

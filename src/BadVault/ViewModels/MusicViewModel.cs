@@ -41,6 +41,8 @@ public sealed partial class MusicViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly Random _random = new();
     private readonly List<TrackViewModel> _history = new();
+    private TrackViewModel? _queued;      // what the engine will play next, gaplessly
+    private bool _requeuePending;
 
     public ObservableCollection<TrackViewModel> Tracks { get; } = new();
     public ICollectionView TracksView { get; }
@@ -81,7 +83,7 @@ public sealed partial class MusicViewModel : ObservableObject
     public bool Shuffle
     {
         get => _settings.Shuffle;
-        set { _settings.Shuffle = value; OnPropertyChanged(); }
+        set { _settings.Shuffle = value; OnPropertyChanged(); RequeueSoon(); }
     }
 
     public RepeatMode Repeat
@@ -93,6 +95,7 @@ public sealed partial class MusicViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(RepeatGlyph));
             OnPropertyChanged(nameof(IsRepeatOn));
+            RequeueSoon();
         }
     }
 
@@ -112,6 +115,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _settings = settings;
         _engine.Volume = settings.Volume;
         _engine.Ended += OnTrackEnded;
+        _engine.Advanced += OnAdvanced;
         _engine.Opened += () => Duration = _engine.DurationSeconds;
         _engine.Failed += msg => { Notify?.Invoke($"Can't play {CurrentTrack?.Title}: {msg}"); IsPlaying = false; };
 
@@ -121,7 +125,11 @@ public sealed partial class MusicViewModel : ObservableObject
             || t.Artist.Contains(Filter, StringComparison.OrdinalIgnoreCase)
             || t.Album.Contains(Filter, StringComparison.OrdinalIgnoreCase));
 
-        Tracks.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasTracks));
+        Tracks.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasTracks));
+            if (_queued is null || !Tracks.Contains(_queued)) RequeueSoon();
+        };
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _timer.Tick += (_, _) =>
@@ -140,7 +148,7 @@ public sealed partial class MusicViewModel : ObservableObject
             CurrentTrack = Tracks.FirstOrDefault(t => t.Path.Equals(settings.LastTrack, StringComparison.OrdinalIgnoreCase));
     }
 
-    partial void OnFilterChanged(string value) => TracksView.Refresh();
+    partial void OnFilterChanged(string value) { TracksView.Refresh(); RequeueSoon(); }
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayGlyph));
     partial void OnIsMutedChanged(bool value) { _engine.IsMuted = value; OnPropertyChanged(nameof(VolumeGlyph)); }
 
@@ -275,10 +283,50 @@ public sealed partial class MusicViewModel : ObservableObject
         _updatingFromTimer = true;
         Position = 0;
         _updatingFromTimer = false;
-        _engine.Open(track.Path);
+        _queued = null;
+        if (!_engine.Open(track.Path)) return; // couldn't open it: Failed has told the user
         _engine.Play();
         IsPlaying = true;
         _timer.Start();
+        QueueNext();
+    }
+
+    // ------------------------------------------------------------------ gapless: the next track, ready in advance
+
+    /// <summary>Tell the engine what follows the current track, so it starts without a gap.</summary>
+    private void QueueNext()
+    {
+        _requeuePending = false;
+        var next = CurrentTrack is null ? null
+                 : Repeat == RepeatMode.One ? CurrentTrack
+                 : PickNext(userRequested: false);
+        if (next == _queued && !Shuffle) return; // already queued (shuffle re-rolls on purpose)
+        _queued = next;
+        _engine.QueueNext(next?.Path);
+    }
+
+    /// <summary>Shuffle, repeat, the filter or the list changed: re-pick the next track once things settle.</summary>
+    private void RequeueSoon()
+    {
+        if (_requeuePending || CurrentTrack is null || _engine.DurationSeconds <= 0) return;
+        _requeuePending = true;
+        Dispatcher.CurrentDispatcher.BeginInvoke(QueueNext, DispatcherPriority.Background);
+    }
+
+    /// <summary>The engine moved on to the queued track by itself.</summary>
+    private void OnAdvanced(string path)
+    {
+        var next = _queued is not null && _queued.Path == path ? _queued
+                 : Tracks.FirstOrDefault(t => t.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+        _queued = null;
+        if (next is null) return;
+        if (CurrentTrack is not null && CurrentTrack != next) _history.Add(CurrentTrack);
+        CurrentTrack = next;
+        Duration = _engine.DurationSeconds > 0 ? _engine.DurationSeconds : next.DurationSeconds;
+        _updatingFromTimer = true;
+        Position = 0;
+        _updatingFromTimer = false;
+        QueueNext();
     }
 
     [RelayCommand]
