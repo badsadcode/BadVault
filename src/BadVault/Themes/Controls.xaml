@@ -844,6 +844,9 @@
 
     <Style TargetType="ContextMenu">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <!-- A context menu inherits fonts from the element it opens from; from an icon button (the panels' ⋯)
+             that's the icon font, and every letter became a square. -->
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="HasDropShadow" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
