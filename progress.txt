@@ -1,0 +1,123 @@
+[18:00:15.052] step: settle 1500ms after "starting"
+[18:00:16.558] step: screenshot 01-welcome
+[18:00:16.692] step: open vault
+[18:00:16.750] step: settle 1500ms after "open vault"
+[18:00:18.251] step: screenshot 02-vault-explorer
+[18:00:18.322] step: open Welcome.md
+[18:00:18.350] step: settle 4000ms after "open Welcome.md"
+[18:00:22.354] step: screenshot 03-markdown-split
+[18:00:22.430] step: open Scripts/DoorTrigger.luau
+[18:00:22.442] step: settle 1200ms after "open Scripts/DoorTrigger.luau"
+[18:00:23.644] step: screenshot 04-luau
+[18:00:23.716] step: open Scripts/inventory.lua
+[18:00:23.718] step: settle 1200ms after "open Scripts/inventory.lua"
+[18:00:24.928] step: screenshot 05-lua
+[18:00:25.000] step: open Scripts/IdeaRanker.cs
+[18:00:25.009] step: settle 1200ms after "open Scripts/IdeaRanker.cs"
+[18:00:26.209] step: screenshot 06-csharp
+[18:00:26.269] step: open Scripts/landing.html
+[18:00:26.274] step: settle 1200ms after "open Scripts/landing.html"
+[18:00:27.479] step: screenshot 07-html
+[18:00:27.565] step: settle 1500ms after "screenshot 07-html"
+[18:00:29.067] step: screenshot 08-markdown-preview
+[18:00:29.165] step: settle 800ms after "screenshot 08-markdown-preview"
+[18:00:29.967] step: screenshot 09-markdown-edit
+[18:00:30.074] step: settle 1500ms after "screenshot 09-markdown-edit"
+[18:00:31.575] step: screenshot 10-search
+[18:00:31.659] step: settle 800ms after "screenshot 10-search"
+[18:00:32.460] step: screenshot 11-tags
+[18:00:32.542] step: settle 800ms after "screenshot 11-tags"
+[18:00:33.348] step: screenshot 12-music
+[18:00:33.431] step: settle 800ms after "screenshot 12-music"
+[18:00:34.233] step: screenshot 13-links
+[18:00:34.326] step: settle 2500ms after "screenshot 13-links"
+[18:00:36.871] step: settle 2000ms after "settle 2500ms after "screenshot 13-links""
+[18:00:38.875] step: settle 300ms after "settle 2000ms after "settle 2500ms after "screenshot 13-links"""
+[18:00:39.200] step: settle 800ms after "settle 300ms after "settle 2000ms after "settle 2500ms after "screenshot 13-links""""
+[18:00:40.014] step: screenshot 15-recovered
+[18:00:40.294] step: settle 1200ms after "screenshot 15-recovered"
+[18:00:41.503] step: screenshot 16-history-changes
+[18:00:41.588] step: settle 800ms after "screenshot 16-history-changes"
+[18:00:42.389] step: screenshot 17-history-full
+[18:00:42.488] step: docking
+[18:00:42.513] step: settle 800ms after "docking"
+[18:00:43.316] step: settle 1000ms after "settle 800ms after "docking""
+[18:00:44.318] step: screenshot 19-music-right
+[18:00:44.415] step: settle 1200ms after "screenshot 19-music-right"
+[18:00:45.618] step: screenshot 20-music-popped-out
+[18:00:45.703] step: settle 800ms after "screenshot 20-music-popped-out"
+[18:00:46.510] step: settle 600ms after "settle 800ms after "screenshot 20-music-popped-out""
+[18:00:47.113] step: settle 600ms after "settle 600ms after "settle 800ms after "screenshot 20-music-popped-out"""
+[18:00:47.713] step: screenshot 21-mini-player-hidden
+[18:00:47.803] step: settle 600ms after "screenshot 21-mini-player-hidden"
+[18:00:48.416] step: settle 900ms after "settle 600ms after "screenshot 21-mini-player-hidden""
+[18:00:49.315] step: screenshot 22-mini-player-narrow
+[18:00:49.405] step: settle 600ms after "screenshot 22-mini-player-narrow"
+[18:00:50.023] step: focus mode
+[18:00:50.027] step: settle 800ms after "focus mode"
+[18:00:50.885] step: settle 1200ms after "settle 800ms after "focus mode""
+[18:00:52.086] step: screenshot 23-focus-bar
+[18:00:52.172] step: settle 4000ms after "screenshot 23-focus-bar"
+[18:00:56.183] step: screenshot 24-focus-writing
+[18:00:56.268] step: settle 3000ms after "screenshot 24-focus-writing"
+[18:00:59.270] step: screenshot 25-focus-goal
+[18:00:59.398] step: settle 1000ms after "screenshot 25-focus-goal"
+[18:01:00.403] step: write mode
+[18:01:00.403] step: settle 500ms after "write mode"
+[18:01:00.924] step: settle 250ms after "settle 500ms after "write mode""
+[18:01:01.174] step: settle 250ms after "settle 250ms after "settle 500ms after "write mode"""
+[18:01:01.425] step: settle 800ms after "settle 250ms after "settle 250ms after "settle 500ms after "write mode""""
+[18:01:02.228] step: screenshot 26-write
+[18:01:02.353] step: settle 600ms after "screenshot 26-write"
+[18:01:02.962] step: screenshot 27-write-edited
+[18:01:03.040] step: settle 300ms after "screenshot 27-write-edited"
+[18:01:03.354] step: settle 800ms after "settle 300ms after "screenshot 27-write-edited""
+[18:01:04.158] step: write mode UI
+[18:01:04.201] step: settle 400ms after "write mode UI"
+[18:01:04.604] step: screenshot 28-write-slash-menu
+[18:01:04.680] step: settle 200ms after "screenshot 28-write-slash-menu"
+[18:01:04.884] step: settle 400ms after "settle 200ms after "screenshot 28-write-slash-menu""
+[18:01:05.287] step: screenshot 29-write-bubble
+[18:01:05.369] step: settle 500ms after "screenshot 29-write-bubble"
+[18:01:05.871] step: screenshot 30-write-table-toolbar
+[18:01:05.942] step: write mode find + focus
+[18:01:05.956] step: settle 300ms after "write mode find + focus"
+[18:01:06.265] step: settle 300ms after "settle 300ms after "write mode find + focus""
+[18:01:06.569] step: screenshot 31-write-find
+[18:01:06.636] step: settle 200ms after "screenshot 31-write-find"
+[18:01:06.865] step: settle 1500ms after "settle 200ms after "screenshot 31-write-find""
+[18:01:08.369] step: settle 300ms after "settle 1500ms after "settle 200ms after "screenshot 31-write-find"""
+[18:01:08.670] step: screenshot 32-write-focus
+[18:01:08.767] step: settle 800ms after "screenshot 32-write-focus"
+[18:01:09.573] step: settle 500ms after "settle 800ms after "screenshot 32-write-focus""
+[18:01:10.100] step: settle 500ms after "settle 500ms after "settle 800ms after "screenshot 32-write-focus"""
+[18:01:10.658] step: settle 1800ms after "settle 500ms after "settle 500ms after "settle 800ms after "screenshot 32-write-focus""""
+[18:01:12.461] step: screenshot theme-night-markdown
+[18:01:12.555] step: settle 700ms after "screenshot theme-night-markdown"
+[18:01:13.255] step: screenshot theme-night-code
+[18:01:13.368] step: settle 1800ms after "screenshot theme-night-code"
+[18:01:15.169] step: screenshot theme-daylight-markdown
+[18:01:15.252] step: settle 700ms after "screenshot theme-daylight-markdown"
+[18:01:15.965] step: screenshot theme-daylight-code
+[18:01:16.068] step: settle 1800ms after "screenshot theme-daylight-code"
+[18:01:17.869] step: screenshot theme-ember-markdown
+[18:01:17.953] step: settle 700ms after "screenshot theme-ember-markdown"
+[18:01:18.653] step: screenshot theme-ember-code
+[18:01:18.751] step: settle 1800ms after "screenshot theme-ember-code"
+[18:01:20.561] step: screenshot theme-frost-markdown
+[18:01:20.647] step: settle 700ms after "screenshot theme-frost-markdown"
+[18:01:21.359] step: screenshot theme-frost-code
+[18:01:21.458] step: settle 1800ms after "screenshot theme-frost-code"
+[18:01:23.266] step: screenshot theme-high-contrast-markdown
+[18:01:23.343] step: settle 700ms after "screenshot theme-high-contrast-markdown"
+[18:01:24.043] step: screenshot theme-high-contrast-code
+[18:01:24.139] step: settle 1500ms after "screenshot theme-high-contrast-code"
+[18:01:25.641] step: screenshot theme-daylight-teal-accent
+[18:01:25.933] step: settle 1000ms after "screenshot theme-daylight-teal-accent"
+[18:01:26.933] step: screenshot 18-settings-appearance
+[18:01:27.026] step: settle 300ms after "screenshot 18-settings-appearance"
+[18:01:27.520] step: settle 1200ms after "settle 300ms after "screenshot 18-settings-appearance""
+[18:01:28.780] step: screenshot 19-theme-browser
+[18:01:28.893] step: settle 300ms after "screenshot 19-theme-browser"
+[18:01:29.213] step: settle 1000ms after "settle 300ms after "screenshot 19-theme-browser""
+[18:01:30.226] step: screenshot 14-maximized

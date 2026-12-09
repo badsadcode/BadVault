@@ -1,0 +1,87 @@
+BadVault smoke test: PASS
+Problems: 0
+
+Notes:
+  - toast: 📚 Opened vault "SampleVault" (4 notes)
+  - ok: editing marks the document dirty
+  - ok: unsaved edit is mirrored to a draft
+  - ok: save succeeds
+  - ok: saving deletes the draft
+  - ok: saved text is on disk
+  - ok: the version before the save is in history
+  - ok: second save succeeds
+  - ok: forced snapshot is kept
+  - ok: undoing to the saved text drops the draft
+  - toast: ♻ Recovered unsaved changes in 1 file(s). Ctrl+Z steps back to the saved version.
+  - ok: a leftover draft is recovered into the editor
+  - ok: Ctrl+Z after recovery returns to the saved version
+  - ok: no temp files left in the vault (0 found)
+  - ok: the mini player shows once there is a track
+  - toast: Music moved to the right
+  - ok: Music docks on the right
+  - ok: the right side shows the Music panel
+  - ok: the right activity bar has a Music icon
+  - toast: Music moved to its own window
+  - ok: Music pops out into its own window
+  - ok: the popped-out panel left the right side
+  - ok: closing the pop-out docks Music back on the right
+  - toast: Music moved to the left
+  - ok: Explorer is back on the left
+  - ok: ✕ hides the mini player, ♫ waits in the status bar
+  - ok: ♫ brings the mini player back
+  - ok: a narrow window folds the right side away and keeps the left
+  - ok: widening the window brings the right side back
+  - ok: Focus hides the title bar and status bar
+  - ok: Focus hides the side panels
+  - ok: Focus hides the mini player
+  - ok: Focus fills the screen (1024 wide)
+  - ok: Focus leaves the tab's own view mode alone
+  - ok: the Focus bar shows for a moment on entry
+  - ok: …and then fades so it's just the page
+  - ok: a word goal fills up as you write (24 / 20 words  🎯)
+  - toast: ✍ Focus session: 24 / 20 words  🎯
+  - ok: F11 leaves Focus and brings the chrome back
+  - ok: the window goes back to its size
+  - ok: Write mode loads the note into the editor page
+  - ok: opening a note in Write mode changes nothing
+  - ok: the heading can be selected
+  - ok: typing in Write mode changes exactly that text in the Markdown
+  - ok: …and marks the note unsaved
+  - ok: text can be selected in the page
+  - ok: the bold command wraps the selection in **
+  - ok: formatting in Write mode leaves the sidebar alone
+  - ok: undo returns to the saved note
+  - ok: the page follows changes made outside it ("Welcome to BadVault")
+  - ok: the formatting toolbar is shown
+  - ok: a callout's title is bold on its own line
+  - ok: typing / opens the block menu
+  - ok: Esc closes the block menu
+  - ok: selecting text shows the formatting bubble
+  - ok: in a table the toolbar shows the table buttons
+  - ok: no floating table bar while the toolbar is on
+  - ok: Find in Write mode opens the page's find bar and counts the matches
+  - ok: …and highlights them, the current one brighter
+  - ok: Find and Replace shows the replace row
+  - ok: Focus mode stays in Write mode
+  - ok: Focus in Write hides the toolbar
+  - ok: Focus in Write dims all but the current paragraph
+  - ok: Esc in Focus closes the find bar first
+  - ok: …and the next Esc leaves Focus
+  - ok: leaving Focus brings the page back to normal
+  - ok: undo removes everything the Write UI checks added
+  - ok: leaving Write mode leaves the text alone
+  - toast: 🎨 Night theme
+  - ok: theme "Night" applies
+  - toast: 🎨 Daylight theme
+  - ok: theme "Daylight" applies
+  - toast: 🎨 Ember theme
+  - ok: theme "Ember" applies
+  - toast: 🎨 Frost theme
+  - ok: theme "Frost" applies
+  - toast: 🎨 High Contrast theme
+  - ok: theme "High Contrast" applies
+  - toast: 🎨 Daylight theme
+  - ok: accent override applies
+  - toast: 🎨 Night theme
+  - ok: theme browser lists favourites first
+  - ok: closing the theme browser keeps the theme
