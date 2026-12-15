@@ -19,6 +19,9 @@
     <Compile Include="..\..\src\BadVault\Services\ThemeFilter.cs" Link="Linked\ThemeFilter.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\PlaybackChain.cs" Link="Linked\PlaybackChain.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\PlayOrder.cs" Link="Linked\PlayOrder.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Audio\Equalizer.cs" Link="Linked\Equalizer.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Audio\Loudness.cs" Link="Linked\Loudness.cs" />
+    <Compile Include="..\..\src\BadVault\Services\LoudnessLibrary.cs" Link="Linked\LoudnessLibrary.cs" />
     <None Include="..\..\src\BadVault\Themes\Builtin\*.json" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\BadVault\Highlighting\*.xshd" Link="Highlighting\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

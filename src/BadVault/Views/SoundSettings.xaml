@@ -1,0 +1,126 @@
+<UserControl x:Class="BadVault.Views.SoundSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:BadVault.ViewModels">
+    <!-- Equalizer + loudness levelling: the popup behind the Music panel's sliders button. DataContext: SoundViewModel. -->
+    <UserControl.Resources>
+        <Style x:Key="EqTrackButton" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" Width="16">
+                            <Border Width="4" CornerRadius="2" Background="{DynamicResource Bg4}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="EqSlider" TargetType="Slider">
+            <Setter Property="Orientation" Value="Vertical"/>
+            <Setter Property="Minimum" Value="-12"/>
+            <Setter Property="Maximum" Value="12"/>
+            <Setter Property="TickFrequency" Value="0.5"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="SmallChange" Value="0.5"/>
+            <Setter Property="LargeChange" Value="3"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource NoFocusVisual}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="1" Background="{DynamicResource Bg4}" VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track" Orientation="Vertical" HorizontalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource EqTrackButton}" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse x:Name="El" Width="13" Height="13" Fill="{DynamicResource Accent}"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="El" Property="Fill" Value="{DynamicResource AccentHover}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource EqTrackButton}" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Width="340" Margin="12">
+        <CheckBox Content="Equalizer" FontWeight="SemiBold" IsChecked="{Binding EqOn}"/>
+
+        <ItemsControl ItemsSource="{Binding Presets}" Margin="-2,10,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:EqPresetViewModel}">
+                    <RadioButton Style="{StaticResource SegmentButton}" Content="{Binding Name}" Margin="0,0,2,2"
+                                 IsChecked="{Binding IsSelected, Mode=OneWay}" Click="OnPreset">
+                        <RadioButton.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Delete preset" Tag="&#xE74D;" IsEnabled="{Binding IsCustom}" Click="OnDeletePreset"/>
+                            </ContextMenu>
+                        </RadioButton.ContextMenu>
+                    </RadioButton>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl x:Name="BandList" ItemsSource="{Binding Bands}" Margin="0,10,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:EqBandViewModel}">
+                    <StackPanel ToolTip="Double-click to reset">
+                        <TextBlock Text="{Binding GainText}" FontSize="10.5" HorizontalAlignment="Center" Foreground="{DynamicResource TextDim}"/>
+                        <Slider Style="{StaticResource EqSlider}" Height="130" Margin="0,4" Value="{Binding Gain}"
+                                AutomationProperties.Name="{Binding Label}" MouseDoubleClick="OnResetBand"/>
+                        <TextBlock Text="{Binding Label}" FontSize="10.5" HorizontalAlignment="Center" Foreground="{DynamicResource TextFaint}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <DockPanel Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="Save preset" Margin="6,0,0,0" Command="{Binding SavePresetCommand}"/>
+            <TextBox x:Name="PresetName" Tag="Name these settings" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
+                     KeyDown="OnPresetNameKeyDown"/>
+        </DockPanel>
+
+        <Border Height="1" Margin="0,14" Background="{DynamicResource BorderBrush}"/>
+
+        <DockPanel>
+            <Border DockPanel.Dock="Right" Background="{DynamicResource Bg0}" CornerRadius="6" Padding="2">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource SegmentButton}" Content="Off" GroupName="Levelling"
+                                 IsChecked="{Binding Levelling, Converter={StaticResource EqualsToBool}, ConverterParameter=Off}"/>
+                    <RadioButton Style="{StaticResource SegmentButton}" Content="Songs" GroupName="Levelling"
+                                 ToolTip="Every song plays about equally loud"
+                                 IsChecked="{Binding Levelling, Converter={StaticResource EqualsToBool}, ConverterParameter=Track}"/>
+                    <RadioButton Style="{StaticResource SegmentButton}" Content="Albums" GroupName="Levelling"
+                                 ToolTip="Albums play about equally loud; quiet songs stay quiet within theirs"
+                                 IsChecked="{Binding Levelling, Converter={StaticResource EqualsToBool}, ConverterParameter=Album}"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Even out loudness" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Text="{Binding LevellingStatus}" FontSize="11" Foreground="{DynamicResource TextDim}" Margin="0,6,0,0" MinHeight="15"/>
+    </StackPanel>
+</UserControl>

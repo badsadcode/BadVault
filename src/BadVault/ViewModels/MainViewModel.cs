@@ -969,6 +969,14 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenMusicPanel() => Layout.Show("Music");
 
+    /// <summary>The equalizer popup hangs off the Music panel, so show that first.</summary>
+    [RelayCommand]
+    private void OpenSoundSettings()
+    {
+        OpenMusicPanel();
+        System.Windows.Application.Current.Dispatcher.BeginInvoke(() => Music.Sound.IsOpen = true, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
     [RelayCommand]
     private void ToggleMiniPlayer()
     {
@@ -1299,6 +1307,8 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Music: Next Track", "Ctrl+Alt+Right", "\uE893", Music.Next);
         Add("Music: Previous Track", "Ctrl+Alt+Left", "\uE892", Music.Previous);
         Add("Music: Toggle Shuffle", null, "\uE8B1", () => Music.ToggleShuffleCommand.Execute(null));
+        Add("Music: Equalizer and Loudness", null, "\uE9E9", OpenSoundSettings);
+        Add("Music: Turn Equalizer On/Off", null, "\uE9E9", () => Music.Sound.EqOn = !Music.Sound.EqOn);
         Add("Music: Add Music Folder…", null, "\uE8D6", () => Music.OpenFolderCommand.Execute(null));
         Add("Music: Play a Track…", null, "\uE8D6", () => PaletteRequested?.Invoke("!"));
         Add("Preferences: Settings", "Ctrl+,", "\uE713", OpenSettings);

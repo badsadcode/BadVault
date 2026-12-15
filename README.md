@@ -83,6 +83,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
+- **Equalizer**: ten bands with presets (Bass boost, Vocal, Late night…) and your own, behind the sliders button next
+  to the volume. Boosts turn the rest down to make room, so it doesn't distort.
+- **Even out loudness**: plays every song (or every album) about equally loud. Uses ReplayGain tags when a file has
+  them, otherwise measures the song in the background and remembers it. Your files are never changed.
 - **Windows media controls**: media keys work from any app, and the volume overlay and lock screen show the song,
   artist and artwork. If several apps have media open, Windows decides which one gets the keys.
 
@@ -158,6 +162,8 @@ src/BadVault/
     LanguageService.cs       extension → language, highlighting registration
     AudioEngine.cs           NAudio: decoders → Audio/PlaybackChain (gapless, fades) → WASAPI
     Audio/PlayOrder.cs       What plays next: up next queue, list order, shuffle, repeat
+    Audio/Equalizer.cs       10-band EQ and its presets; Audio/Loudness.cs: LUFS meter, levelling maths, limiter
+    LoudnessLibrary.cs       Measured loudness per track (loudness.json), filled in by LoudnessScanner in the background
     MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands

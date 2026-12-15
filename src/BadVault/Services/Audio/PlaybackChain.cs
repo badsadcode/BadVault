@@ -8,6 +8,7 @@ namespace BadVault.Services.Audio;
 /// (stereo float at the device's own rate), so any track can follow any other without a gap; the current track plus the
 /// next one queued (gapless: when the current track runs dry, the next one carries on in the same buffer);
 /// volume, mute and short gain ramps (no clicks on pause / resume / track change).
+/// Order: each track's own level, then the equalizer, the limiter, and volume and fades last.
 ///
 /// No WPF and no sound card in here, so it can be tested with generated audio. <see cref="AudioEngine"/>
 /// plugs it into WASAPI. <see cref="Read"/> runs on the audio thread, everything else on the UI thread;
@@ -28,6 +29,7 @@ public sealed class PlaybackChain : ISampleProvider
                 if (value <= 0 || value == _rate) return;
                 var at = _current?.Position ?? TimeSpan.Zero; // measured at the old rate
                 _rate = value;
+                _equalizer.SampleRate = value;
                 WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(value, Channels);
                 // Rebuild the converters at the new rate, keeping each track's place.
                 _current?.Seek(at);
@@ -44,6 +46,9 @@ public sealed class PlaybackChain : ISampleProvider
     private Track? _next;
     private bool _ended;            // the current track ran out and nothing was queued
     private int _generation;        // bumped by every Play(): lets listeners ignore stale events
+
+    private readonly Equalizer _equalizer = new() { SampleRate = 48000 };
+    private readonly Limiter _limiter = new();
 
     private float _gain = 1f;       // the ramp's current value
     private float _gainTarget = 1f;
@@ -63,28 +68,44 @@ public sealed class PlaybackChain : ISampleProvider
     // ------------------------------------------------------------------ control (UI thread)
 
     /// <summary>Start a new track from the beginning (the queued one is dropped). Returns its generation.</summary>
-    public int Play(WaveStream stream, string id)
+    /// <param name="stream">The decoded audio.</param>
+    /// <param name="id">What the events and <see cref="CurrentId"/> call it.</param>
+    /// <param name="levelDb">How much to turn this track up or down (loudness levelling).</param>
+    public int Play(WaveStream stream, string id, double levelDb = 0)
     {
         lock (_gate)
         {
             Retire(_current);
             Retire(_next);
             _next = null;
-            _current = new Track(stream, id, this);
+            _current = new Track(stream, id, this, levelDb);
             _ended = false;
             return ++_generation;
         }
     }
 
     /// <summary>The track to continue with when the current one ends (null: none). Replaces any queued one.</summary>
-    public void QueueNext(WaveStream? stream, string? id)
+    public void QueueNext(WaveStream? stream, string? id, double levelDb = 0)
     {
         lock (_gate)
         {
             Retire(_next);
-            _next = stream is null ? null : new Track(stream, id ?? "", this);
+            _next = stream is null ? null : new Track(stream, id ?? "", this, levelDb);
         }
     }
+
+    /// <summary>Change a track's level. The one being heard glides there over a second; a queued one just has it.</summary>
+    public void SetLevel(string id, double levelDb)
+    {
+        lock (_gate)
+        {
+            if (_current?.Id == id) _current.SetLevel(levelDb, glide: _current.FramesOut > 0);
+            if (_next?.Id == id) _next.SetLevel(levelDb, glide: false);
+        }
+    }
+
+    /// <summary>Equalizer band gains in dB (null: off).</summary>
+    public void SetEqualizer(IReadOnlyList<double>? gains) { lock (_gate) _equalizer.SetGains(gains); }
 
     /// <summary>Drop everything (Stop).</summary>
     public void Clear()
@@ -156,10 +177,12 @@ public sealed class PlaybackChain : ISampleProvider
         lock (_gate)
         {
             int written = 0;
+            bool louder = false; // turned up, so peaks may need catching
             while (written < buffer.Length && _current is not null && !_ended)
             {
                 int n = _current.Samples.Read(buffer[written..]);
                 n -= n % Channels; // whole frames only
+                if (n > 0) louder |= _current.ApplyLevel(buffer.Slice(written, n));
                 _current.FramesOut += n / Channels;
                 written += n;
                 if (n > 0) continue;
@@ -179,6 +202,9 @@ public sealed class PlaybackChain : ISampleProvider
                 }
             }
             buffer[written..].Clear(); // keep the sound card fed with silence
+            louder |= _equalizer.IsActive;
+            _equalizer.Process(buffer);
+            if (louder || _limiter.IsWorking) _limiter.Process(buffer, _rate);
             ApplyGain(buffer);
         }
         if (advanced is { } a) Advanced?.Invoke(a.Generation, a.Id);
@@ -205,6 +231,14 @@ public sealed class PlaybackChain : ISampleProvider
         if (track is not null) DisposeStream(track.Stream);
     }
 
+    /// <summary>Any channel layout as stereo, the way the chain plays it (the loudness scanner must hear the same thing).</summary>
+    public static ISampleProvider ToStereo(ISampleProvider s) => s.WaveFormat.Channels switch
+    {
+        1 => new MonoToStereoSampleProvider(s),
+        > 2 => new FrontPair(s),
+        _ => s,
+    };
+
     /// <summary>One decoded track, converted to the chain's format.</summary>
     private sealed class Track
     {
@@ -214,13 +248,37 @@ public sealed class PlaybackChain : ISampleProvider
         public long FramesOut;
         private readonly PlaybackChain _chain;
         private TimeSpan _start;
+        private float _level, _levelTarget, _levelStep; // loudness levelling, as a factor
 
-        public Track(WaveStream stream, string id, PlaybackChain chain)
+        public Track(WaveStream stream, string id, PlaybackChain chain, double levelDb)
         {
             Stream = stream;
             Id = id;
             _chain = chain;
+            SetLevel(levelDb, glide: false);
             Build();
+        }
+
+        public void SetLevel(double db, bool glide)
+        {
+            _levelTarget = (float)Math.Pow(10, db / 20);
+            if (!glide) _level = _levelTarget;
+            _levelStep = Math.Abs(_levelTarget - _level) / _chain._rate; // there in a second
+        }
+
+        /// <summary>Returns true if the track was turned up.</summary>
+        public bool ApplyLevel(Span<float> stereo)
+        {
+            if (_level == 1f && _levelTarget == 1f) return false;
+            bool louder = _level > 1f || _levelTarget > 1f;
+            for (int i = 0; i + 1 < stereo.Length; i += 2)
+            {
+                if (_level != _levelTarget)
+                    _level = Math.Abs(_levelTarget - _level) <= _levelStep ? _levelTarget : _level + Math.Sign(_levelTarget - _level) * _levelStep;
+                stereo[i] *= _level;
+                stereo[i + 1] *= _level;
+            }
+            return louder;
         }
 
         public TimeSpan Position => _start + TimeSpan.FromSeconds((double)FramesOut / _chain._rate);
@@ -235,9 +293,7 @@ public sealed class PlaybackChain : ISampleProvider
 
         private void Build()
         {
-            ISampleProvider s = Stream.ToSampleProvider();
-            if (s.WaveFormat.Channels == 1) s = new MonoToStereoSampleProvider(s);
-            else if (s.WaveFormat.Channels > 2) s = new FrontPair(s);
+            var s = ToStereo(Stream.ToSampleProvider());
             if (s.WaveFormat.SampleRate != _chain._rate) s = new WdlResamplingSampleProvider(s, _chain._rate);
             Samples = s;
         }

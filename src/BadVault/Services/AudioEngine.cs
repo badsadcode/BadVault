@@ -50,22 +50,23 @@ public sealed class AudioEngine : IDisposable
 
     // ------------------------------------------------------------------ tracks
 
-    /// <summary>Load a track (from the start). False if it can't be read; Failed says why.</summary>
-    public bool Open(string path)
+    /// <summary>Load a track (from the start). False if it can't be read; Failed says why.
+    /// <paramref name="levelDb"/>: loudness levelling for this track.</summary>
+    public bool Open(string path, double levelDb = 0)
     {
         var stream = OpenStream(path, out string? error);
         if (stream is null) { _chain.Clear(); _generation = _chain.Generation; Failed?.Invoke(error ?? "Unknown error"); return false; }
-        _generation = _chain.Play(stream, path);
+        _generation = _chain.Play(stream, path, levelDb);
         _ui.BeginInvoke(() => Opened?.Invoke());
         return true;
     }
 
     /// <summary>What to play when the current track ends, gaplessly (null: nothing, Ended fires instead).</summary>
-    public void QueueNext(string? path)
+    public void QueueNext(string? path, double levelDb = 0)
     {
         if (path is null) { _chain.QueueNext(null, null); return; }
         var stream = OpenStream(path, out _);
-        _chain.QueueNext(stream, stream is null ? null : path); // unreadable: Ended, then the player reports it
+        _chain.QueueNext(stream, stream is null ? null : path, levelDb); // unreadable: Ended, then the player reports it
     }
 
     /// <summary>Media Foundation reader, made on a pool (MTA) thread: one made on the UI thread can't be read from the audio thread.</summary>
@@ -131,6 +132,12 @@ public sealed class AudioEngine : IDisposable
         _chain.Clear();
         _generation = _chain.Generation;
     }
+
+    /// <summary>A track's loudness became known (or the mode changed): adjust it, gently if it is playing.</summary>
+    public void SetLevel(string path, double levelDb) => _chain.SetLevel(path, levelDb);
+
+    /// <summary>Equalizer band gains in dB (null: off).</summary>
+    public void SetEqualizer(IReadOnlyList<double>? gains) => _chain.SetEqualizer(gains);
 
     public double Volume
     {

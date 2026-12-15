@@ -379,6 +379,37 @@ public static class SmokeTest
         await Settle(400);
         Check(!music.HasQueue && music.IsQueueEmptyShown, "Clear empties up next and shows the hint");
         music.ShowQueue = false;
+        await Settle(400);
+
+        Step("equalizer");
+        var sound = music.Sound;
+        vm.OpenSoundSettingsCommand.Execute(null);
+        await Settle(800);
+        var popup = panel?.FindName("SoundPopup") as System.Windows.Controls.Primitives.Popup;
+        Check(popup is { IsOpen: true }, "the sliders button opens the equalizer");
+        sound.UsePreset(sound.Presets.First(p => p.Name == "Rock"));
+        Check(sound.EqOn && sound.Bands[0].Gain == 4 && sound.Presets.Single(p => p.IsSelected).Name == "Rock", "a preset moves the sliders and turns the equalizer on");
+        await Settle(400);
+        Shot(window, "22c-equalizer");
+        sound.Bands[0].Gain = 7;
+        Check(!sound.Presets.Any(p => p.IsSelected), "moving a slider leaves the preset");
+        sound.NewPresetName = "Smoke";
+        sound.SavePreset();
+        Check(vm.Settings.EqPresets.ContainsKey("Smoke") && sound.Presets.Single(p => p.IsSelected).Name == "Smoke", "your own preset is saved and selected");
+        sound.DeletePreset(sound.Presets.First(p => p.Name == "Smoke"));
+        Check(!vm.Settings.EqPresets.ContainsKey("Smoke"), "and can be deleted");
+        sound.Levelling = Services.Audio.Levelling.Track;
+        Check(sound.IsActive && vm.Settings.Levelling == "Track", "loudness levelling is remembered");
+        sound.Levelling = Services.Audio.Levelling.Off;
+        sound.UsePreset(sound.Presets[0]);
+        sound.EqOn = false;
+        Check(!sound.IsActive, "everything off again");
+        if (popup?.Child is { } child && PresentationSource.FromVisual(child) is { } source)
+            child.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.Escape)
+                { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+        await Settle(400);
+        Check(popup is { IsOpen: false } && !sound.IsOpen, "Esc closes the equalizer");
+
         vm.Layout.Show("Explorer");
         await Settle(400);
     }

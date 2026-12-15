@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1 and 2 ✅ done; slice 3 next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1, 2 and 3 ✅ done; slice 4 next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -74,12 +74,27 @@ needs a reconnect-to-default-device path, tested by hand. *Size: M.*
   drives the session the way the overlay does.
 - Known: a song Windows can't decode (.ogg) stops playback rather than being skipped. See question 1.
 
-### 3. EQ + loudness levelling
+### 3. EQ + loudness levelling ✅
 - **10-band EQ** (BiQuad peaking filters) with presets (Flat, Bass boost, Vocal, Late night…) and your own. It lives in
   the Music panel's ⋯ menu and its own small popup.
 - **Loudness levelling:** use ReplayGain tags when a file has them. Otherwise measure the track in the background
   (EBU R128 integrated loudness) and cache the result. Modes: off / per track / per album. A soft limiter prevents
   clipping. *Size: M.*
+
+**Done (notes for whoever continues):**
+- It opens from a sliders button next to the volume (and the Music menu and palette), not the ⋯ menu: easier to find.
+- Order in `PlaybackChain`: each track's level, then EQ, limiter, volume and fades. With everything off, samples
+  pass through untouched.
+- EQ boosts lower the whole signal by the biggest boost (headroom), so a boosted preset sounds quieter, not distorted.
+- Levelling aims for -16 LUFS. It never turns a song up past its own peak, so quiet but spiky songs can end up below
+  the target. The limiter is only a safety net.
+- The meter (`Audio/Loudness.cs`) passes two EBU Tech 3341 reference signals in the unit tests and matches ffmpeg's
+  `ebur128` to 0.1 LU on real files. Mono files read 3 LU higher than
+  ffmpeg's default on purpose: they play through both speakers (ffmpeg calls that `dualmono`).
+- Only the current and the next song (in album mode, their albums) are measured, never the whole library. Results
+  live in `loudness.json` with each file's size and date. Slice 4's library cache could absorb it.
+- If a song's loudness arrives while it plays, its level glides there over a second.
+- An "album" of more than 60 tracks is treated as separate songs: it's usually one tag on a whole collection.
 
 ### 4. Library
 A background scan builds the cache: incremental by file date and size, never on the UI thread, with a progress line.

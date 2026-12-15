@@ -247,6 +247,7 @@
                         <MenuItem Header="Next" Tag="&#xE893;" InputGestureText="Ctrl+Alt+→" Command="{Binding Music.NextCommand}"/>
                         <MenuItem Header="Previous" Tag="&#xE892;" InputGestureText="Ctrl+Alt+←" Command="{Binding Music.PreviousCommand}"/>
                         <MenuItem Header="Shuffle" IsCheckable="True" IsChecked="{Binding Music.Shuffle}"/>
+                        <MenuItem Header="Equalizer and loudness…" Tag="&#xE9E9;" Command="{Binding OpenSoundSettingsCommand}"/>
                         <Separator/>
                         <MenuItem Header="Add music folder…" Tag="&#xE8F4;" Command="{Binding Music.OpenFolderCommand}"/>
                         <MenuItem Header="Add files…" Tag="&#xE8E5;" Command="{Binding Music.AddFilesCommand}"/>

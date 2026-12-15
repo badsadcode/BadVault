@@ -46,6 +46,8 @@ public sealed partial class MusicViewModel : ObservableObject
 
     public ObservableCollection<TrackViewModel> Tracks { get; } = new();
     public ICollectionView TracksView { get; }
+    /// <summary>Equalizer and loudness levelling.</summary>
+    public SoundViewModel Sound { get; }
     /// <summary>The up next queue, front first: plays before the list carries on.</summary>
     public ObservableCollection<TrackViewModel> UpNext => _order.UpNext;
 
@@ -126,6 +128,8 @@ public sealed partial class MusicViewModel : ObservableObject
     {
         _settings = settings;
         _engine.Volume = settings.Volume;
+        Sound = new SoundViewModel(settings, _engine, Tracks);
+        Sound.Notify += msg => Notify?.Invoke(msg);
         _engine.Ended += OnTrackEnded;
         _engine.Advanced += OnAdvanced;
         _engine.Opened += () => Duration = _engine.DurationSeconds;
@@ -342,7 +346,7 @@ public sealed partial class MusicViewModel : ObservableObject
         Position = 0;
         _updatingFromTimer = false;
         _queued = Pick<TrackViewModel>.None;
-        if (!_engine.Open(track.Path)) return; // couldn't open it: Failed has told the user
+        if (!_engine.Open(track.Path, Sound.LevelFor(track))) return; // couldn't open it: Failed has told the user
         _engine.Play();
         IsPlaying = true;
         _timer.Start();
@@ -395,9 +399,10 @@ public sealed partial class MusicViewModel : ObservableObject
     {
         _requeuePending = false;
         var next = CurrentTrack is null ? Pick<TrackViewModel>.None : PickNext(userRequested: false);
+        Sound.SetPlaying(CurrentTrack, next.Track);
         if (next == _queued && !(Shuffle && !next.FromQueue)) return; // already queued (shuffle re-rolls on purpose)
         _queued = next;
-        _engine.QueueNext(next.Track?.Path);
+        _engine.QueueNext(next.Track?.Path, next.Track is null ? 0 : Sound.LevelFor(next.Track));
     }
 
     /// <summary>Shuffle, repeat, the filter, the list or up next changed: re-pick the next track once things settle.</summary>

@@ -17,6 +17,25 @@ public partial class MusicPanel : PanelBase
 
     private MusicViewModel? Music => Vm?.Music;
 
+    // ------------------------------------------------------------------ equalizer popup
+
+    private long _soundClosedAt;
+
+    private void OnSoundButton(object sender, RoutedEventArgs e)
+    {
+        // Clicking the button while the popup is open has just closed it: don't open it again.
+        if (Music is not null && Environment.TickCount64 - _soundClosedAt > 250) Music.Sound.IsOpen = true;
+    }
+
+    private void OnSoundPopupClosed(object? sender, EventArgs e) => _soundClosedAt = Environment.TickCount64;
+
+    private void OnSoundPopupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || Music is null) return;
+        Music.Sound.IsOpen = false;
+        e.Handled = true;
+    }
+
     // ------------------------------------------------------------------ songs
 
     private void OnTrackDoubleClick(object sender, MouseButtonEventArgs e)

@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:p="clr-namespace:BadVault.Views.Panels"
              xmlns:vm="clr-namespace:BadVault.ViewModels"
-             xmlns:controls="clr-namespace:BadVault.Controls">
+             xmlns:controls="clr-namespace:BadVault.Controls"
+             xmlns:views="clr-namespace:BadVault.Views">
     <p:PanelBase.Resources>
         <DataTemplate x:Key="TrackTemplate" DataType="{x:Type vm:TrackViewModel}">
             <Grid>
@@ -83,9 +84,28 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}" ToolTip="Mute"/>
-                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="4,0,0,0"/>
+                <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="4,0"/>
+                <Button x:Name="SoundButton" Grid.Column="2" Content="&#xE9E9;" ToolTip="Equalizer and loudness" Click="OnSoundButton">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Sound.IsActive}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Popup x:Name="SoundPopup" PlacementTarget="{Binding ElementName=SoundButton}" Placement="Bottom" VerticalOffset="4"
+                       AllowsTransparency="True" StaysOpen="False" IsOpen="{Binding Sound.IsOpen}"
+                       Closed="OnSoundPopupClosed" KeyDown="OnSoundPopupKeyDown">
+                    <ContentControl Template="{StaticResource MenuPopupContent}" Focusable="False">
+                        <views:SoundSettings DataContext="{Binding Sound}"/>
+                    </ContentControl>
+                </Popup>
             </Grid>
         </StackPanel>
 
