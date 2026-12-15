@@ -4,6 +4,33 @@
              xmlns:p="clr-namespace:BadVault.Views.Panels"
              xmlns:vm="clr-namespace:BadVault.ViewModels"
              xmlns:controls="clr-namespace:BadVault.Controls">
+    <p:PanelBase.Resources>
+        <DataTemplate x:Key="TrackTemplate" DataType="{x:Type vm:TrackViewModel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="18"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Playing" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="9" Foreground="{DynamicResource Accent}"
+                           HorizontalAlignment="Left" Visibility="Hidden"/>
+                <StackPanel Grid.Column="1">
+                    <TextBlock x:Name="TrackTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding Subtitle, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
+                           Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter TargetName="Playing" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="TrackTitle" Property="Foreground" Value="{DynamicResource Accent}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </p:PanelBase.Resources>
+
     <!-- The panel's DataContext is the main view model (like every panel); everything inside uses the music one. -->
     <Grid DataContext="{Binding Music}">
         <Grid.RowDefinitions>
@@ -62,38 +89,68 @@
             </Grid>
         </StackPanel>
 
-        <TextBox Grid.Row="2" Margin="10,0,10,6" Tag="Filter tracks" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
-                 Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}"/>
+        <!-- Songs | Up next, and the filter (songs only) -->
+        <Grid Grid.Row="2" Margin="10,0,10,6" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Clear up next"
+                        Command="{Binding ClearQueueCommand}" Visibility="{Binding CanClearQueue, Converter={StaticResource BoolToVis}}"/>
+                <Border Background="{DynamicResource Bg1}" CornerRadius="6" Padding="2" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="SongsTab" Style="{StaticResource SegmentButton}" Content="Songs" GroupName="MusicView"
+                                     IsChecked="{Binding ShowSongs}" ToolTip="All your music"/>
+                        <RadioButton x:Name="QueueTab" Style="{StaticResource SegmentButton}" Content="{Binding UpNextLabel}" GroupName="MusicView"
+                                     IsChecked="{Binding ShowQueue}" ToolTip="What plays next, before the list carries on. Drag to reorder."/>
+                    </StackPanel>
+                </Border>
+            </DockPanel>
+            <TextBox Grid.Row="1" Margin="0,6,0,0" Tag="Filter tracks" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}"/>
+        </Grid>
 
-        <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding TracksView}" MouseDoubleClick="OnTrackDoubleClick"
-                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" KeyDown="OnTrackKeyDown">
-            <ListBox.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:TrackViewModel}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="18"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Playing" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="9" Foreground="{DynamicResource Accent}"
-                                   HorizontalAlignment="Left" Visibility="Hidden"/>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock x:Name="TrackTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"
-                                       Visibility="{Binding Subtitle, Converter={StaticResource BoolToVis}}"/>
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
-                                   Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                    </Grid>
-                    <DataTemplate.Triggers>
-                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                            <Setter TargetName="Playing" Property="Visibility" Value="Visible"/>
-                            <Setter TargetName="TrackTitle" Property="Foreground" Value="{DynamicResource Accent}"/>
-                        </DataTrigger>
-                    </DataTemplate.Triggers>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
+        <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding TracksView}" ItemTemplate="{StaticResource TrackTemplate}"
+                 SelectionMode="Extended" MouseDoubleClick="OnTrackDoubleClick" KeyDown="OnTrackKeyDown"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                 Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}">
+            <ListBox.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Play" Tag="&#xE768;" InputGestureText="Enter" Click="OnPlaySelected"/>
+                    <MenuItem Header="Play next" Tag="&#xE893;" Command="{Binding PlayNextCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                    <MenuItem Header="Add to up next" Tag="&#xE710;" InputGestureText="Q" Command="{Binding AddToQueueCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                    <Separator/>
+                    <MenuItem Header="Show in folder" Tag="&#xE838;" Click="OnShowInFolder"/>
+                </ContextMenu>
+            </ListBox.ContextMenu>
         </ListBox>
+
+        <!-- Up next: drag to reorder, Alt+↑/↓ moves, Delete removes, Enter or double-click plays now -->
+        <ListBox x:Name="QueueList" Grid.Row="3" ItemsSource="{Binding UpNext}" ItemTemplate="{StaticResource TrackTemplate}"
+                 SelectionMode="Extended" AllowDrop="True"
+                 MouseDoubleClick="OnQueueDoubleClick" KeyDown="OnQueueKeyDown"
+                 PreviewMouseLeftButtonDown="OnQueueMouseDown" PreviewMouseMove="OnQueueMouseMove"
+                 DragOver="OnQueueDragOver" Drop="OnQueueDrop"
+                 Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}}">
+            <ListBox.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Play now" Tag="&#xE768;" InputGestureText="Enter" Click="OnPlayQueued"/>
+                    <MenuItem Header="Move to top" Tag="&#xE70E;" Click="OnMoveQueuedToTop"/>
+                    <MenuItem Header="Remove from up next" Tag="&#xE711;" InputGestureText="Del" Command="{Binding RemoveFromQueueCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                    <Separator/>
+                    <MenuItem Header="Clear up next" Tag="&#xE74D;" Command="{Binding ClearQueueCommand}"/>
+                </ContextMenu>
+            </ListBox.ContextMenu>
+        </ListBox>
+        <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding IsQueueEmptyShown, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="Nothing queued" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+            <TextBlock Text="Right-click a song for Play next or Add to up next (or select it and press Q). Queued songs play before the list carries on."
+                       TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
+        </StackPanel>
         <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVisInv}}">
             <TextBlock Text="No music yet 🎧" HorizontalAlignment="Center" FontWeight="SemiBold"/>
             <TextBlock Text="Add a folder and BadVault will remember it. Drag audio files onto the window works too."

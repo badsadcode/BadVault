@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Data;
@@ -8,11 +9,10 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BadVault.Services;
+using BadVault.Services.Audio;
 using Microsoft.Win32;
 
 namespace BadVault.ViewModels;
-
-public enum RepeatMode { Off, All, One }
 
 public sealed partial class TrackViewModel : ObservableObject
 {
@@ -29,7 +29,7 @@ public sealed partial class TrackViewModel : ObservableObject
 }
 
 /// <summary>
-/// The built-in music player: a playlist built from folders, shuffle/repeat, seek and volume.
+/// The built-in music player: a playlist built from folders, an up next queue, shuffle/repeat, seek and volume.
 /// Because every serious note-taking session needs a soundtrack.
 /// </summary>
 public sealed partial class MusicViewModel : ObservableObject
@@ -39,13 +39,15 @@ public sealed partial class MusicViewModel : ObservableObject
     private readonly AudioEngine _engine = new();
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _timer;
-    private readonly Random _random = new();
+    private readonly PlayOrder<TrackViewModel> _order = new();
     private readonly List<TrackViewModel> _history = new();
-    private TrackViewModel? _queued;      // what the engine will play next, gaplessly
+    private Pick<TrackViewModel> _queued; // what the engine will play next, gaplessly
     private bool _requeuePending;
 
     public ObservableCollection<TrackViewModel> Tracks { get; } = new();
     public ICollectionView TracksView { get; }
+    /// <summary>The up next queue, front first: plays before the list carries on.</summary>
+    public ObservableCollection<TrackViewModel> UpNext => _order.UpNext;
 
     [ObservableProperty] private TrackViewModel? _currentTrack;
     [ObservableProperty] private bool _isPlaying;
@@ -54,6 +56,8 @@ public sealed partial class MusicViewModel : ObservableObject
     [ObservableProperty] private ImageSource? _albumArt;
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private bool _isMuted;
+    /// <summary>The panel shows the up next queue instead of the song list.</summary>
+    [ObservableProperty] private bool _showQueue;
 
     private double _position;
     /// <summary>Playback position in seconds. Setting it from the UI seeks.</summary>
@@ -104,11 +108,19 @@ public sealed partial class MusicViewModel : ObservableObject
     public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
     public string VolumeGlyph => IsMuted || Volume == 0 ? "\uE74F" : Volume < 0.33 ? "\uE993" : Volume < 0.66 ? "\uE994" : "\uE995";
     public bool HasTracks => Tracks.Count > 0;
+    public bool HasQueue => UpNext.Count > 0;
+    /// <summary>The Songs half of the Songs | Up next switch.</summary>
+    public bool ShowSongs { get => !ShowQueue; set => ShowQueue = !value; }
+    public bool CanClearQueue => ShowQueue && HasQueue;
+    public bool IsQueueEmptyShown => ShowQueue && !HasQueue && HasTracks;
+    public string UpNextLabel => UpNext.Count == 0 ? "Up next" : $"Up next · {UpNext.Count}";
     public bool HasCurrentTrack => CurrentTrack is not null;
     public string NowPlayingText => CurrentTrack is null ? "Nothing playing" : CurrentTrack.Title;
 
     /// <summary>Raised when something worth a status-bar toast happens.</summary>
     public event Action<string>? Notify;
+    /// <summary>The current track's embedded artwork as encoded bytes (for the system media overlay).</summary>
+    public byte[]? AlbumArtData { get; private set; }
 
     public MusicViewModel(AppSettings settings)
     {
@@ -125,10 +137,25 @@ public sealed partial class MusicViewModel : ObservableObject
             || t.Artist.Contains(Filter, StringComparison.OrdinalIgnoreCase)
             || t.Album.Contains(Filter, StringComparison.OrdinalIgnoreCase));
 
-        Tracks.CollectionChanged += (_, _) =>
+        Tracks.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(HasTracks));
-            if (_queued is null || !Tracks.Contains(_queued)) RequeueSoon();
+            OnPropertyChanged(nameof(IsQueueEmptyShown));
+            if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
+            {
+                var still = Tracks.ToHashSet();
+                _order.RemoveWhere(t => !still.Contains(t));
+            }
+            if (_queued.Track is null || !Tracks.Contains(_queued.Track)) RequeueSoon();
+        };
+        UpNext.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasQueue));
+            OnPropertyChanged(nameof(CanClearQueue));
+            OnPropertyChanged(nameof(IsQueueEmptyShown));
+            OnPropertyChanged(nameof(UpNextLabel));
+            _settings.UpNext = UpNext.Select(t => t.Path).ToList();
+            RequeueSoon();
         };
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -146,6 +173,17 @@ public sealed partial class MusicViewModel : ObservableObject
 
         if (settings.LastTrack is not null)
             CurrentTrack = Tracks.FirstOrDefault(t => t.Path.Equals(settings.LastTrack, StringComparison.OrdinalIgnoreCase));
+        _order.Context = CurrentTrack;
+
+        var byPath = Tracks.GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        _order.Add(settings.UpNext.Select(p => byPath.GetValueOrDefault(p)).OfType<TrackViewModel>().ToList());
+    }
+
+    partial void OnShowQueueChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowSongs));
+        OnPropertyChanged(nameof(CanClearQueue));
+        OnPropertyChanged(nameof(IsQueueEmptyShown));
     }
 
     partial void OnFilterChanged(string value) { TracksView.Refresh(); RequeueSoon(); }
@@ -159,7 +197,8 @@ public sealed partial class MusicViewModel : ObservableObject
         _settings.LastTrack = newValue?.Path;
         OnPropertyChanged(nameof(NowPlayingText));
         OnPropertyChanged(nameof(HasCurrentTrack));
-        AlbumArt = newValue is null ? null : LoadAlbumArt(newValue.Path);
+        AlbumArtData = newValue is null ? null : ReadAlbumArt(newValue.Path);
+        AlbumArt = AlbumArtData is null ? null : DecodeAlbumArt(AlbumArtData);
     }
 
     // ------------------------------------------------------------------ playlist building
@@ -248,15 +287,26 @@ public sealed partial class MusicViewModel : ObservableObject
         }
     }
 
-    private static ImageSource? LoadAlbumArt(string path)
+    private static byte[]? ReadAlbumArt(string path)
     {
         try
         {
             using var file = TagLib.File.Create(path);
-            var pic = file.Tag.Pictures?.FirstOrDefault();
-            if (pic is null) return null;
+            var data = file.Tag.Pictures?.FirstOrDefault()?.Data?.Data;
+            return data is { Length: > 0 } ? data : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ImageSource? DecodeAlbumArt(byte[] data)
+    {
+        try
+        {
             var bmp = new BitmapImage();
-            using var ms = new MemoryStream(pic.Data.Data);
+            using var ms = new MemoryStream(data);
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.DecodePixelWidth = 400;
@@ -273,17 +323,25 @@ public sealed partial class MusicViewModel : ObservableObject
 
     // ------------------------------------------------------------------ transport
 
+    /// <summary>Play a track from the list (double-click, Enter): the list carries on after it.</summary>
     [RelayCommand]
-    public void PlayTrack(TrackViewModel? track)
+    public void PlayTrack(TrackViewModel? track) => Play(new(track, false));
+
+    /// <summary>Play an item of the up next queue (it leaves the queue).</summary>
+    [RelayCommand]
+    public void PlayFromQueue(TrackViewModel? track) => Play(new(track, true));
+
+    private void Play(Pick<TrackViewModel> pick)
     {
-        if (track is null) return;
+        if (pick.Track is not { } track) return;
         if (CurrentTrack is not null && CurrentTrack != track) _history.Add(CurrentTrack);
         CurrentTrack = track;
+        _order.Started(track, pick.FromQueue);
         Duration = track.DurationSeconds;
         _updatingFromTimer = true;
         Position = 0;
         _updatingFromTimer = false;
-        _queued = null;
+        _queued = Pick<TrackViewModel>.None;
         if (!_engine.Open(track.Path)) return; // couldn't open it: Failed has told the user
         _engine.Play();
         IsPlaying = true;
@@ -291,21 +349,58 @@ public sealed partial class MusicViewModel : ObservableObject
         QueueNext();
     }
 
+    // ------------------------------------------------------------------ up next
+
+    /// <summary>"Play next": after the current song, before everything else queued.</summary>
+    [RelayCommand]
+    public void PlayNext(object? tracks) => EditQueue(tracks, front: true);
+
+    /// <summary>"Add to queue": at the end of up next.</summary>
+    [RelayCommand]
+    public void AddToQueue(object? tracks) => EditQueue(tracks, front: false);
+
+    private void EditQueue(object? tracks, bool front)
+    {
+        var list = AsTracks(tracks);
+        if (list.Count == 0) return;
+        if (front) _order.PlayNext(list); else _order.Add(list);
+        string what = list.Count == 1 ? $"“{list[0].Title}”" : $"{list.Count} songs";
+        Notify?.Invoke(front ? $"🎵 {what} will play next" : $"🎵 Added {what} to up next");
+    }
+
+    [RelayCommand]
+    public void RemoveFromQueue(object? tracks)
+    {
+        foreach (var t in AsTracks(tracks)) UpNext.Remove(t);
+    }
+
+    [RelayCommand]
+    public void ClearQueue() => UpNext.Clear();
+
+    /// <summary>Move a queued item (drag and drop, Alt+↑/↓ in the queue view).</summary>
+    public void MoveInQueue(int from, int to) => _order.Move(from, to);
+
+    /// <summary>One track, or a ListBox's SelectedItems.</summary>
+    private static List<TrackViewModel> AsTracks(object? tracks) => tracks switch
+    {
+        TrackViewModel t => new() { t },
+        System.Collections.IEnumerable items => items.OfType<TrackViewModel>().ToList(),
+        _ => new(),
+    };
+
     // ------------------------------------------------------------------ gapless: the next track, ready in advance
 
     /// <summary>Tell the engine what follows the current track, so it starts without a gap.</summary>
     private void QueueNext()
     {
         _requeuePending = false;
-        var next = CurrentTrack is null ? null
-                 : Repeat == RepeatMode.One ? CurrentTrack
-                 : PickNext(userRequested: false);
-        if (next == _queued && !Shuffle) return; // already queued (shuffle re-rolls on purpose)
+        var next = CurrentTrack is null ? Pick<TrackViewModel>.None : PickNext(userRequested: false);
+        if (next == _queued && !(Shuffle && !next.FromQueue)) return; // already queued (shuffle re-rolls on purpose)
         _queued = next;
-        _engine.QueueNext(next?.Path);
+        _engine.QueueNext(next.Track?.Path);
     }
 
-    /// <summary>Shuffle, repeat, the filter or the list changed: re-pick the next track once things settle.</summary>
+    /// <summary>Shuffle, repeat, the filter, the list or up next changed: re-pick the next track once things settle.</summary>
     private void RequeueSoon()
     {
         if (_requeuePending || CurrentTrack is null || _engine.DurationSeconds <= 0) return;
@@ -316,12 +411,13 @@ public sealed partial class MusicViewModel : ObservableObject
     /// <summary>The engine moved on to the queued track by itself.</summary>
     private void OnAdvanced(string path)
     {
-        var next = _queued is not null && _queued.Path == path ? _queued
-                 : Tracks.FirstOrDefault(t => t.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-        _queued = null;
-        if (next is null) return;
+        var pick = _queued.Track is not null && _queued.Track.Path == path ? _queued
+                 : new(Tracks.FirstOrDefault(t => t.Path.Equals(path, StringComparison.OrdinalIgnoreCase)), false);
+        _queued = Pick<TrackViewModel>.None;
+        if (pick.Track is not { } next) return;
         if (CurrentTrack is not null && CurrentTrack != next) _history.Add(CurrentTrack);
         CurrentTrack = next;
+        _order.Started(next, pick.FromQueue);
         Duration = _engine.DurationSeconds > 0 ? _engine.DurationSeconds : next.DurationSeconds;
         _updatingFromTimer = true;
         Position = 0;
@@ -329,37 +425,54 @@ public sealed partial class MusicViewModel : ObservableObject
         QueueNext();
     }
 
+    // ------------------------------------------------------------------ transport
+
     [RelayCommand]
     public void TogglePlay()
     {
         if (CurrentTrack is null)
         {
-            PlayTrack(Shuffle ? RandomTrack() : VisibleTracks().FirstOrDefault());
+            Play(UpNext.Count > 0 ? new(UpNext[0], true) : new(Shuffle ? _order.Random(VisibleTracks(), null) : VisibleTracks().FirstOrDefault(), false));
             return;
         }
-        if (IsPlaying)
-        {
-            _engine.Pause();
-            IsPlaying = false;
-        }
-        else
-        {
-            // After a restart the track is selected but not opened yet.
-            if (_engine.DurationSeconds <= 0 && Position <= 0) { PlayTrack(CurrentTrack); return; }
-            _engine.Play();
-            IsPlaying = true;
-            _timer.Start();
-        }
+        if (IsPlaying) Pause();
+        else Resume();
+    }
+
+    /// <summary>Pause (no-op when paused). The system media controls send play and pause separately.</summary>
+    public void Pause()
+    {
+        if (!IsPlaying) return;
+        _engine.Pause();
+        IsPlaying = false;
+    }
+
+    /// <summary>Play (no-op when playing).</summary>
+    public void Resume()
+    {
+        if (IsPlaying) return;
+        if (CurrentTrack is null) { TogglePlay(); return; }
+        // After a restart the track is selected but not opened yet.
+        if (_engine.DurationSeconds <= 0 && Position <= 0) { Play(new(CurrentTrack, false)); return; }
+        _engine.Play();
+        IsPlaying = true;
+        _timer.Start();
+    }
+
+    /// <summary>Jump within the song (the system media overlay's seek bar).</summary>
+    public void SeekTo(double seconds)
+    {
+        Position = Math.Clamp(seconds, 0, Math.Max(0, Duration));
     }
 
     [RelayCommand]
-    public void Next() => PlayTrack(PickNext(userRequested: true));
+    public void Next() => Play(PickNext(userRequested: true));
 
     [RelayCommand]
     public void Previous()
     {
         // Like every music app ever: "previous" restarts the song unless you're near the start.
-        if (Position > 3) { Position = 0; return; }
+        if (Position > 3) { SeekTo(0); return; }
         if (Shuffle && _history.Count > 0)
         {
             var prev = _history[^1];
@@ -368,6 +481,8 @@ public sealed partial class MusicViewModel : ObservableObject
             PlayTrack(prev);
             return;
         }
+        // A queued song is a detour: "previous" goes back to the list song it interrupted.
+        if (_order.Context is { } from && CurrentTrack is not null && CurrentTrack != from) { PlayTrack(from); return; }
         var list = VisibleTracks();
         if (list.Count == 0) return;
         int i = CurrentTrack is null ? 0 : list.IndexOf(CurrentTrack);
@@ -376,7 +491,7 @@ public sealed partial class MusicViewModel : ObservableObject
 
     /// <summary>A random track from the (filtered) list, shuffle or not.</summary>
     [RelayCommand]
-    public void PlayRandom() => PlayTrack(RandomTrack());
+    public void PlayRandom() => PlayTrack(_order.Random(VisibleTracks(), CurrentTrack));
 
     [RelayCommand]
     private void CycleRepeat() => Repeat = Repeat switch
@@ -401,31 +516,13 @@ public sealed partial class MusicViewModel : ObservableObject
 
     private void OnTrackEnded()
     {
-        if (Repeat == RepeatMode.One && CurrentTrack is not null) { PlayTrack(CurrentTrack); return; }
         var next = PickNext(userRequested: false);
-        if (next is null) { StopPlayback(); Position = 0; return; }
-        PlayTrack(next);
+        if (next.Track is null) { StopPlayback(); Position = 0; return; }
+        Play(next);
     }
 
     private List<TrackViewModel> VisibleTracks() => TracksView.Cast<TrackViewModel>().ToList();
 
-    private TrackViewModel? RandomTrack()
-    {
-        var list = VisibleTracks();
-        if (list.Count == 0) return null;
-        if (list.Count == 1) return list[0];
-        TrackViewModel pick;
-        do pick = list[_random.Next(list.Count)]; while (pick == CurrentTrack);
-        return pick;
-    }
-
-    private TrackViewModel? PickNext(bool userRequested)
-    {
-        var list = VisibleTracks();
-        if (list.Count == 0) return null;
-        if (Shuffle) return RandomTrack();
-        int i = CurrentTrack is null ? -1 : list.IndexOf(CurrentTrack);
-        if (i + 1 < list.Count) return list[i + 1];
-        return Repeat == RepeatMode.All || userRequested ? list[0] : null;
-    }
+    private Pick<TrackViewModel> PickNext(bool userRequested) =>
+        _order.Next(VisibleTracks(), CurrentTrack, Shuffle, Repeat, userRequested);
 }

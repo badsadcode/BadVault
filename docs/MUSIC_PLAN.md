@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slice 1 ✅ done; slice 2 next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1 and 2 ✅ done; slice 3 next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -11,7 +11,7 @@ Status: slice 1 ✅ done; slice 2 next. Roadmap item 6 in `HANDOFF.md`.
   reads every file's tags with TagLib, on the UI thread. That's fine for 200 songs and painful for 20,000.
 - Nothing is remembered about a track: no play counts, ratings or "added on", so smart collections have nothing to
   work with yet.
-- Media keys work only while BadVault has focus.
+- Media keys work only while BadVault has focus. (Fixed in slice 2.)
 
 ## Principles
 
@@ -55,12 +55,24 @@ needs a reconnect-to-default-device path, tested by hand. *Size: M.*
   - **.ogg fails** ("byte stream type is not supported": no Web Media Extensions), the same as the old
     player. That's question 1 below.
 
-### 2. Up next + system media controls
+### 2. Up next + system media controls ✅
 - **Up next queue:** "Play next" / "Add to queue" from the track's right-click menu, and a queue view you can
   reorder and clear. Shuffle and repeat work around it.
 - **System Media Transport Controls (SMTC):** media keys work when BadVault isn't focused, and Windows' volume
   overlay and lock screen show the title, artist and artwork. Needs the Windows 10 SDK target framework
   (`net10.0-windows10.0.19041`). *Size: S–M.*
+
+**Done (notes for whoever continues):**
+- `Services/Audio/PlayOrder.cs` (WPF-free, unit-tested) decides what plays next. `Context` is the last song played
+  from the list, so queued songs are a detour. Repeat One wins at the end of a song; the Next button takes the queue.
+- The queue is saved in settings as paths (`UpNext`).
+- `Services/MediaControls.cs` mirrors the view model to Windows. With it active, the window's own media key
+  bindings are removed, or a key press while focused would count twice.
+- Artwork must be a Windows stream (`InMemoryRandomAccessStream`). A wrapped `MemoryStream` silently shows nothing.
+- Windows picks which app gets the media keys. While a browser is playing, it can keep them: that isn't our bug.
+- Testable without a mouse: `GlobalSystemMediaTransportControlsSessionManager` (from PowerShell 5.1) reads and
+  drives the session the way the overlay does.
+- Known: a song Windows can't decode (.ogg) stops playback rather than being skipped. See question 1.
 
 ### 3. EQ + loudness levelling
 - **10-band EQ** (BiQuad peaking filters) with presets (Flat, Bass boost, Vocal, Late night…) and your own. It lives in

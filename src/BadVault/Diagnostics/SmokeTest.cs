@@ -338,6 +338,49 @@ public static class SmokeTest
         window.Width = w0;
         await Settle(600);
         Check(window.RightPanel.IsVisible, "widening the window brings the right side back");
+
+        await MusicQueueChecks(window, vm, vault);
+    }
+
+    /// <summary>Up next: Play next / Add to queue, the queue view, reordering. No audio needed.</summary>
+    private static async Task MusicQueueChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("music up next");
+        var music = vm.Music;
+        string[] names = { "Neon Rain", "Static Bloom", "Glass Harbour" };
+        music.AddTracks(names.Select(n => Path.Combine(vault, n + ".mp3")));
+        var songs = names.Select(n => music.Tracks.First(t => t.Title == n)).ToList();
+
+        vm.Layout.Show("Music");
+        await Settle(800);
+        var panel = window.LeftHost.Content as Views.Panels.MusicPanel;
+        Check(panel is not null, "the Music panel is showing for the queue checks");
+
+        music.AddToQueue(songs[0]);
+        music.AddToQueue(songs[1]);
+        music.PlayNext(songs[2]);
+        Check(music.UpNext.Select(t => t.Title).SequenceEqual(new[] { "Glass Harbour", "Neon Rain", "Static Bloom" }),
+              "Play next goes to the front, Add to up next to the end");
+        Check(music.UpNextLabel == "Up next · 3", $"the switch counts the queue ({music.UpNextLabel})");
+
+        music.ShowQueue = true;
+        await Settle(600);
+        var queueList = panel?.FindName("QueueList") as System.Windows.Controls.ListBox;
+        var trackList = panel?.FindName("TrackList") as System.Windows.Controls.ListBox;
+        Check(queueList is { IsVisible: true } && trackList is { IsVisible: false }, "Up next swaps the song list for the queue");
+        Check(queueList?.Items.Count == 3, "the queue view lists the three songs");
+        Shot(window, "22b-music-up-next");
+
+        music.MoveInQueue(0, 2);
+        Check(music.UpNext[2].Title == "Glass Harbour", "moving a queued song reorders up next");
+        Check(vm.Settings.UpNext.Count == 3 && vm.Settings.UpNext[2].EndsWith("Glass Harbour.mp3"), "up next is remembered in settings");
+
+        music.ClearQueue();
+        await Settle(400);
+        Check(!music.HasQueue && music.IsQueueEmptyShown, "Clear empties up next and shows the hint");
+        music.ShowQueue = false;
+        vm.Layout.Show("Explorer");
+        await Settle(400);
     }
 
     // ------------------------------------------------------------------ focus mode

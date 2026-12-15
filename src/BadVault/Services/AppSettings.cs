@@ -80,6 +80,8 @@ public sealed class AppSettings
     public bool Shuffle { get; set; }
     public string RepeatMode { get; set; } = "All";
     public string? LastTrack { get; set; }
+    /// <summary>The up next queue (file paths, front first), so it survives a restart.</summary>
+    public List<string> UpNext { get; set; } = new();
 
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";

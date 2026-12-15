@@ -95,7 +95,7 @@ public partial class App : Application
         Environment.Exit(1);
     }
 
-    private static void Log(string where, Exception? ex)
+    internal static void Log(string where, Exception? ex)
     {
         SmokeTest.ReportException(where, ex);
         Write($"[{DateTime.Now:u}] {where}: {ex}\n\n");

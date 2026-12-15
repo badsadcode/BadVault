@@ -80,7 +80,11 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Album art and tags via TagLib, shuffle, repeat off/all/one, seek, volume/mute, filter.
 - **Mini player** along the bottom of the window once something plays: art, title, shuffle / previous / play /
   next / random, seek, volume. ✕ hides it (the music keeps going) and ♫ in the status bar brings it back.
-  Media keys work while the app is focused.
+- **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
+  drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
+  on where it was.
+- **Windows media controls**: media keys work from any app, and the volume overlay and lock screen show the song,
+  artist and artwork. If several apps have media open, Windows decides which one gets the keys.
 
 ### ⚡ Quality of life
 - **Command palette** `Ctrl+P` (files), `Ctrl+Shift+P` (commands). Prefixes: `>` commands, `#` tags, `@` symbols in file, `:` line, `!` music.
@@ -153,6 +157,8 @@ src/BadVault/
     MarkdownRenderer.cs      markdown → HTML (wiki links, tags, callouts, code colouring)
     LanguageService.cs       extension → language, highlighting registration
     AudioEngine.cs           NAudio: decoders → Audio/PlaybackChain (gapless, fades) → WASAPI
+    Audio/PlayOrder.cs       What plays next: up next queue, list order, shuffle, repeat
+    MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands
     Completion.cs            keywords, snippets, Roblox API words

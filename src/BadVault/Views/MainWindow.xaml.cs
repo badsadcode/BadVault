@@ -73,7 +73,8 @@ public partial class MainWindow : Window
         _focusBarTimer.Tick += (_, _) => { _focusBarTimer.Stop(); if (!KeepFocusBar()) SetFocusBar(false); };
         Services.ThemeService.Changed += ApplyThemeToChrome;
         Closed += (_, _) => Services.ThemeService.Changed -= ApplyThemeToChrome;
-        SourceInitialized += (_, _) => EnableRoundedCorners();
+        SourceInitialized += (_, _) => { EnableRoundedCorners(); HookMediaControls(); };
+        Closed += (_, _) => _mediaControls?.Dispose();
         Closing += OnClosing;
         Drop += OnDrop;
         DragOver += (_, e) =>
@@ -83,6 +84,25 @@ public partial class MainWindow : Window
             e.Handled = true;
         };
         DragLeave += (_, _) => _dock.HandleDragLeave();
+    }
+
+    // ================================================================== system media controls
+
+    private Services.MediaControls? _mediaControls;
+
+    /// <summary>
+    /// Media keys and the Windows volume overlay. Once Windows delivers the media keys through these, the
+    /// window's own MediaPlayPause/Next/Previous bindings go, or a key press while focused would count twice.
+    /// </summary>
+    private void HookMediaControls()
+    {
+        _mediaControls = Services.MediaControls.TryCreate(new WindowInteropHelper(this).Handle, _vm.Music);
+        if (_mediaControls is null) return;
+        foreach (var b in InputBindings.OfType<KeyBinding>().Where(b => b.Key is Key.MediaPlayPause or Key.MediaNextTrack or Key.MediaPreviousTrack).ToList())
+        {
+            System.Windows.Data.BindingOperations.ClearAllBindings(b); // or the orphaned binding complains
+            InputBindings.Remove(b);
+        }
     }
 
     // ================================================================== window chrome
