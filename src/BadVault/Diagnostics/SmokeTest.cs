@@ -399,6 +399,23 @@ public static class SmokeTest
             Check(InFolder().SequenceEqual(new[] { "aa", "b", "c" }), $"a rescan finds new and deleted songs ({string.Join(",", InFolder())})");
             Check(music.Tracks.Contains(b), "songs that didn't change are left alone");
             Check(File.Exists(Path.Combine(Services.AppSettings.AppDataDir, "music.json")) && music.ScanText == "", "the library is saved and the progress line is gone");
+
+            music.GroupByCommand.Execute(Services.SongGrouping.Folder);
+            string[] Rows() => music.Rows.Select(r => r is Services.SongGroup g ? "#" + g.Label : ((TrackViewModel)r).Title).ToArray();
+            string root = Path.GetFileName(folder);
+            Check(Rows().SkipWhile(r => r != "#" + root).Take(5).SequenceEqual(new[] { "#" + root, "aa", "b", "#sub", "c" }), $"songs group by folder ({string.Join(",", Rows())})");
+            music.ToggleGroup(music.Rows.OfType<Services.SongGroup>().First(g => g.Label == root));
+            Check(!Rows().Contains("aa") && Rows().Contains("c"), "a heading folds its songs up");
+            music.Filter = "aa";
+            Check(Rows().SequenceEqual(new[] { "#" + root, "aa" }), "filtering looks inside folded groups");
+            music.Filter = "";
+            await Settle(400);
+            Shot(window, "22e-music-folders");
+            music.GroupByCommand.Execute(Services.SongGrouping.None);
+            music.SortByCommand.Execute(Services.SongSort.Title);
+            Check(Rows().SequenceEqual(Rows().OrderBy(r => r, StringComparer.CurrentCultureIgnoreCase)) && vm.Settings.MusicSort == "Title", $"songs sort by title ({string.Join(",", Rows())})");
+            music.SortByCommand.Execute(Services.SongSort.File);
+
             music.ScanText = "Reading songs: 1,200 of 9,500";
             music.ScanFraction = 0.13;
             await Settle(300);

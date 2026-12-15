@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,10 +17,29 @@ public sealed record SongTags
     public uint Disc { get; init; }
     public uint Year { get; init; }
     public double Seconds { get; init; }
+    /// <summary>When the song was made, if the file says so (UTC).</summary>
+    public DateTime? Created { get; init; }
+
+    /// <summary>Suno writes "made with suno; created=2026-05-01T12:00:00Z; id=…" into the comment.</summary>
+    public static DateTime? CreatedIn(string? comment)
+    {
+        const string mark = "created=";
+        int at = comment?.IndexOf(mark, StringComparison.OrdinalIgnoreCase) ?? -1;
+        if (at < 0) return null;
+        string date = comment![(at + mark.Length)..].Split(';')[0].Trim();
+        return DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d.UtcDateTime : null;
+    }
 }
 
 /// <summary>One song in the library. Size and dates say whether the file changed since its tags were read.</summary>
-public sealed record Song(string Path, long Size, DateTime Modified, DateTime Added, SongTags Tags);
+public sealed record Song(string Path, long Size, DateTime Modified, DateTime Added, SongTags Tags)
+{
+    /// <summary>
+    /// The song's age, as well as we can tell: the date in its tags, else the older of the file's two dates (copying a
+    /// collection to a new disk makes every file look created that day, but keeps when it was last modified).
+    /// </summary>
+    [JsonIgnore] public DateTime Date => Tags.Created ?? (Modified < Added ? Modified : Added);
+}
 
 /// <summary>What a scan found. <see cref="Songs"/> is everything in the folders now, in order.</summary>
 public sealed record ScanResult(IReadOnlyList<Song> Songs, int Added, int Changed, int Removed, IReadOnlyList<string> Unreachable)
@@ -40,7 +60,7 @@ public readonly record struct ScanProgress(int Done, int Total);
 /// </summary>
 public sealed class MusicLibrary
 {
-    private const int Version = 1;
+    private const int Version = 2; // raise it when SongTags learns something new: every file is then read again
     private sealed record Cache(int Version, List<Song> Songs);
 
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
@@ -197,8 +217,9 @@ public sealed class MusicLibrary
             if (File.Exists(file))
             {
                 using var stream = File.OpenRead(file);
-                if (JsonSerializer.Deserialize<Cache>(stream, Json) is { Version: Version, Songs: { } songs })
-                    return songs.Where(s => s is { Path.Length: > 0, Tags: not null }).DistinctBy(s => s.Path, Paths).ToList();
+                if (JsonSerializer.Deserialize<Cache>(stream, Json) is { Version: > 0 and <= Version, Songs: { } songs } cache)
+                    // From an older version: good enough to show, but no file matches size -1, so the scan reads them all again.
+                    return (cache.Version == Version ? songs : songs.Select(s => s is null ? s! : s with { Size = -1 })).Where(s => s is { Path.Length: > 0, Tags: not null }).DistinctBy(s => s.Path, Paths).ToList();
             }
         }
         catch { /* damaged: the next scan rebuilds it */ }

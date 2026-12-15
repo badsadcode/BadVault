@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 namespace BadVault.ViewModels;
 
-public sealed partial class TrackViewModel : ObservableObject
+public sealed partial class TrackViewModel : ObservableObject, ISongRow
 {
     public required string Path { get; init; }
     [ObservableProperty] private string _title = "";
@@ -26,6 +26,17 @@ public sealed partial class TrackViewModel : ObservableObject
     public string Subtitle => string.IsNullOrEmpty(Artist) ? Album : string.IsNullOrEmpty(Album) ? Artist : $"{Artist} · {Album}";
     /// <summary>In one of the music folders (not a loose file dropped on the window).</summary>
     public bool IsInLibrary { get; set; }
+    /// <summary>How old the song is (see <see cref="Song.Date"/>); loose files count as new.</summary>
+    public DateTime Date { get; set; } = DateTime.UtcNow;
+    /// <summary>See <see cref="SongGroup.IsHeader"/>.</summary>
+    public bool IsHeader => false;
+
+    public void Show(Song song)
+    {
+        IsInLibrary = true;
+        Date = song.Date;
+        Show(song.Tags);
+    }
 
     public void Show(SongTags tags)
     {
@@ -46,12 +57,12 @@ public sealed partial class TrackViewModel : ObservableObject
 public sealed partial class MusicViewModel : ObservableObject
 {
     /// <summary>A list that can be swapped in one go, instead of thousands of change events.</summary>
-    private sealed class TrackList : ObservableCollection<TrackViewModel>
+    private sealed class BulkList<T> : ObservableCollection<T>
     {
-        public void ReplaceAll(IEnumerable<TrackViewModel> tracks)
+        public void ReplaceAll(IEnumerable<T> items)
         {
             Items.Clear();
-            foreach (var t in tracks) Items.Add(t);
+            foreach (var t in items) Items.Add(t);
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
             OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
@@ -68,14 +79,20 @@ public sealed partial class MusicViewModel : ObservableObject
     private Pick<TrackViewModel> _queued; // what the engine will play next, gaplessly
     private bool _requeuePending;
 
-    private readonly TrackList _tracks = new();
+    private readonly BulkList<TrackViewModel> _tracks = new();
+    private readonly BulkList<object> _rows = new();
+    private List<TrackViewModel> _shown = new(); // filtered and sorted: what plays, in this order
+    private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
+    private bool _arrangePending;
     private readonly MusicLibrary _library;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private CancellationTokenSource? _scanCancel;
     private Task _scan = Task.CompletedTask;
 
+    /// <summary>Every song, in library order.</summary>
     public ObservableCollection<TrackViewModel> Tracks => _tracks;
-    public ICollectionView TracksView { get; }
+    /// <summary>The song list as shown: <see cref="TrackViewModel"/>s, and <see cref="SongGroup"/> headings between them.</summary>
+    public ObservableCollection<object> Rows => _rows;
     /// <summary>Equalizer and loudness levelling.</summary>
     public SoundViewModel Sound { get; }
     /// <summary>The up next queue, front first: plays before the list carries on.</summary>
@@ -171,12 +188,6 @@ public sealed partial class MusicViewModel : ObservableObject
         _engine.Opened += () => Duration = _engine.DurationSeconds;
         _engine.Failed += msg => { Notify?.Invoke($"Can't play {CurrentTrack?.Title}: {msg}"); IsPlaying = false; };
 
-        TracksView = CollectionViewSource.GetDefaultView(Tracks);
-        TracksView.Filter = o => o is TrackViewModel t && (Filter.Length == 0
-            || t.Title.Contains(Filter, StringComparison.OrdinalIgnoreCase)
-            || t.Artist.Contains(Filter, StringComparison.OrdinalIgnoreCase)
-            || t.Album.Contains(Filter, StringComparison.OrdinalIgnoreCase));
-
         Tracks.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(HasTracks));
@@ -187,6 +198,7 @@ public sealed partial class MusicViewModel : ObservableObject
                 var still = Tracks.ToHashSet();
                 _order.RemoveWhere(t => !still.Contains(t));
             }
+            ArrangeSoon();
             if (_queued.Track is null || (e.Action != NotifyCollectionChangedAction.Add && !Tracks.Contains(_queued.Track))) RequeueSoon();
         };
         UpNext.CollectionChanged += (_, _) =>
@@ -234,7 +246,7 @@ public sealed partial class MusicViewModel : ObservableObject
         OnPropertyChanged(nameof(IsQueueEmptyShown));
     }
 
-    partial void OnFilterChanged(string value) { TracksView.Refresh(); RequeueSoon(); }
+    partial void OnFilterChanged(string value) { Arrange(); RequeueSoon(); }
     partial void OnScanTextChanged(string value) => OnPropertyChanged(nameof(IsEmptyShown));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayGlyph));
     partial void OnIsMutedChanged(bool value) { _engine.IsMuted = value; OnPropertyChanged(nameof(VolumeGlyph)); }
@@ -262,6 +274,94 @@ public sealed partial class MusicViewModel : ObservableObject
         if (CurrentTrack != track) return;
         AlbumArtData = data;
         AlbumArt = image;
+    }
+
+    // ------------------------------------------------------------------ the song list: filter, order, headings
+
+    public SongSort Sort
+    {
+        get => Enum.TryParse<SongSort>(_settings.MusicSort, out var s) ? s : SongSort.File;
+        set { _settings.MusicSort = value.ToString(); OnPropertyChanged(); OnPropertyChanged(nameof(IsArranged)); Arrange(); RequeueSoon(); }
+    }
+
+    public bool SortReversed
+    {
+        get => _settings.MusicSortReversed;
+        set { _settings.MusicSortReversed = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsArranged)); Arrange(); RequeueSoon(); }
+    }
+
+    public SongGrouping Grouping
+    {
+        get => Enum.TryParse<SongGrouping>(_settings.MusicGrouping, out var g) ? g : SongGrouping.None;
+        set
+        {
+            _settings.MusicGrouping = value.ToString();
+            _collapsed.Clear();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsArranged));
+            OnPropertyChanged(nameof(IsGrouped));
+            Arrange();
+            RequeueSoon();
+        }
+    }
+
+    public bool IsGrouped => Grouping != SongGrouping.None;
+    /// <summary>Anything but the plain library order (the sort button lights up).</summary>
+    public bool IsArranged => Sort != SongSort.File || SortReversed || IsGrouped;
+
+    [RelayCommand] private void SortBy(SongSort sort) { SortReversed = false; Sort = sort; }
+    [RelayCommand] private void GroupBy(SongGrouping grouping) => Grouping = grouping;
+    [RelayCommand] private void ReverseSort() => SortReversed = !SortReversed;
+
+    /// <summary>Fold or unfold one heading.</summary>
+    [RelayCommand]
+    public void ToggleGroup(SongGroup? group)
+    {
+        if (group is null) return;
+        if (!_collapsed.Remove(group.Key)) _collapsed.Add(group.Key);
+        ShowRows();
+    }
+
+    [RelayCommand]
+    private void CollapseGroups()
+    {
+        _collapsed.UnionWith(SongArranger.Keys(Tracks, Grouping));
+        ShowRows();
+    }
+
+    [RelayCommand]
+    private void ExpandGroups()
+    {
+        _collapsed.Clear();
+        ShowRows();
+    }
+
+    private bool Matches(TrackViewModel t) => Filter.Length == 0
+        || t.Title.Contains(Filter, StringComparison.OrdinalIgnoreCase)
+        || t.Artist.Contains(Filter, StringComparison.OrdinalIgnoreCase)
+        || t.Album.Contains(Filter, StringComparison.OrdinalIgnoreCase);
+
+    private void ArrangeSoon()
+    {
+        if (_arrangePending) return;
+        _arrangePending = true;
+        _ui.BeginInvoke(() => { if (_arrangePending) Arrange(); }, DispatcherPriority.DataBind);
+    }
+
+    private void Arrange()
+    {
+        _arrangePending = false;
+        _shown = SongArranger.Sort(Tracks.Where(Matches), Sort, SortReversed, Grouping);
+        ShowRows();
+    }
+
+    private static readonly HashSet<string> NothingCollapsed = new();
+
+    private void ShowRows()
+    {
+        // While filtering, matches in folded groups should be seen.
+        var rows = SongArranger.Rows(_shown, Grouping, Filter.Length > 0 ? NothingCollapsed : _collapsed, _settings.MusicFolders);
+        if (!rows.SequenceEqual(_rows)) _rows.ReplaceAll(rows);
     }
 
     // ------------------------------------------------------------------ the library
@@ -380,8 +480,8 @@ public sealed partial class MusicViewModel : ObservableObject
 
     private static TrackViewModel ToTrack(Song song)
     {
-        var t = new TrackViewModel { Path = song.Path, IsInLibrary = true };
-        t.Show(song.Tags);
+        var t = new TrackViewModel { Path = song.Path };
+        t.Show(song);
         return t;
     }
 
@@ -403,7 +503,7 @@ public sealed partial class MusicViewModel : ObservableObject
         var target = new List<TrackViewModel>(songs.Count);
         foreach (var s in songs)
         {
-            if (existing.TryGetValue(s.Path, out var t)) { t.IsInLibrary = true; t.Show(s.Tags); }
+            if (existing.TryGetValue(s.Path, out var t)) t.Show(s);
             else t = ToTrack(s);
             target.Add(t);
         }
@@ -414,6 +514,7 @@ public sealed partial class MusicViewModel : ObservableObject
         var kept = Tracks.Where(inTarget.Contains).ToList();
         var before = Tracks.ToHashSet();
         int changes = target.Count + Tracks.Count - 2 * kept.Count;
+        ArrangeSoon(); // even without new songs, titles and dates may have changed
         if (changes > 100 || !kept.SequenceEqual(target.Where(before.Contains))) { _tracks.ReplaceAll(target); return; }
         if (changes == 0) return;
         for (int i = Tracks.Count - 1; i >= 0; i--)
@@ -458,6 +559,7 @@ public sealed partial class MusicViewModel : ObservableObject
             Disc = tag.Disc,
             Year = tag.Year,
             Seconds = file.Properties?.Duration.TotalSeconds ?? 0,
+            Created = SongTags.CreatedIn(tag.Comment),
         };
     }
 
@@ -696,7 +798,12 @@ public sealed partial class MusicViewModel : ObservableObject
         Play(next);
     }
 
-    private List<TrackViewModel> VisibleTracks() => TracksView.Cast<TrackViewModel>().ToList();
+    /// <summary>The filtered, sorted list, songs in folded groups included.</summary>
+    private List<TrackViewModel> VisibleTracks()
+    {
+        if (_arrangePending) Arrange();
+        return _shown;
+    }
 
     private Pick<TrackViewModel> PickNext(bool userRequested) =>
         _order.Next(VisibleTracks(), CurrentTrack, Shuffle, Repeat, userRequested);

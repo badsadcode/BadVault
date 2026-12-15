@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1, 2, 3 and 4a ✅ done; 4b next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1, 2, 3, 4a and 4b ✅ done; 4c next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -119,6 +119,14 @@ grid; 4c ratings and stats.
 - Loose files (dropped on the window) aren't remembered, as before.
 - **For 4b:** that library has hardly any albums and is nearly all one artist in one folder, so Albums and Artists
   views would be almost empty. Sorting (newest first, title, length) and grouping by month added would help it more.
+
+**4b done (sorting, months and folders instead of Albums and Artists, which wait for the tag editor):**
+- `Services/SongArranger.cs` (WPF-free, unit-tested) sorts and builds one flat list of headings and songs. WPF's own
+  grouping is slow with thousands of rows. `MusicViewModel.Rows` is what's shown; `VisibleTracks()` is what plays,
+  in the same order, including songs under folded headings.
+- `Song.Date` is the best guess at a song's age: the date Suno writes in the comment, else the older of the file's
+  created and modified dates. Copying a collection to a new disk resets the first but not the second.
+- Raise `MusicLibrary.Version` when `SongTags` gains a field: the old list stays visible while every file is reread.
 - **For 4c:** the bin button empties the library and forgets the folders, so ratings and play counts need a file of
   their own that survives it.
 

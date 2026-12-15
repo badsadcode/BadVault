@@ -4,10 +4,11 @@
              xmlns:p="clr-namespace:BadVault.Views.Panels"
              xmlns:vm="clr-namespace:BadVault.ViewModels"
              xmlns:controls="clr-namespace:BadVault.Controls"
-             xmlns:views="clr-namespace:BadVault.Views">
+             xmlns:views="clr-namespace:BadVault.Views"
+             xmlns:s="clr-namespace:BadVault.Services">
     <p:PanelBase.Resources>
-        <DataTemplate x:Key="TrackTemplate" DataType="{x:Type vm:TrackViewModel}">
-            <Grid>
+        <DataTemplate DataType="{x:Type vm:TrackViewModel}">
+            <Grid ToolTip="{Binding Title}" ToolTipService.InitialShowDelay="800">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="18"/>
                     <ColumnDefinition Width="*"/>
@@ -27,6 +28,37 @@
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                     <Setter TargetName="Playing" Property="Visibility" Value="Visible"/>
                     <Setter TargetName="TrackTitle" Property="Foreground" Value="{DynamicResource Accent}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A month or folder heading: click folds its songs up -->
+        <DataTemplate DataType="{x:Type s:SongGroup}">
+            <Button Style="{StaticResource FlatButton}" Padding="6,6,10,6" HorizontalContentAlignment="Stretch"
+                    Command="{Binding DataContext.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}">
+                <Button.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Fold all" Tag="&#xE70E;" Command="{Binding CollapseGroupsCommand}"/>
+                        <MenuItem Header="Unfold all" Tag="&#xE70D;" Command="{Binding ExpandGroupsCommand}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <Button.Tag>
+                    <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                </Button.Tag>
+                <DockPanel>
+                    <TextBlock x:Name="Arrow" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Width="18" Foreground="{DynamicResource TextDim}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat=N0}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}"/>
+                        <TextBlock Text="{Binding Where}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFaint}"
+                                   Visibility="{Binding Where, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                    <Setter TargetName="Arrow" Property="Text" Value="&#xE76C;"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -129,14 +161,60 @@
                     </StackPanel>
                 </Border>
             </DockPanel>
-            <TextBox Grid.Row="1" Margin="0,6,0,0" Tag="Filter tracks" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"
-                     Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}"/>
+            <DockPanel Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}">
+                <Button x:Name="SortButton" DockPanel.Dock="Right" Content="&#xE8CB;" Margin="4,0,0,0" ToolTip="Sort and group" Click="OnSortButton">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsArranged}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="File order" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.File}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=File}"/>
+                            <MenuItem Header="Newest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Date}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Date}"/>
+                            <MenuItem Header="Title" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Title}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Title}"/>
+                            <MenuItem Header="Artist" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Artist}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Artist}"/>
+                            <MenuItem Header="Longest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Length}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Length}"/>
+                            <Separator/>
+                            <MenuItem Header="Reverse the order" Command="{Binding ReverseSortCommand}" IsChecked="{Binding SortReversed, Mode=OneWay}"/>
+                            <Separator/>
+                            <MenuItem Header="No headings" Command="{Binding GroupByCommand}" CommandParameter="{x:Static s:SongGrouping.None}"
+                                      IsChecked="{Binding Grouping, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=None}"/>
+                            <MenuItem Header="Group by month" Command="{Binding GroupByCommand}" CommandParameter="{x:Static s:SongGrouping.Month}"
+                                      IsChecked="{Binding Grouping, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Month}"/>
+                            <MenuItem Header="Group by folder" Command="{Binding GroupByCommand}" CommandParameter="{x:Static s:SongGrouping.Folder}"
+                                      IsChecked="{Binding Grouping, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Folder}"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <TextBox Tag="Filter tracks" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
+            </DockPanel>
         </Grid>
 
-        <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding TracksView}" ItemTemplate="{StaticResource TrackTemplate}"
+        <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding Rows}"
                  SelectionMode="Extended" MouseDoubleClick="OnTrackDoubleClick" KeyDown="OnTrackKeyDown"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                  Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                            <Setter Property="Focusable" Value="False"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="6,4,6,1"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ListBox.ItemContainerStyle>
             <ListBox.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="Play" Tag="&#xE768;" InputGestureText="Enter" Click="OnPlaySelected"/>
@@ -151,7 +229,7 @@
         </ListBox>
 
         <!-- Up next: drag to reorder, Alt+↑/↓ moves, Delete removes, Enter or double-click plays now -->
-        <ListBox x:Name="QueueList" Grid.Row="3" ItemsSource="{Binding UpNext}" ItemTemplate="{StaticResource TrackTemplate}"
+        <ListBox x:Name="QueueList" Grid.Row="3" ItemsSource="{Binding UpNext}"
                  SelectionMode="Extended" AllowDrop="True"
                  MouseDoubleClick="OnQueueDoubleClick" KeyDown="OnQueueKeyDown"
                  PreviewMouseLeftButtonDown="OnQueueMouseDown" PreviewMouseMove="OnQueueMouseMove"

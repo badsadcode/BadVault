@@ -38,6 +38,14 @@ public partial class MusicPanel : PanelBase
 
     // ------------------------------------------------------------------ songs
 
+    private void OnSortButton(object sender, RoutedEventArgs e)
+    {
+        var menu = SortButton.ContextMenu;
+        menu.PlacementTarget = SortButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
     private void OnTrackDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (ItemUnder(e.OriginalSource) is TrackViewModel t) Music?.PlayTrack(t);

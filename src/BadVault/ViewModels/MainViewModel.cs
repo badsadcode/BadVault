@@ -1310,6 +1310,10 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Music: Equalizer and Loudness", null, "\uE9E9", OpenSoundSettings);
         Add("Music: Turn Equalizer On/Off", null, "\uE9E9", () => Music.Sound.EqOn = !Music.Sound.EqOn);
         Add("Music: Add Music Folder…", null, "\uE8D6", () => Music.OpenFolderCommand.Execute(null));
+        Add("Music: Newest Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Date));
+        Add("Music: Group Songs by Month", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Month));
+        Add("Music: Group Songs by Folder", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Folder));
+        Add("Music: No Song Headings", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.None));
         Add("Music: Look for New Songs", null, "\uE72C", () => Music.RescanCommand.Execute(null));
         Add("Music: Play a Track…", null, "\uE8D6", () => PaletteRequested?.Invoke("!"));
         Add("Preferences: Settings", "Ctrl+,", "\uE713", OpenSettings);

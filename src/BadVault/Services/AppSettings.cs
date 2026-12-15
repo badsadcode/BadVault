@@ -82,6 +82,10 @@ public sealed class AppSettings
     public string? LastTrack { get; set; }
     /// <summary>The up next queue (file paths, front first), so it survives a restart.</summary>
     public List<string> UpNext { get; set; } = new();
+    /// <summary>The song list: File, Date, Title, Artist or Length; and None, Month or Folder headings.</summary>
+    public string MusicSort { get; set; } = "File";
+    public bool MusicSortReversed { get; set; }
+    public string MusicGrouping { get; set; } = "None";
     public bool EqOn { get; set; }
     /// <summary>The ten equalizer sliders in dB, 31 Hz to 16 kHz.</summary>
     public double[] EqGains { get; set; } = new double[10];

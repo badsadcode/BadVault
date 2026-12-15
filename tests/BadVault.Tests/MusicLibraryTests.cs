@@ -100,6 +100,20 @@ public sealed class MusicLibraryTests : IDisposable
     }
 
     [Fact]
+    public void A_library_from_an_older_version_shows_at_once_and_is_read_again()
+    {
+        Add("a.mp3");
+        Scan(Library(), Music);
+        string json = File.ReadAllText(Cache);
+        Assert.Contains("\"Version\":2", json);
+        File.WriteAllText(Cache, json.Replace("\"Version\":2", "\"Version\":1"));
+        var lib = Library();
+        Assert.Equal(["T:a"], Titles(lib.In([Music])));
+        Assert.Equal(1, Scan(lib, Music).Changed);
+        Assert.False(Scan(Library(), Music).AnyChange);
+    }
+
+    [Fact]
     public void A_cancelled_scan_stops_and_a_damaged_cache_is_rebuilt()
     {
         Add("a.mp3");
