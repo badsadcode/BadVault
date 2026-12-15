@@ -414,6 +414,19 @@ public static class SmokeTest
             music.GroupByCommand.Execute(Services.SongGrouping.None);
             music.SortByCommand.Execute(Services.SongSort.Title);
             Check(Rows().SequenceEqual(Rows().OrderBy(r => r, StringComparer.CurrentCultureIgnoreCase)) && vm.Settings.MusicSort == "Title", $"songs sort by title ({string.Join(",", Rows())})");
+
+            var c = music.Tracks.First(t => t.Title == "c");
+            music.Rate(new[] { c }, 5);
+            music.Rate(new[] { b }, 3);
+            music.SortByCommand.Execute(Services.SongSort.Rating);
+            Check(Rows().Take(2).SequenceEqual(new[] { "c", "b" }), "rated songs sort by their stars");
+            music.CurrentRating = 4;
+            Check(music.CurrentTrack!.Rating == 4 && panel?.FindName("Stars") is Controls.RatingStars { Value: 4 }, "the playing song can be rated");
+            await Settle(300);
+            Shot(window, "22f-music-ratings");
+            File.Move(Path.Combine(folder, "sub", "c.mp3"), Path.Combine(folder, "c.mp3"));
+            await music.Rescan();
+            Check(music.Tracks.First(t => t.Title == "c").Rating == 5, "a moved song keeps its stars");
             music.SortByCommand.Execute(Services.SongSort.File);
 
             music.ScanText = "Reading songs: 1,200 of 9,500";

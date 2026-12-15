@@ -59,6 +59,25 @@ public partial class MusicPanel : PanelBase
             Music?.AddToQueue(TrackList.SelectedItems);
             e.Handled = true;
         }
+        else if (Keyboard.Modifiers == ModifierKeys.None && Digit(e.Key) is >= 0 and <= 5 and var stars && TrackList.SelectedItems.Count > 0)
+        {
+            RateSelected(stars);
+            e.Handled = true;
+        }
+    }
+
+    private static int Digit(Key key) => key switch
+    {
+        >= Key.D0 and <= Key.D9 => key - Key.D0,
+        >= Key.NumPad0 and <= Key.NumPad9 => key - Key.NumPad0,
+        _ => -1,
+    };
+
+    private void RateSelected(int stars) => Music?.Rate(TrackList.SelectedItems.OfType<TrackViewModel>().ToList(), stars);
+
+    private void OnRate(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { CommandParameter: string stars }) RateSelected(int.Parse(stars));
     }
 
     private void OnPlaySelected(object sender, RoutedEventArgs e)

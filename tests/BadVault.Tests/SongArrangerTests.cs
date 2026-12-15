@@ -6,7 +6,8 @@ namespace BadVault.Tests;
 /// <summary>Sorting and month / folder headings for the song list.</summary>
 public class SongArrangerTests
 {
-    private sealed record Row(string Path, string Title, string Artist, double DurationSeconds, DateTime Date) : ISongRow;
+    private sealed record Row(string Path, string Title, string Artist, double DurationSeconds, DateTime Date,
+        int Rating = 0, int Plays = 0, DateTime? LastPlayed = null) : ISongRow;
 
     private static readonly string Root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Suno");
     private static readonly HashSet<string> Nothing = new();
@@ -37,6 +38,20 @@ public class SongArrangerTests
     [InlineData(SongSort.Artist, false, "cadb")]  // no artist: last
     [InlineData(SongSort.Artist, true, "adcb")]   // … both ways
     public void Sorts(SongSort sort, bool reverse, string expected) => Assert.Equal(expected, Order(sort, reverse));
+
+    [Theory]
+    [InlineData(SongSort.Rating, false, "cabd")]
+    [InlineData(SongSort.Rating, true, "acbd")]      // unrated last either way
+    [InlineData(SongSort.Plays, false, "adbc")]
+    [InlineData(SongSort.Plays, true, "bcda")]       // never played first
+    [InlineData(SongSort.LastPlayed, false, "dabc")]
+    [InlineData(SongSort.LastPlayed, true, "adbc")]  // never played last
+    public void Sorts_by_what_you_did_with_them(SongSort sort, bool reverse, string expected)
+    {
+        DateTime day = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        Row[] rows = [Songs[0] with { Rating = 2, Plays = 9, LastPlayed = day }, Songs[1], Songs[2] with { Rating = 5 }, Songs[3] with { Plays = 1, LastPlayed = day.AddDays(3) }];
+        Assert.Equal(expected, string.Concat(SongArranger.Sort(rows, sort, reverse, SongGrouping.None).Select(s => System.IO.Path.GetFileNameWithoutExtension(s.Path))));
+    }
 
     [Fact]
     public void Titles_sort_like_people_expect() // numbers by value, case ignored

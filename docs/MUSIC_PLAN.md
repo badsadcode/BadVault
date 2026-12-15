@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1, 2, 3, 4a and 4b ✅ done; 4c next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1 to 4 ✅ done; slice 5 next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -96,7 +96,7 @@ needs a reconnect-to-default-device path, tested by hand. *Size: M.*
 - If a song's loudness arrives while it plays, its level glides there over a second.
 - An "album" of more than 60 tracks is treated as separate songs: it's usually one tag on a whole collection.
 
-### 4. Library
+### 4. Library ✅
 A background scan builds the cache: incremental by file date and size, never on the UI thread, with a progress line.
 On top of it:
 - Music panel views: **Songs / Albums / Artists / Folders**, with search across all of them
@@ -127,8 +127,14 @@ grid; 4c ratings and stats.
 - `Song.Date` is the best guess at a song's age: the date Suno writes in the comment, else the older of the file's
   created and modified dates. Copying a collection to a new disk resets the first but not the second.
 - Raise `MusicLibrary.Version` when `SongTags` gains a field: the old list stays visible while every file is reread.
-- **For 4c:** the bin button empties the library and forgets the folders, so ratings and play counts need a file of
-  their own that survives it.
+
+**4c done:**
+- `Services/SongStats.cs` (WPF-free, unit-tested) keeps ratings, plays and last played in `music-stats.json`, apart
+  from the rebuildable `music.json`: the bin button doesn't touch it, and a damaged file is put aside.
+- Entries are keyed by path. A new file with the same name and size as a vanished one takes over its stats. Slice 6
+  changes file sizes and slice 7 moves files, so both should update the entries themselves.
+- `PlayCounter`: a play counts after half the song or four minutes of listening. Skipping ahead and pauses don't count.
+- The list isn't re-sorted the moment a rating or play count changes: rows would jump, and the play order with them.
 
 ### 5. Playlists + smart collections
 - **Playlists:** M3U/M3U8 import and export, with relative paths so a playlist survives moving the music folder.

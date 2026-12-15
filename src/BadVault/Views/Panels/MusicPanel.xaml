@@ -8,7 +8,7 @@
              xmlns:s="clr-namespace:BadVault.Services">
     <p:PanelBase.Resources>
         <DataTemplate DataType="{x:Type vm:TrackViewModel}">
-            <Grid ToolTip="{Binding Title}" ToolTipService.InitialShowDelay="800">
+            <Grid Background="Transparent" ToolTip="{Binding Details}" ToolTipService.InitialShowDelay="800">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="18"/>
                     <ColumnDefinition Width="*"/>
@@ -21,8 +21,12 @@
                     <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Subtitle, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
-                           Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <TextBlock Text="{Binding DurationSeconds, Converter={StaticResource SecondsToTime}}" FontSize="11"
+                               Foreground="{DynamicResource TextFaint}" HorizontalAlignment="Right"/>
+                    <TextBlock Text="{Binding Stars}" FontSize="9" Foreground="{DynamicResource Accent}" HorizontalAlignment="Right"
+                               Visibility="{Binding Stars, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
@@ -97,7 +101,9 @@
             </Border>
             <TextBlock Text="{Binding NowPlayingText}" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" TextTrimming="CharacterEllipsis"/>
             <TextBlock Text="{Binding CurrentTrack.Subtitle}" Foreground="{DynamicResource TextDim}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-            <controls:SeekSlider Margin="0,12,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}"
+            <controls:RatingStars x:Name="Stars" Margin="0,6,0,0" HorizontalAlignment="Left" Value="{Binding CurrentRating}"
+                                  Visibility="{Binding HasCurrentTrack, Converter={StaticResource BoolToVis}}"/>
+            <controls:SeekSlider Margin="0,8,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}"
                                  IsUserSeeking="{Binding IsUserSeeking}"/>
             <Grid>
                 <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
@@ -184,6 +190,12 @@
                                       IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Artist}"/>
                             <MenuItem Header="Longest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Length}"
                                       IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Length}"/>
+                            <MenuItem Header="Highest rated" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Rating}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Rating}"/>
+                            <MenuItem Header="Most played" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Plays}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Plays}"/>
+                            <MenuItem Header="Recently played" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.LastPlayed}"
+                                      IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=LastPlayed}"/>
                             <Separator/>
                             <MenuItem Header="Reverse the order" Command="{Binding ReverseSortCommand}" IsChecked="{Binding SortReversed, Mode=OneWay}"/>
                             <Separator/>
@@ -223,6 +235,14 @@
                     <MenuItem Header="Add to up next" Tag="&#xE710;" InputGestureText="Q" Command="{Binding AddToQueueCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                     <Separator/>
+                    <MenuItem Header="Rating" Tag="&#xE734;">
+                        <MenuItem Header="★★★★★" InputGestureText="5" CommandParameter="5" Click="OnRate"/>
+                        <MenuItem Header="★★★★" InputGestureText="4" CommandParameter="4" Click="OnRate"/>
+                        <MenuItem Header="★★★" InputGestureText="3" CommandParameter="3" Click="OnRate"/>
+                        <MenuItem Header="★★" InputGestureText="2" CommandParameter="2" Click="OnRate"/>
+                        <MenuItem Header="★" InputGestureText="1" CommandParameter="1" Click="OnRate"/>
+                        <MenuItem Header="No rating" InputGestureText="0" CommandParameter="0" Click="OnRate"/>
+                    </MenuItem>
                     <MenuItem Header="Show in folder" Tag="&#xE838;" Click="OnShowInFolder"/>
                 </ContextMenu>
             </ListBox.ContextMenu>

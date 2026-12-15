@@ -4,7 +4,7 @@ using System.IO;
 namespace BadVault.Services;
 
 /// <summary>File is the library's own order: folder by folder, by file name.</summary>
-public enum SongSort { File, Date, Title, Artist, Length }
+public enum SongSort { File, Date, Title, Artist, Length, Rating, Plays, LastPlayed }
 public enum SongGrouping { None, Month, Folder }
 
 /// <summary>What the arranger needs to know about a song.</summary>
@@ -16,6 +16,10 @@ public interface ISongRow
     double DurationSeconds { get; }
     /// <summary>UTC.</summary>
     DateTime Date { get; }
+    /// <summary>1 to 5 stars, 0 if not rated.</summary>
+    int Rating { get; }
+    int Plays { get; }
+    DateTime? LastPlayed { get; }
 }
 
 /// <summary>A heading in the song list. <see cref="Key"/> identifies it between rebuilds (what is folded up).</summary>
@@ -34,7 +38,7 @@ public static class SongArranger
 {
     /// <summary>
     /// The songs in order: this is also the order they play in. <paramref name="songs"/> must be in library order,
-    /// which settles ties. Dates start with the newest and lengths with the longest; <paramref name="reverse"/> flips that.
+    /// which settles ties. Dates start with the newest, and length, rating and plays with the most; <paramref name="reverse"/> flips that.
     /// Month headings always run newest first unless the dates themselves are reversed; folders are alphabetical.
     /// </summary>
     public static List<T> Sort<T>(IEnumerable<T> songs, SongSort sort, bool reverse, SongGrouping grouping) where T : ISongRow
@@ -48,6 +52,11 @@ public static class SongArranger
             SongSort.Title => By(list, s => s.Title, Names, reverse),
             // Songs without an artist go last either way.
             SongSort.Artist => By(list, s => s.Artist, Names, reverse).OrderBy(s => s.Artist.Length == 0),
+            // Songs that were never rated or played have no place in those orders: last either way.
+            SongSort.Rating => By(list, s => s.Rating, Comparer<int>.Default, !reverse).OrderBy(s => s.Rating == 0),
+            SongSort.LastPlayed => By(list, s => s.LastPlayed ?? default, Comparer<DateTime>.Default, !reverse).OrderBy(s => s.LastPlayed is null),
+            // … but "least played first" is how you find what you've never heard.
+            SongSort.Plays => By(list, s => s.Plays, Comparer<int>.Default, !reverse),
             _ => list,
         };
         // These sorts are stable, so the order within a heading is the one picked above.

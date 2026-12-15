@@ -84,6 +84,9 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   New, changed and deleted files are picked up in the background at each start, or with the refresh button.
 - **Sort and group**: by file, date, title, artist or length, with headings per month or folder that fold up. Music
   plays in the order you see. A song's date comes from its tags (Suno writes one), otherwise from the file.
+- **Ratings and play counts**: click the stars under the song, press `1`–`5` (`0` clears) on songs in the list, or
+  right-click. A play counts once you've heard half a song, or four minutes. Sort by highest rated, most played or
+  recently played. Kept by BadVault, never written into your files; a song you move keeps its stars.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
@@ -170,6 +173,7 @@ src/BadVault/
     LoudnessLibrary.cs       Measured loudness per track (loudness.json), filled in by LoudnessScanner in the background
     MusicLibrary.cs          The songs in your music folders and their tags (music.json), updated by a background scan
     SongArranger.cs          The song list's order and its month / folder headings
+    SongStats.cs             Ratings, play counts, last played (music-stats.json): the one music file worth backing up
     MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands

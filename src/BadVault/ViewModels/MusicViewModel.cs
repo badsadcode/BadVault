@@ -28,6 +28,38 @@ public sealed partial class TrackViewModel : ObservableObject, ISongRow
     public bool IsInLibrary { get; set; }
     /// <summary>How old the song is (see <see cref="Song.Date"/>); loose files count as new.</summary>
     public DateTime Date { get; set; } = DateTime.UtcNow;
+    /// <summary>1 to 5 stars, 0 if not rated.</summary>
+    [ObservableProperty] private int _rating;
+    [ObservableProperty] private int _plays;
+    [ObservableProperty] private DateTime? _lastPlayed;
+
+    public string Stars => new('★', Rating);
+
+    /// <summary>The tooltip: the full title, and what the list has no room for.</summary>
+    public string Details
+    {
+        get
+        {
+            var lines = new List<string> { Title };
+            if (Subtitle.Length > 0) lines.Add(Subtitle);
+            lines.Add("From " + Day(Date));
+            lines.Add(Plays == 0 ? "Not played yet" : $"Played {(Plays == 1 ? "once" : $"{Plays:N0} times")}{(LastPlayed is { } d ? ", last on " + Day(d) : "")}");
+            return string.Join("\n", lines);
+
+            static string Day(DateTime utc) => utc.ToLocalTime().ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    public void Show(SongStat stat)
+    {
+        Rating = stat.Rating;
+        Plays = stat.Plays;
+        LastPlayed = stat.LastPlayed;
+        OnPropertyChanged(nameof(Details));
+    }
+
+    partial void OnRatingChanged(int value) => OnPropertyChanged(nameof(Stars));
+
     /// <summary>See <see cref="SongGroup.IsHeader"/>.</summary>
     public bool IsHeader => false;
 
@@ -36,6 +68,7 @@ public sealed partial class TrackViewModel : ObservableObject, ISongRow
         IsInLibrary = true;
         Date = song.Date;
         Show(song.Tags);
+        OnPropertyChanged(nameof(Details));
     }
 
     public void Show(SongTags tags)
@@ -85,6 +118,9 @@ public sealed partial class MusicViewModel : ObservableObject
     private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
     private bool _arrangePending;
     private readonly MusicLibrary _library;
+    private readonly SongStats _stats = new(Path.Combine(AppSettings.AppDataDir, "music-stats.json"));
+    private readonly PlayCounter _counter = new();
+    private long _lastTick;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private CancellationTokenSource? _scanCancel;
     private Task _scan = Task.CompletedTask;
@@ -214,6 +250,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _timer.Tick += (_, _) =>
         {
+            CountListening();
             if (IsUserSeeking) return;
             _updatingFromTimer = true;
             Position = _engine.PositionSeconds;
@@ -225,6 +262,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _library = new MusicLibrary(Path.Combine(AppSettings.AppDataDir, "music.json"), AudioExtensions, ReadTags);
         _tracks.ReplaceAll(_library.In(settings.MusicFolders).Select(ToTrack));
         RestoreSession();
+        if (_stats.Problem is { } problem) _ui.BeginInvoke(() => Notify?.Invoke(problem), DispatcherPriority.ApplicationIdle);
         _ui.BeginInvoke(() => _ = ScanAsync(ScanReason.Start), DispatcherPriority.ApplicationIdle);
     }
 
@@ -235,6 +273,7 @@ public sealed partial class MusicViewModel : ObservableObject
         var byPath = Tracks.ToDictionary(t => t.Path, StringComparer.OrdinalIgnoreCase);
         var queue = _settings.UpNext.Select(p => byPath.GetValueOrDefault(p)).OfType<TrackViewModel>().ToList();
         if (_settings.LastTrack is { } last) CurrentTrack = byPath.GetValueOrDefault(last);
+        if (CurrentTrack is not null) Duration = CurrentTrack.DurationSeconds;
         _order.Context = CurrentTrack;
         if (UpNext.Count == 0) _order.Add(queue);
     }
@@ -258,6 +297,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _settings.LastTrack = newValue?.Path;
         OnPropertyChanged(nameof(NowPlayingText));
         OnPropertyChanged(nameof(HasCurrentTrack));
+        OnPropertyChanged(nameof(CurrentRating));
         AlbumArtData = null;
         if (newValue is null) AlbumArt = null;
         else _ = LoadAlbumArtAsync(newValue);
@@ -432,6 +472,7 @@ public sealed partial class MusicViewModel : ObservableObject
                 songs => _ui.BeginInvoke(() => { if (!cancel.IsCancellationRequested) ShowNew(songs); }),
                 cancel.Token));
             if (cancel.IsCancellationRequested) return;
+            _stats.Adopt(result.Songs.Select(s => (s.Path, s.Size))); // songs that moved keep their stars
             ShowLibrary(result.Songs);
             RestoreSession();
             Report(result, reason);
@@ -478,10 +519,11 @@ public sealed partial class MusicViewModel : ObservableObject
         else if (reason == ScanReason.Asked) Notify?.Invoke("🎵 Your music library is up to date");
     }
 
-    private static TrackViewModel ToTrack(Song song)
+    private TrackViewModel ToTrack(Song song)
     {
         var t = new TrackViewModel { Path = song.Path };
         t.Show(song);
+        t.Show(_stats.Of(song.Path));
         return t;
     }
 
@@ -503,7 +545,7 @@ public sealed partial class MusicViewModel : ObservableObject
         var target = new List<TrackViewModel>(songs.Count);
         foreach (var s in songs)
         {
-            if (existing.TryGetValue(s.Path, out var t)) t.Show(s);
+            if (existing.TryGetValue(s.Path, out var t)) { t.Show(s); t.Show(_stats.Of(s.Path)); }
             else t = ToTrack(s);
             target.Add(t);
         }
@@ -532,6 +574,7 @@ public sealed partial class MusicViewModel : ObservableObject
         {
             if (!existing.Add(f)) continue;
             var t = new TrackViewModel { Path = f, Title = Path.GetFileNameWithoutExtension(f) };
+            t.Show(_stats.Of(f));
             Tracks.Add(t);
             newTracks.Add(t);
         }
@@ -612,6 +655,7 @@ public sealed partial class MusicViewModel : ObservableObject
         if (pick.Track is not { } track) return;
         if (CurrentTrack is not null && CurrentTrack != track) _history.Add(CurrentTrack);
         CurrentTrack = track;
+        _counter.Start();
         _order.Started(track, pick.FromQueue);
         Duration = track.DurationSeconds;
         _updatingFromTimer = true;
@@ -623,6 +667,39 @@ public sealed partial class MusicViewModel : ObservableObject
         IsPlaying = true;
         _timer.Start();
         QueueNext();
+    }
+
+    // ------------------------------------------------------------------ ratings and play counts
+
+    /// <summary>The playing song's stars.</summary>
+    public int CurrentRating
+    {
+        get => CurrentTrack?.Rating ?? 0;
+        set { if (CurrentTrack is { } t && t.Rating != value) Rate([t], value); }
+    }
+
+    /// <summary>
+    /// Give songs 1 to 5 stars (0: none). A list sorted by rating isn't reshuffled right away: rows jumping out from
+    /// under the mouse, or a changed play order in the middle of a song, would be worse than a stale order.
+    /// </summary>
+    public void Rate(IReadOnlyList<TrackViewModel> tracks, int stars)
+    {
+        if (tracks.Count == 0) return;
+        _stats.Rate(tracks.Select(t => t.Path), stars);
+        foreach (var t in tracks) t.Show(_stats.Of(t.Path));
+        OnPropertyChanged(nameof(CurrentRating));
+        if (tracks.Count > 1) Notify?.Invoke(stars == 0 ? $"Cleared the rating of {tracks.Count:N0} songs" : $"{new string('★', stars)} for {tracks.Count:N0} songs");
+    }
+
+    /// <summary>Called by the timer: adds up what was really heard, and counts the play once it is enough.</summary>
+    private void CountListening()
+    {
+        long now = Environment.TickCount64, since = now - _lastTick;
+        _lastTick = now;
+        // Longer gaps are a pause or the PC sleeping, not listening.
+        if (!IsPlaying || since > 2000 || CurrentTrack is not { } t || !_counter.Heard(since / 1000.0, Duration)) return;
+        _stats.CountPlay(t.Path, DateTime.UtcNow);
+        t.Show(_stats.Of(t.Path));
     }
 
     // ------------------------------------------------------------------ up next
@@ -694,6 +771,7 @@ public sealed partial class MusicViewModel : ObservableObject
         if (pick.Track is not { } next) return;
         if (CurrentTrack is not null && CurrentTrack != next) _history.Add(CurrentTrack);
         CurrentTrack = next;
+        _counter.Start();
         _order.Started(next, pick.FromQueue);
         Duration = _engine.DurationSeconds > 0 ? _engine.DurationSeconds : next.DurationSeconds;
         _updatingFromTimer = true;
@@ -730,7 +808,13 @@ public sealed partial class MusicViewModel : ObservableObject
         if (IsPlaying) return;
         if (CurrentTrack is null) { TogglePlay(); return; }
         // After a restart the track is selected but not opened yet.
-        if (_engine.DurationSeconds <= 0 && Position <= 0) { Play(new(CurrentTrack, false)); return; }
+        if (_engine.DurationSeconds <= 0)
+        {
+            double at = Position; // where the seek bar was dragged to meanwhile
+            Play(new(CurrentTrack, false));
+            if (at > 0 && IsPlaying) Position = at;
+            return;
+        }
         _engine.Play();
         IsPlaying = true;
         _timer.Start();

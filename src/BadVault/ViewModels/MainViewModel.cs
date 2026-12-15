@@ -1311,6 +1311,9 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Music: Turn Equalizer On/Off", null, "\uE9E9", () => Music.Sound.EqOn = !Music.Sound.EqOn);
         Add("Music: Add Music Folder…", null, "\uE8D6", () => Music.OpenFolderCommand.Execute(null));
         Add("Music: Newest Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Date));
+        Add("Music: Highest Rated Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Rating));
+        Add("Music: Most Played Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Plays));
+        Add("Music: Recently Played Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.LastPlayed));
         Add("Music: Group Songs by Month", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Month));
         Add("Music: Group Songs by Folder", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Folder));
         Add("Music: No Song Headings", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.None));
