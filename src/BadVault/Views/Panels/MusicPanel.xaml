@@ -39,12 +39,14 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <controls:PanelHeader PanelId="Music" Title="MUSIC">
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource IconButton}" Content="&#xE8F4;" ToolTip="Add music folder" Command="{Binding OpenFolderCommand}"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="Add files" Command="{Binding AddFilesCommand}"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Clear playlist" Command="{Binding ClearPlaylistCommand}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Look for new and changed songs" Command="{Binding RescanCommand}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Empty the list and forget the folders (your files stay)" Command="{Binding ClearPlaylistCommand}"/>
             </StackPanel>
         </controls:PanelHeader>
 
@@ -171,12 +173,27 @@
             <TextBlock Text="Right-click a song for Play next or Add to up next (or select it and press Q). Queued songs play before the list carries on."
                        TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
         </StackPanel>
-        <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVisInv}}">
+        <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding IsEmptyShown, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="No music yet 🎧" HorizontalAlignment="Center" FontWeight="SemiBold"/>
             <TextBlock Text="Add a folder and BadVault will remember it. Drag audio files onto the window works too."
                        TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
             <Button Style="{StaticResource AccentButton}" Content="Add music folder" Margin="0,14,0,0" HorizontalAlignment="Center"
                     Command="{Binding OpenFolderCommand}"/>
+        </StackPanel>
+
+        <!-- What the library scan is doing -->
+        <StackPanel x:Name="ScanLine" Grid.Row="4" Margin="14,6,14,10" Visibility="{Binding ScanText, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding ScanText}" FontSize="11" Foreground="{DynamicResource TextDim}"/>
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding ScanFraction, Mode=OneWay}" Height="3" Margin="0,5,0,0">
+                <ProgressBar.Template>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" CornerRadius="1.5" Background="{DynamicResource Bg4}"/>
+                            <Border x:Name="PART_Indicator" CornerRadius="1.5" Background="{DynamicResource Accent}" HorizontalAlignment="Left"/>
+                        </Grid>
+                    </ControlTemplate>
+                </ProgressBar.Template>
+            </ProgressBar>
         </StackPanel>
     </Grid>
 </p:PanelBase>

@@ -102,6 +102,7 @@ public sealed class MediaControls : IDisposable
         switch (property)
         {
             case nameof(MusicViewModel.CurrentTrack):
+            case nameof(MusicViewModel.AlbumArt): // loads a moment after the track starts
                 UpdateTrack();
                 break;
             case nameof(MusicViewModel.IsPlaying):

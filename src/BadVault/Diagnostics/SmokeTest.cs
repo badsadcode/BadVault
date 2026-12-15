@@ -381,6 +381,37 @@ public static class SmokeTest
         music.ShowQueue = false;
         await Settle(400);
 
+        Step("music library");
+        string folder = Path.Combine(Path.GetDirectoryName(vault) ?? vault, "bv-smoke-music-" + Environment.ProcessId);
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "sub"));
+            foreach (var n in new[] { "b.mp3", "a.mp3", "sub/c.mp3", "cover.jpg" }) File.WriteAllText(Path.Combine(folder, n), "not really audio");
+            string[] InFolder() => music.Tracks.Where(t => t.Path.StartsWith(folder)).Select(t => t.Title).ToArray();
+            int loose = music.Tracks.Count;
+            await music.AddFolderAsync(folder);
+            Check(InFolder().SequenceEqual(new[] { "a", "b", "c" }), $"a music folder is scanned, sorted ({string.Join(",", InFolder())})");
+            Check(music.Tracks.Count == loose + 3, "loose songs stay in the list");
+            var b = music.Tracks.First(t => t.Title == "b");
+            File.Delete(Path.Combine(folder, "a.mp3"));
+            File.WriteAllText(Path.Combine(folder, "aa.mp3"), "new");
+            await music.Rescan();
+            Check(InFolder().SequenceEqual(new[] { "aa", "b", "c" }), $"a rescan finds new and deleted songs ({string.Join(",", InFolder())})");
+            Check(music.Tracks.Contains(b), "songs that didn't change are left alone");
+            Check(File.Exists(Path.Combine(Services.AppSettings.AppDataDir, "music.json")) && music.ScanText == "", "the library is saved and the progress line is gone");
+            music.ScanText = "Reading songs: 1,200 of 9,500";
+            music.ScanFraction = 0.13;
+            await Settle(300);
+            Shot(window, "22d-music-scan");
+            music.ScanText = "";
+        }
+        finally
+        {
+            vm.Settings.MusicFolders.Clear();
+            await music.Rescan();
+            try { Directory.Delete(folder, true); } catch { }
+        }
+
         Step("equalizer");
         var sound = music.Sound;
         vm.OpenSoundSettingsCommand.Execute(null);

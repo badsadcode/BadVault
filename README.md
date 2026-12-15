@@ -80,6 +80,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Album art and tags via TagLib, shuffle, repeat off/all/one, seek, volume/mute, filter.
 - **Mini player** along the bottom of the window once something plays: art, title, shuffle / previous / play /
   next / random, seek, volume. ✕ hides it (the music keeps going) and ♫ in the status bar brings it back.
+- **Remembers your library**: songs and their tags are kept between starts, so even thousands are there right away.
+  New, changed and deleted files are picked up in the background at each start, or with the refresh button.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
@@ -164,6 +166,7 @@ src/BadVault/
     Audio/PlayOrder.cs       What plays next: up next queue, list order, shuffle, repeat
     Audio/Equalizer.cs       10-band EQ and its presets; Audio/Loudness.cs: LUFS meter, levelling maths, limiter
     LoudnessLibrary.cs       Measured loudness per track (loudness.json), filled in by LoudnessScanner in the background
+    MusicLibrary.cs          The songs in your music folders and their tags (music.json), updated by a background scan
     MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands

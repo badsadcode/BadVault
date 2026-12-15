@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1, 2 and 3 ✅ done; slice 4 next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1, 2, 3 and 4a ✅ done; 4b next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -107,6 +107,21 @@ On top of it:
 *Size: L.* This is the biggest slice and could be split: 4a scan + cache + Songs view; 4b Albums/Artists views + art
 grid; 4c ratings and stats.
 
+**4a done (notes for whoever continues):**
+- `Services/MusicLibrary.cs` (WPF-free, unit-tested) keeps every song and its tags in `music.json`. A scan compares
+  size and date, and opens only new or changed files. An unreachable folder (unplugged drive) keeps its songs.
+- `MusicViewModel` shows the remembered songs at once, scans when the window is idle, and changes the list in place
+  for small differences. Track objects survive a rescan, because they may be playing or queued.
+- A first scan fills the list as it goes and saves every 1000 songs, so closing the app half way loses little.
+- Measured on Tom's library (9,516 songs among 541,000 files on a hard disk): reading all tags took about 2 minutes
+  on every start. Now only the first scan does that; later starts read about 4 MB and are done within seconds.
+- Already stored for later: album artist, genre, track, disc, year, and the date each file arrived (its creation date).
+- Loose files (dropped on the window) aren't remembered, as before.
+- **For 4b:** that library has hardly any albums and is nearly all one artist in one folder, so Albums and Artists
+  views would be almost empty. Sorting (newest first, title, length) and grouping by month added would help it more.
+- **For 4c:** the bin button empties the library and forgets the folders, so ratings and play counts need a file of
+  their own that survives it.
+
 ### 5. Playlists + smart collections
 - **Playlists:** M3U/M3U8 import and export, with relative paths so a playlist survives moving the music folder.
 - **Smart collections:** saved rules like "rating ≥ 4", "not played in 30 days", "added this month", "genre is
@@ -128,8 +143,6 @@ can reverse) and updates playlists and the library cache. *Size: M.* Last on pur
 ## Questions for Tom
 
 1. **Formats:** is Ogg/Opus worth a second dependency? NAudio.Vorbis is small and MIT; Opus means Concentus.
-2. **Library scope:** only the folders you add (today's behaviour), or should it also offer to watch your Windows
-   Music folder?
-3. **Ratings:** in BadVault's cache only (safe, invisible to other players), or also written into the files' tags
-   (shared with foobar/MusicBee, but it touches the files)? I'd start cache-only.
+2. **Library scope:** decided (2026-12-15): only the folders you add.
+3. **Ratings:** decided (2026-12-15): in BadVault only, never written into the files.
 4. **Vault tie-in** (playlists in notes): yes, later, or never?

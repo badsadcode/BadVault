@@ -24,16 +24,40 @@ public sealed partial class TrackViewModel : ObservableObject
     [ObservableProperty] private bool _isCurrent;
 
     public string Subtitle => string.IsNullOrEmpty(Artist) ? Album : string.IsNullOrEmpty(Album) ? Artist : $"{Artist} · {Album}";
+    /// <summary>In one of the music folders (not a loose file dropped on the window).</summary>
+    public bool IsInLibrary { get; set; }
+
+    public void Show(SongTags tags)
+    {
+        Title = tags.Title.Length > 0 ? tags.Title : System.IO.Path.GetFileNameWithoutExtension(Path);
+        Artist = tags.Artist;
+        Album = tags.Album;
+        DurationSeconds = tags.Seconds;
+    }
+
     partial void OnArtistChanged(string value) => OnPropertyChanged(nameof(Subtitle));
     partial void OnAlbumChanged(string value) => OnPropertyChanged(nameof(Subtitle));
 }
 
 /// <summary>
-/// The built-in music player: a playlist built from folders, an up next queue, shuffle/repeat, seek and volume.
+/// The built-in music player: the songs in the user's music folders (remembered by <see cref="MusicLibrary"/>), an up next queue, shuffle/repeat, seek and volume.
 /// Because every serious note-taking session needs a soundtrack.
 /// </summary>
 public sealed partial class MusicViewModel : ObservableObject
 {
+    /// <summary>A list that can be swapped in one go, instead of thousands of change events.</summary>
+    private sealed class TrackList : ObservableCollection<TrackViewModel>
+    {
+        public void ReplaceAll(IEnumerable<TrackViewModel> tracks)
+        {
+            Items.Clear();
+            foreach (var t in tracks) Items.Add(t);
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
+    }
+
     public static readonly string[] AudioExtensions = { ".mp3", ".wav", ".wma", ".m4a", ".aac", ".flac", ".ogg", ".opus" };
 
     private readonly AudioEngine _engine = new();
@@ -44,7 +68,13 @@ public sealed partial class MusicViewModel : ObservableObject
     private Pick<TrackViewModel> _queued; // what the engine will play next, gaplessly
     private bool _requeuePending;
 
-    public ObservableCollection<TrackViewModel> Tracks { get; } = new();
+    private readonly TrackList _tracks = new();
+    private readonly MusicLibrary _library;
+    private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+    private CancellationTokenSource? _scanCancel;
+    private Task _scan = Task.CompletedTask;
+
+    public ObservableCollection<TrackViewModel> Tracks => _tracks;
     public ICollectionView TracksView { get; }
     /// <summary>Equalizer and loudness levelling.</summary>
     public SoundViewModel Sound { get; }
@@ -58,6 +88,10 @@ public sealed partial class MusicViewModel : ObservableObject
     [ObservableProperty] private ImageSource? _albumArt;
     [ObservableProperty] private string _filter = "";
     [ObservableProperty] private bool _isMuted;
+    /// <summary>What the library scan is doing ("" when there is nothing to say).</summary>
+    [ObservableProperty] private string _scanText = "";
+    /// <summary>0 to 1 while songs are being read.</summary>
+    [ObservableProperty] private double _scanFraction;
     /// <summary>The panel shows the up next queue instead of the song list.</summary>
     [ObservableProperty] private bool _showQueue;
 
@@ -110,6 +144,8 @@ public sealed partial class MusicViewModel : ObservableObject
     public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
     public string VolumeGlyph => IsMuted || Volume == 0 ? "\uE74F" : Volume < 0.33 ? "\uE993" : Volume < 0.66 ? "\uE994" : "\uE995";
     public bool HasTracks => Tracks.Count > 0;
+    /// <summary>The "add a folder" invitation; not while the first scan is still looking.</summary>
+    public bool IsEmptyShown => !HasTracks && ScanText.Length == 0;
     public bool HasQueue => UpNext.Count > 0;
     /// <summary>The Songs half of the Songs | Up next switch.</summary>
     public bool ShowSongs { get => !ShowQueue; set => ShowQueue = !value; }
@@ -144,13 +180,14 @@ public sealed partial class MusicViewModel : ObservableObject
         Tracks.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(HasTracks));
+            OnPropertyChanged(nameof(IsEmptyShown));
             OnPropertyChanged(nameof(IsQueueEmptyShown));
             if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
             {
                 var still = Tracks.ToHashSet();
                 _order.RemoveWhere(t => !still.Contains(t));
             }
-            if (_queued.Track is null || !Tracks.Contains(_queued.Track)) RequeueSoon();
+            if (_queued.Track is null || (e.Action != NotifyCollectionChangedAction.Add && !Tracks.Contains(_queued.Track))) RequeueSoon();
         };
         UpNext.CollectionChanged += (_, _) =>
         {
@@ -172,15 +209,22 @@ public sealed partial class MusicViewModel : ObservableObject
             if (Duration <= 0) Duration = _engine.DurationSeconds;
         };
 
-        foreach (var folder in settings.MusicFolders.Where(Directory.Exists))
-            AddFolder(folder, remember: false);
+        // What we knew last time, right away; then see what changed once the window is up.
+        _library = new MusicLibrary(Path.Combine(AppSettings.AppDataDir, "music.json"), AudioExtensions, ReadTags);
+        _tracks.ReplaceAll(_library.In(settings.MusicFolders).Select(ToTrack));
+        RestoreSession();
+        _ui.BeginInvoke(() => _ = ScanAsync(ScanReason.Start), DispatcherPriority.ApplicationIdle);
+    }
 
-        if (settings.LastTrack is not null)
-            CurrentTrack = Tracks.FirstOrDefault(t => t.Path.Equals(settings.LastTrack, StringComparison.OrdinalIgnoreCase));
+    /// <summary>The song and the up next queue from last time, once their tracks are there.</summary>
+    private void RestoreSession()
+    {
+        if (CurrentTrack is not null || Tracks.Count == 0) return;
+        var byPath = Tracks.ToDictionary(t => t.Path, StringComparer.OrdinalIgnoreCase);
+        var queue = _settings.UpNext.Select(p => byPath.GetValueOrDefault(p)).OfType<TrackViewModel>().ToList();
+        if (_settings.LastTrack is { } last) CurrentTrack = byPath.GetValueOrDefault(last);
         _order.Context = CurrentTrack;
-
-        var byPath = Tracks.GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        _order.Add(settings.UpNext.Select(p => byPath.GetValueOrDefault(p)).OfType<TrackViewModel>().ToList());
+        if (UpNext.Count == 0) _order.Add(queue);
     }
 
     partial void OnShowQueueChanged(bool value)
@@ -191,6 +235,7 @@ public sealed partial class MusicViewModel : ObservableObject
     }
 
     partial void OnFilterChanged(string value) { TracksView.Refresh(); RequeueSoon(); }
+    partial void OnScanTextChanged(string value) => OnPropertyChanged(nameof(IsEmptyShown));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayGlyph));
     partial void OnIsMutedChanged(bool value) { _engine.IsMuted = value; OnPropertyChanged(nameof(VolumeGlyph)); }
 
@@ -201,17 +246,33 @@ public sealed partial class MusicViewModel : ObservableObject
         _settings.LastTrack = newValue?.Path;
         OnPropertyChanged(nameof(NowPlayingText));
         OnPropertyChanged(nameof(HasCurrentTrack));
-        AlbumArtData = newValue is null ? null : ReadAlbumArt(newValue.Path);
-        AlbumArt = AlbumArtData is null ? null : DecodeAlbumArt(AlbumArtData);
+        AlbumArtData = null;
+        if (newValue is null) AlbumArt = null;
+        else _ = LoadAlbumArtAsync(newValue);
     }
 
-    // ------------------------------------------------------------------ playlist building
+    /// <summary>In the background: the drive may have to wake up first. The old picture stays until then.</summary>
+    private async Task LoadAlbumArtAsync(TrackViewModel track)
+    {
+        var (data, image) = await Task.Run(() =>
+        {
+            var d = ReadAlbumArt(track.Path);
+            return (d, d is null ? null : DecodeAlbumArt(d));
+        });
+        if (CurrentTrack != track) return;
+        AlbumArtData = data;
+        AlbumArt = image;
+    }
+
+    // ------------------------------------------------------------------ the library
+
+    private enum ScanReason { Start, AddedFolder, Asked }
 
     [RelayCommand]
     private void OpenFolder()
     {
         var dlg = new OpenFolderDialog { Title = "Choose a music folder" };
-        if (dlg.ShowDialog() == true) AddFolder(dlg.FolderName, remember: true);
+        if (dlg.ShowDialog() == true) _ = AddFolderAsync(dlg.FolderName);
     }
 
     [RelayCommand]
@@ -233,32 +294,135 @@ public sealed partial class MusicViewModel : ObservableObject
         Tracks.Clear();
         CurrentTrack = null;
         _settings.MusicFolders.Clear();
+        _ = ScanAsync(ScanReason.Start); // forgets the remembered songs too
     }
 
-    public void AddFolder(string folder, bool remember)
+    /// <summary>Look for new, changed and deleted files in the music folders.</summary>
+    [RelayCommand]
+    public Task Rescan() => ScanAsync(ScanReason.Asked);
+
+    public Task AddFolderAsync(string folder)
     {
-        IEnumerable<string> files;
+        if (!_settings.MusicFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _settings.MusicFolders.Add(folder);
+        return ScanAsync(ScanReason.AddedFolder);
+    }
+
+    /// <summary>Scan in the background and show what changed. A new scan replaces one that is still running.</summary>
+    private async Task ScanAsync(ScanReason reason)
+    {
+        _scanCancel?.Cancel();
+        var cancel = _scanCancel = new CancellationTokenSource();
+        var before = _scan;
+        var done = new TaskCompletionSource();
+        _scan = done.Task;
         try
         {
-            files = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                .Where(f => AudioExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            await before;
+            if (cancel.IsCancellationRequested) return;
+            var folders = _settings.MusicFolders.ToList();
+            if (folders.Count == 0)
+            {
+                if (_library.Count > 0) await Task.Run(() => _library.KeepOnly([]));
+                return;
+            }
+
+            bool quiet = reason == ScanReason.Start && HasTracks; // a routine check: speak up only if there's work
+            var result = await Task.Run(() => _library.Scan(folders,
+                p => _ui.BeginInvoke(() => { if (!cancel.IsCancellationRequested && _scanCancel == cancel) ShowProgress(p, quiet); }),
+                songs => _ui.BeginInvoke(() => { if (!cancel.IsCancellationRequested) ShowNew(songs); }),
+                cancel.Token));
+            if (cancel.IsCancellationRequested) return;
+            ShowLibrary(result.Songs);
+            RestoreSession();
+            Report(result, reason);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Notify?.Invoke($"Couldn't read {folder}: {ex.Message}");
-            return;
+            App.Log("Music scan", ex);
+            Notify?.Invoke("Couldn't scan your music: " + ex.Message);
         }
-
-        int added = AddTracks(files);
-        if (remember)
+        finally
         {
-            if (!_settings.MusicFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _settings.MusicFolders.Add(folder);
-            Notify?.Invoke($"🎵 Added {added} tracks from {Path.GetFileName(folder)}");
+            if (_scanCancel == cancel)
+            {
+                _scanCancel = null; // progress still on its way is now stale
+                ScanText = "";
+                ScanFraction = 0;
+            }
+            done.SetResult();
         }
     }
 
+    private void ShowProgress(ScanProgress p, bool quiet)
+    {
+        if (p.Total == 0 && quiet) return;
+        ScanText = p.Total == 0 ? "Looking for music…" : $"Reading songs: {p.Done:N0} of {p.Total:N0}";
+        ScanFraction = p.Total == 0 ? 0 : (double)p.Done / p.Total;
+    }
+
+    private void Report(ScanResult r, ScanReason reason)
+    {
+        if (r.Unreachable.Count > 0)
+            Notify?.Invoke($"Can't reach {string.Join(", ", r.Unreachable)}. Its songs stay in the list for when it's back");
+        else if (reason == ScanReason.AddedFolder)
+            Notify?.Invoke(r.Added == 0 ? "No new songs in that folder" : $"🎵 Added {r.Added:N0} songs");
+        else if (r.AnyChange)
+        {
+            var parts = new List<string>();
+            if (r.Added > 0) parts.Add($"{r.Added:N0} new");
+            if (r.Changed > 0) parts.Add($"{r.Changed:N0} changed");
+            if (r.Removed > 0) parts.Add($"{r.Removed:N0} gone");
+            Notify?.Invoke("🎵 Music library: " + string.Join(", ", parts));
+        }
+        else if (reason == ScanReason.Asked) Notify?.Invoke("🎵 Your music library is up to date");
+    }
+
+    private static TrackViewModel ToTrack(Song song)
+    {
+        var t = new TrackViewModel { Path = song.Path, IsInLibrary = true };
+        t.Show(song.Tags);
+        return t;
+    }
+
+    /// <summary>Songs found so far in a running scan: at the end for now, <see cref="ShowLibrary"/> sorts them in.</summary>
+    private void ShowNew(IReadOnlyList<Song> songs)
+    {
+        var known = Tracks.Select(t => t.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in songs)
+            if (known.Add(s.Path)) Tracks.Add(ToTrack(s));
+    }
+
+    /// <summary>
+    /// Make the list match the library: existing tracks keep their objects (they may be playing or queued), loose files
+    /// stay at the end. Small changes are made in place so the list doesn't jump; big ones swap it in one go.
+    /// </summary>
+    private void ShowLibrary(IReadOnlyList<Song> songs)
+    {
+        var existing = Tracks.ToDictionary(t => t.Path, StringComparer.OrdinalIgnoreCase);
+        var target = new List<TrackViewModel>(songs.Count);
+        foreach (var s in songs)
+        {
+            if (existing.TryGetValue(s.Path, out var t)) { t.IsInLibrary = true; t.Show(s.Tags); }
+            else t = ToTrack(s);
+            target.Add(t);
+        }
+        var inTarget = target.ToHashSet();
+        target.AddRange(Tracks.Where(t => !t.IsInLibrary && !inTarget.Contains(t)));
+        inTarget.UnionWith(target);
+
+        var kept = Tracks.Where(inTarget.Contains).ToList();
+        var before = Tracks.ToHashSet();
+        int changes = target.Count + Tracks.Count - 2 * kept.Count;
+        if (changes > 100 || !kept.SequenceEqual(target.Where(before.Contains))) { _tracks.ReplaceAll(target); return; }
+        if (changes == 0) return;
+        for (int i = Tracks.Count - 1; i >= 0; i--)
+            if (!inTarget.Contains(Tracks[i])) Tracks.RemoveAt(i);
+        for (int i = 0; i < target.Count; i++)
+            if (i >= Tracks.Count || Tracks[i] != target[i]) Tracks.Insert(i, target[i]);
+    }
+
+    /// <summary>Loose files (dropped on the window, opened from the explorer): in the list until the app closes.</summary>
     public int AddTracks(IEnumerable<string> files)
     {
         var existing = new HashSet<string>(Tracks.Select(t => t.Path), StringComparer.OrdinalIgnoreCase);
@@ -271,24 +435,30 @@ public sealed partial class MusicViewModel : ObservableObject
             newTracks.Add(t);
         }
         // Read tags in the background; the list shows file names until then.
-        _ = Task.Run(() => { foreach (var t in newTracks) ReadTags(t); });
+        _ = Task.Run(() =>
+        {
+            foreach (var t in newTracks)
+                try { if (ReadTags(t.Path) is { } tags) t.Show(tags); } catch { /* broken tags: keep the file name */ }
+        });
         return newTracks.Count;
     }
 
-    private static void ReadTags(TrackViewModel t)
+    private static SongTags? ReadTags(string path)
     {
-        try
+        using var file = TagLib.File.Create(path);
+        var tag = file.Tag;
+        return new SongTags
         {
-            using var file = TagLib.File.Create(t.Path);
-            if (!string.IsNullOrWhiteSpace(file.Tag.Title)) t.Title = file.Tag.Title;
-            t.Artist = file.Tag.FirstPerformer ?? file.Tag.FirstAlbumArtist ?? "";
-            t.Album = file.Tag.Album ?? "";
-            t.DurationSeconds = file.Properties?.Duration.TotalSeconds ?? 0;
-        }
-        catch
-        {
-            // Unsupported or broken tags: keep the file name.
-        }
+            Title = tag.Title?.Trim() ?? "",
+            Artist = tag.FirstPerformer ?? tag.FirstAlbumArtist ?? "",
+            Album = tag.Album ?? "",
+            AlbumArtist = tag.FirstAlbumArtist ?? "",
+            Genre = tag.FirstGenre ?? "",
+            Track = tag.Track,
+            Disc = tag.Disc,
+            Year = tag.Year,
+            Seconds = file.Properties?.Duration.TotalSeconds ?? 0,
+        };
     }
 
     private static byte[]? ReadAlbumArt(string path)
