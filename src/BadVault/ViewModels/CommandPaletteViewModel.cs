@@ -87,7 +87,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     // ------------------------------------------------------------------ providers
 
     private IEnumerable<PaletteItem> Commands(string q) =>
-        Ranked(_main.Commands, c => c.Title, q)
+        Ranked(_main.AllCommands, c => c.Title, q)
             .Select(x => new PaletteItem
             {
                 Title = x.item.Title, Shortcut = x.item.Shortcut, Glyph = x.item.Glyph, Execute = x.item.Execute, Score = x.score,

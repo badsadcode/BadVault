@@ -7,7 +7,7 @@ namespace BadVault.Tests;
 public class SongArrangerTests
 {
     private sealed record Row(string Path, string Title, string Artist, double DurationSeconds, DateTime Date,
-        int Rating = 0, int Plays = 0, DateTime? LastPlayed = null) : ISongRow;
+        int Rating = 0, int Plays = 0, DateTime? LastPlayed = null, string Album = "", string Genre = "") : ISongRow;
 
     private static readonly string Root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Suno");
     private static readonly HashSet<string> Nothing = new();

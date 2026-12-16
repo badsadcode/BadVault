@@ -517,7 +517,9 @@ public partial class MainWindow : Window
             int added = _vm.Music.AddTracks(audio);
             _vm.ShowToast($"🎵 Added {added} track(s)");
         }
-        foreach (var p in paths.Except(audio).Where(File.Exists)) _vm.OpenFile(p);
+        var playlists = paths.Where(p => Services.M3u.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToList();
+        _vm.Music.Playlists.Import(playlists);
+        foreach (var p in paths.Except(audio).Except(playlists).Where(File.Exists)) _vm.OpenFile(p);
     }
 }
 

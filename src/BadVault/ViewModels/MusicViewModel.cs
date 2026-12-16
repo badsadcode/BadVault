@@ -14,12 +14,16 @@ using Microsoft.Win32;
 
 namespace BadVault.ViewModels;
 
+/// <summary>What the Music panel shows below the player.</summary>
+public enum MusicPage { Songs, Playlists, UpNext }
+
 public sealed partial class TrackViewModel : ObservableObject, ISongRow
 {
     public required string Path { get; init; }
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _artist = "";
     [ObservableProperty] private string _album = "";
+    public string Genre { get; set; } = "";
     [ObservableProperty] private double _durationSeconds;
     [ObservableProperty] private bool _isCurrent;
 
@@ -76,6 +80,7 @@ public sealed partial class TrackViewModel : ObservableObject, ISongRow
         Title = tags.Title.Length > 0 ? tags.Title : System.IO.Path.GetFileNameWithoutExtension(Path);
         Artist = tags.Artist;
         Album = tags.Album;
+        Genre = tags.Genre;
         DurationSeconds = tags.Seconds;
     }
 
@@ -114,7 +119,10 @@ public sealed partial class MusicViewModel : ObservableObject
 
     private readonly BulkList<TrackViewModel> _tracks = new();
     private readonly BulkList<object> _rows = new();
-    private List<TrackViewModel> _shown = new(); // filtered and sorted: what plays, in this order
+    private List<TrackViewModel> _shown = new(); // the list on screen, filtered and sorted
+    private SongListItem? _source;               // which list that is (null: the library)
+    private List<TrackViewModel> _playing = new(); // the list that plays, when it isn't the one on screen
+    private SongListItem? _playingSource;
     private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
     private bool _arrangePending;
     private readonly MusicLibrary _library;
@@ -131,6 +139,7 @@ public sealed partial class MusicViewModel : ObservableObject
     public ObservableCollection<object> Rows => _rows;
     /// <summary>Equalizer and loudness levelling.</summary>
     public SoundViewModel Sound { get; }
+    public PlaylistsViewModel Playlists { get; }
     /// <summary>The up next queue, front first: plays before the list carries on.</summary>
     public ObservableCollection<TrackViewModel> UpNext => _order.UpNext;
 
@@ -145,8 +154,9 @@ public sealed partial class MusicViewModel : ObservableObject
     [ObservableProperty] private string _scanText = "";
     /// <summary>0 to 1 while songs are being read.</summary>
     [ObservableProperty] private double _scanFraction;
-    /// <summary>The panel shows the up next queue instead of the song list.</summary>
-    [ObservableProperty] private bool _showQueue;
+    [ObservableProperty] private MusicPage _page;
+    /// <summary>The playlist or smart collection that is open on the Playlists page (null: the list of them).</summary>
+    [ObservableProperty] private SongListItem? _openList;
 
     private double _position;
     /// <summary>Playback position in seconds. Setting it from the UI seeks.</summary>
@@ -200,8 +210,20 @@ public sealed partial class MusicViewModel : ObservableObject
     /// <summary>The "add a folder" invitation; not while the first scan is still looking.</summary>
     public bool IsEmptyShown => !HasTracks && ScanText.Length == 0;
     public bool HasQueue => UpNext.Count > 0;
-    /// <summary>The Songs half of the Songs | Up next switch.</summary>
-    public bool ShowSongs { get => !ShowQueue; set => ShowQueue = !value; }
+    // The Songs | Playlists | Up next switch.
+    public bool ShowSongs { get => Page == MusicPage.Songs; set { if (value) Page = MusicPage.Songs; } }
+    public bool ShowPlaylists { get => Page == MusicPage.Playlists; set { if (value) Page = MusicPage.Playlists; } }
+    public bool ShowQueue { get => Page == MusicPage.UpNext; set { if (value) Page = MusicPage.UpNext; else if (ShowQueue) Page = MusicPage.Songs; } }
+    public bool IsListOfListsShown => ShowPlaylists && OpenList is null;
+    public bool IsOpenListShown => ShowPlaylists && OpenList is not null;
+    /// <summary>The song list is on screen: the library, or an open playlist.</summary>
+    public bool IsSongListShown => ShowSongs || IsOpenListShown;
+    public bool IsOpenListEmpty => IsOpenListShown && Rows.Count == 0;
+    public string OpenListHint => Filter.Length > 0 ? "No song in here matches the filter."
+        : OpenList is { IsSmart: true } ? "No songs match its rules right now."
+        : "Nothing in here yet. Right-click songs and choose Add to playlist.";
+    /// <summary>Songs can be dragged around: a playlist in its own order, all of it showing.</summary>
+    public bool CanReorder => IsOpenListShown && OpenList!.IsPlaylist && !IsArranged && Filter.Length == 0;
     public bool CanClearQueue => ShowQueue && HasQueue;
     public bool IsQueueEmptyShown => ShowQueue && !HasQueue && HasTracks;
     public string UpNextLabel => UpNext.Count == 0 ? "Up next" : $"Up next · {UpNext.Count}";
@@ -219,6 +241,10 @@ public sealed partial class MusicViewModel : ObservableObject
         _engine.Volume = settings.Volume;
         Sound = new SoundViewModel(settings, _engine, Tracks);
         Sound.Notify += msg => Notify?.Invoke(msg);
+        Playlists = new PlaylistsViewModel(this);
+        Playlists.Notify += msg => Notify?.Invoke(msg);
+        Playlists.Changed += item => { if (item == _source) { Arrange(); OnPropertyChanged(nameof(OpenList)); RequeueSoon(); } };
+        Playlists.Deleted += item => { if (item == OpenList) OpenList = null; };
         _engine.Ended += OnTrackEnded;
         _engine.Advanced += OnAdvanced;
         _engine.Opened += () => Duration = _engine.DurationSeconds;
@@ -232,7 +258,8 @@ public sealed partial class MusicViewModel : ObservableObject
             if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
             {
                 var still = Tracks.ToHashSet();
-                _order.RemoveWhere(t => !still.Contains(t));
+                _order.RemoveWhere(t => t.IsInLibrary && !still.Contains(t));
+                _playing.RemoveAll(t => t.IsInLibrary && !still.Contains(t));
             }
             ArrangeSoon();
             if (_queued.Track is null || (e.Action != NotifyCollectionChangedAction.Add && !Tracks.Contains(_queued.Track))) RequeueSoon();
@@ -262,7 +289,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _library = new MusicLibrary(Path.Combine(AppSettings.AppDataDir, "music.json"), AudioExtensions, ReadTags);
         _tracks.ReplaceAll(_library.In(settings.MusicFolders).Select(ToTrack));
         RestoreSession();
-        if (_stats.Problem is { } problem) _ui.BeginInvoke(() => Notify?.Invoke(problem), DispatcherPriority.ApplicationIdle);
+        if ((_stats.Problem ?? Playlists.Problem) is { } problem) _ui.BeginInvoke(() => Notify?.Invoke(problem), DispatcherPriority.ApplicationIdle);
         _ui.BeginInvoke(() => _ = ScanAsync(ScanReason.Start), DispatcherPriority.ApplicationIdle);
     }
 
@@ -278,14 +305,80 @@ public sealed partial class MusicViewModel : ObservableObject
         if (UpNext.Count == 0) _order.Add(queue);
     }
 
-    partial void OnShowQueueChanged(bool value)
+    partial void OnPageChanged(MusicPage value) => ShowSource();
+    partial void OnOpenListChanged(SongListItem? value) => ShowSource();
+
+    /// <summary>Show the list that belongs to the page. Whatever is playing carries on in its own list.</summary>
+    private void ShowSource()
     {
-        OnPropertyChanged(nameof(ShowSongs));
-        OnPropertyChanged(nameof(CanClearQueue));
-        OnPropertyChanged(nameof(IsQueueEmptyShown));
+        var source = ShowSongs ? null : IsOpenListShown ? OpenList : _source; // other pages don't show songs: leave it
+        if (source != _source)
+        {
+            Filter = "";
+            if (_arrangePending) Arrange();
+            if (_playingSource == _source) _playing = _shown;
+            _source = source;
+            _collapsed.Clear();
+            Arrange();
+        }
+        if (IsListOfListsShown) Playlists.RefreshCounts();
+        foreach (var p in new[] { nameof(ShowSongs), nameof(ShowPlaylists), nameof(ShowQueue), nameof(IsListOfListsShown), nameof(IsOpenListShown),
+                     nameof(IsSongListShown), nameof(CanClearQueue), nameof(IsQueueEmptyShown) }) OnPropertyChanged(p);
+        ArrangementChanged();
+        OnPropertyChanged(nameof(IsOpenListEmpty));
     }
 
-    partial void OnFilterChanged(string value) { Arrange(); RequeueSoon(); }
+    private void ArrangementChanged()
+    {
+        foreach (var p in new[] { nameof(Sort), nameof(SortReversed), nameof(Grouping), nameof(IsGrouped), nameof(IsArranged), nameof(OwnOrderLabel), nameof(CanReorder) })
+            OnPropertyChanged(p);
+    }
+
+    /// <summary>Open a playlist or smart collection.</summary>
+    [RelayCommand]
+    public void Open(SongListItem? item)
+    {
+        if (item is null) return;
+        OpenList = item;
+        Page = MusicPage.Playlists;
+    }
+
+    [RelayCommand]
+    private void CloseList() => OpenList = null;
+
+    /// <summary>Open a list and play it: from the top, or anywhere with shuffle on.</summary>
+    [RelayCommand]
+    public void PlayList(SongListItem? item)
+    {
+        if (item is null) return;
+        Open(item);
+        if (_shown.Count == 0) { Notify?.Invoke($"“{item.Name}” has no songs to play"); return; }
+        PlayTrack(Shuffle ? _order.Random(_shown, CurrentTrack) : _shown[0]);
+    }
+
+    /// <summary>Delete key and menu in an open playlist.</summary>
+    public void RemoveFromOpenList(IReadOnlyList<TrackViewModel> tracks)
+    {
+        if (OpenList is { IsPlaylist: true } list) Playlists.Remove(list, tracks);
+    }
+
+    /// <summary>Drag and drop, Alt+↑/↓ in an open playlist.</summary>
+    public void MoveInOpenList(int from, int to)
+    {
+        if (!CanReorder || from < 0 || from >= _shown.Count) return;
+        to = Math.Clamp(to, 0, _shown.Count - 1);
+        if (to == from) return;
+        int before = to > from ? to + 1 : to;
+        Playlists.Move(OpenList!, _shown[from], before < _shown.Count ? _shown[before] : null);
+    }
+
+    partial void OnFilterChanged(string value)
+    {
+        Arrange();
+        RequeueSoon();
+        OnPropertyChanged(nameof(CanReorder));
+        OnPropertyChanged(nameof(OpenListHint));
+    }
     partial void OnScanTextChanged(string value) => OnPropertyChanged(nameof(IsEmptyShown));
     partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayGlyph));
     partial void OnIsMutedChanged(bool value) { _engine.IsMuted = value; OnPropertyChanged(nameof(VolumeGlyph)); }
@@ -320,31 +413,30 @@ public sealed partial class MusicViewModel : ObservableObject
 
     public SongSort Sort
     {
-        get => Enum.TryParse<SongSort>(_settings.MusicSort, out var s) ? s : SongSort.File;
-        set { _settings.MusicSort = value.ToString(); OnPropertyChanged(); OnPropertyChanged(nameof(IsArranged)); Arrange(); RequeueSoon(); }
+        get => _source?.Sort ?? (Enum.TryParse<SongSort>(_settings.MusicSort, out var s) ? s : SongSort.File);
+        set { if (_source is { } list) list.Sort = value; else _settings.MusicSort = value.ToString(); ArrangementChanged(); Arrange(); RequeueSoon(); }
     }
 
     public bool SortReversed
     {
-        get => _settings.MusicSortReversed;
-        set { _settings.MusicSortReversed = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsArranged)); Arrange(); RequeueSoon(); }
+        get => _source?.SortReversed ?? _settings.MusicSortReversed;
+        set { if (_source is { } list) list.SortReversed = value; else _settings.MusicSortReversed = value; ArrangementChanged(); Arrange(); RequeueSoon(); }
     }
 
     public SongGrouping Grouping
     {
-        get => Enum.TryParse<SongGrouping>(_settings.MusicGrouping, out var g) ? g : SongGrouping.None;
+        get => _source?.Grouping ?? (Enum.TryParse<SongGrouping>(_settings.MusicGrouping, out var g) ? g : SongGrouping.None);
         set
         {
-            _settings.MusicGrouping = value.ToString();
+            if (_source is { } list) list.Grouping = value; else _settings.MusicGrouping = value.ToString();
             _collapsed.Clear();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsArranged));
-            OnPropertyChanged(nameof(IsGrouped));
+            ArrangementChanged();
             Arrange();
             RequeueSoon();
         }
     }
 
+    public string OwnOrderLabel => _source is null ? "File order" : _source.IsSmart ? "The collection's order" : "The playlist's order";
     public bool IsGrouped => Grouping != SongGrouping.None;
     /// <summary>Anything but the plain library order (the sort button lights up).</summary>
     public bool IsArranged => Sort != SongSort.File || SortReversed || IsGrouped;
@@ -365,7 +457,7 @@ public sealed partial class MusicViewModel : ObservableObject
     [RelayCommand]
     private void CollapseGroups()
     {
-        _collapsed.UnionWith(SongArranger.Keys(Tracks, Grouping));
+        _collapsed.UnionWith(SongArranger.Keys(_shown, Grouping));
         ShowRows();
     }
 
@@ -391,7 +483,7 @@ public sealed partial class MusicViewModel : ObservableObject
     private void Arrange()
     {
         _arrangePending = false;
-        _shown = SongArranger.Sort(Tracks.Where(Matches), Sort, SortReversed, Grouping);
+        _shown = SongArranger.Sort((_source is null ? Tracks : Playlists.SongsOf(_source).AsEnumerable()).Where(Matches), Sort, SortReversed, Grouping);
         ShowRows();
     }
 
@@ -402,6 +494,7 @@ public sealed partial class MusicViewModel : ObservableObject
         // While filtering, matches in folded groups should be seen.
         var rows = SongArranger.Rows(_shown, Grouping, Filter.Length > 0 ? NothingCollapsed : _collapsed, _settings.MusicFolders);
         if (!rows.SequenceEqual(_rows)) _rows.ReplaceAll(rows);
+        OnPropertyChanged(nameof(IsOpenListEmpty));
     }
 
     // ------------------------------------------------------------------ the library
@@ -474,6 +567,7 @@ public sealed partial class MusicViewModel : ObservableObject
             if (cancel.IsCancellationRequested) return;
             _stats.Adopt(result.Songs.Select(s => (s.Path, s.Size))); // songs that moved keep their stars
             ShowLibrary(result.Songs);
+            Playlists.Follow(result.Songs);
             RestoreSession();
             Report(result, reason);
         }
@@ -573,23 +667,39 @@ public sealed partial class MusicViewModel : ObservableObject
         foreach (var f in files)
         {
             if (!existing.Add(f)) continue;
-            var t = new TrackViewModel { Path = f, Title = Path.GetFileNameWithoutExtension(f) };
-            t.Show(_stats.Of(f));
+            var t = NewLoose(f, "");
             Tracks.Add(t);
             newTracks.Add(t);
         }
-        // Read tags in the background; the list shows file names until then.
-        _ = Task.Run(() =>
-        {
-            foreach (var t in newTracks)
-                try { if (ReadTags(t.Path) is { } tags) t.Show(tags); } catch { /* broken tags: keep the file name */ }
-        });
+        ReadLooseTags(newTracks);
         return newTracks.Count;
     }
 
+    /// <summary>A song that is only in a playlist, not in the library.</summary>
+    public TrackViewModel LooseTrack(string path, string title)
+    {
+        var t = NewLoose(path, title);
+        ReadLooseTags([t]);
+        return t;
+    }
+
+    private TrackViewModel NewLoose(string path, string title)
+    {
+        var t = new TrackViewModel { Path = path, Title = title.Length > 0 ? title : Path.GetFileNameWithoutExtension(path) };
+        t.Show(_stats.Of(path));
+        return t;
+    }
+
+    /// <summary>In the background; the list shows file names until then.</summary>
+    private static void ReadLooseTags(IReadOnlyList<TrackViewModel> tracks) => Task.Run(() =>
+    {
+        foreach (var t in tracks)
+            try { if (ReadTags(t.Path) is { } tags) t.Show(tags); } catch { /* broken tags: keep the file name */ }
+    });
+
     private static SongTags? ReadTags(string path)
     {
-        using var file = TagLib.File.Create(path);
+        using var file = Patient.Open(() => TagLib.File.Create(path));
         var tag = file.Tag;
         return new SongTags
         {
@@ -610,7 +720,7 @@ public sealed partial class MusicViewModel : ObservableObject
     {
         try
         {
-            using var file = TagLib.File.Create(path);
+            using var file = Patient.Open(() => TagLib.File.Create(path));
             var data = file.Tag.Pictures?.FirstOrDefault()?.Data?.Data;
             return data is { Length: > 0 } ? data : null;
         }
@@ -642,9 +752,21 @@ public sealed partial class MusicViewModel : ObservableObject
 
     // ------------------------------------------------------------------ transport
 
-    /// <summary>Play a track from the list (double-click, Enter): the list carries on after it.</summary>
+    /// <summary>Play a track from the list on screen (double-click, Enter): that list carries on after it.</summary>
     [RelayCommand]
-    public void PlayTrack(TrackViewModel? track) => Play(new(track, false));
+    public void PlayTrack(TrackViewModel? track)
+    {
+        if (track is null) return;
+        if (_arrangePending) Arrange();
+        if (_shown.Contains(track)) _playingSource = _source;
+        else
+        {
+            // From the command palette or the explorer, while another list is open: the library carries on.
+            _playingSource = null;
+            _playing = Tracks.ToList();
+        }
+        Play(new(track, false));
+    }
 
     /// <summary>Play an item of the up next queue (it leaves the queue).</summary>
     [RelayCommand]
@@ -787,7 +909,9 @@ public sealed partial class MusicViewModel : ObservableObject
     {
         if (CurrentTrack is null)
         {
-            Play(UpNext.Count > 0 ? new(UpNext[0], true) : new(Shuffle ? _order.Random(VisibleTracks(), null) : VisibleTracks().FirstOrDefault(), false));
+            if (UpNext.Count > 0) { Play(new(UpNext[0], true)); return; }
+            if (_arrangePending) Arrange();
+            PlayTrack(Shuffle ? _order.Random(_shown, null) : _shown.FirstOrDefault());
             return;
         }
         if (IsPlaying) Pause();
@@ -839,20 +963,20 @@ public sealed partial class MusicViewModel : ObservableObject
             var prev = _history[^1];
             _history.RemoveAt(_history.Count - 1);
             CurrentTrack = null; // don't push the current one onto history
-            PlayTrack(prev);
+            Play(new(prev, false));
             return;
         }
         // A queued song is a detour: "previous" goes back to the list song it interrupted.
-        if (_order.Context is { } from && CurrentTrack is not null && CurrentTrack != from) { PlayTrack(from); return; }
-        var list = VisibleTracks();
+        if (_order.Context is { } from && CurrentTrack is not null && CurrentTrack != from) { Play(new(from, false)); return; }
+        var list = PlayingList();
         if (list.Count == 0) return;
         int i = CurrentTrack is null ? 0 : list.IndexOf(CurrentTrack);
-        PlayTrack(list[(i - 1 + list.Count) % list.Count]);
+        Play(new(list[(i - 1 + list.Count) % list.Count], false));
     }
 
-    /// <summary>A random track from the (filtered) list, shuffle or not.</summary>
+    /// <summary>A random track from the list that plays, shuffle or not.</summary>
     [RelayCommand]
-    public void PlayRandom() => PlayTrack(_order.Random(VisibleTracks(), CurrentTrack));
+    public void PlayRandom() => Play(new(_order.Random(PlayingList(), CurrentTrack), false));
 
     [RelayCommand]
     private void CycleRepeat() => Repeat = Repeat switch
@@ -882,13 +1006,16 @@ public sealed partial class MusicViewModel : ObservableObject
         Play(next);
     }
 
-    /// <summary>The filtered, sorted list, songs in folded groups included.</summary>
-    private List<TrackViewModel> VisibleTracks()
+    /// <summary>
+    /// What plays, in order: the list on screen (filtered and sorted, songs in folded groups included), or the one the
+    /// music was started in if the user is looking at another one now.
+    /// </summary>
+    private List<TrackViewModel> PlayingList()
     {
         if (_arrangePending) Arrange();
-        return _shown;
+        return _playingSource == _source ? _shown : _playing;
     }
 
     private Pick<TrackViewModel> PickNext(bool userRequested) =>
-        _order.Next(VisibleTracks(), CurrentTrack, Shuffle, Repeat, userRequested);
+        _order.Next(PlayingList(), CurrentTrack, Shuffle, Repeat, userRequested);
 }

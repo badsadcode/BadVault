@@ -12,7 +12,7 @@ public static class LoudnessScanner
     {
         try
         {
-            using var file = TagLib.File.Create(path);
+            using var file = Patient.Open(() => TagLib.File.Create(path));
             var tag = file.Tag;
             if (Known(tag.ReplayGainTrackGain) is not { } gain) return null;
             return new LoudnessInfo(LoudnessMath.ReplayGainReference - gain, Known(tag.ReplayGainTrackPeak) ?? 1,
@@ -27,7 +27,7 @@ public static class LoudnessScanner
 
     private static LoudnessInfo? FromAudio(string path)
     {
-        using var reader = new MediaFoundationReader(path, new MediaFoundationReader.MediaFoundationReaderSettings { RequestFloatOutput = true });
+        using var reader = AudioFile.Open(path);
         var samples = PlaybackChain.ToStereo(reader.ToSampleProvider());
         var meter = new LoudnessMeter(samples.WaveFormat.SampleRate);
         var buffer = new float[samples.WaveFormat.SampleRate * 2];

@@ -19,34 +19,17 @@ public sealed class SongStats
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static readonly SongStat Nothing = new();
 
-    private readonly string _file;
+    private readonly PreciousFile<Dictionary<string, SongStat>> _file;
     private readonly Dictionary<string, SongStat> _stats = new(Paths);
-    private readonly bool _readOnly; // the file is there but can't be read right now: don't replace it
 
-    /// <summary>Set when the file was damaged and has been put aside (its new name), or couldn't be opened at all.</summary>
-    public string? Problem { get; }
+    /// <summary>Set when the file was damaged or couldn't be read.</summary>
+    public string? Problem => _file.Problem;
 
     public SongStats(string file)
     {
-        _file = file;
-        if (!File.Exists(file)) return;
-        try
-        {
-            var read = JsonSerializer.Deserialize<Dictionary<string, SongStat>>(File.ReadAllText(file), Json) ?? throw new JsonException("empty");
-            foreach (var (path, stat) in read)
-                if (stat is not null) _stats[path] = stat with { Rating = Math.Clamp(stat.Rating, 0, 5), Plays = Math.Max(0, stat.Plays) };
-        }
-        catch (JsonException)
-        {
-            try
-            {
-                string aside = $"{file}.damaged-{DateTime.Now:yyyyMMdd-HHmmss}";
-                File.Move(file, aside);
-                Problem = $"The music ratings file was damaged. It was kept as {Path.GetFileName(aside)}";
-            }
-            catch (Exception ex) { _readOnly = true; Problem = "Couldn't read the music ratings: " + ex.Message; }
-        }
-        catch (Exception ex) { _readOnly = true; Problem = "Couldn't read the music ratings: " + ex.Message; }
+        _file = new(file, Json);
+        foreach (var (path, stat) in _file.Load("music ratings") ?? [])
+            if (stat is not null) _stats[path] = stat with { Rating = Math.Clamp(stat.Rating, 0, 5), Plays = Math.Max(0, stat.Plays) };
     }
 
     public SongStat Of(string path) => _stats.GetValueOrDefault(path) ?? Nothing;
@@ -93,12 +76,7 @@ public sealed class SongStats
         if (stat.Rating == 0 && stat.Plays == 0) _stats.Remove(path); else _stats[path] = stat;
     }
 
-    private void Save()
-    {
-        if (_readOnly) return;
-        try { AtomicFile.WriteAllBytes(_file, JsonSerializer.SerializeToUtf8Bytes(_stats, Json)); }
-        catch { /* still in memory: the next change tries again */ }
-    }
+    private void Save() => _file.Save(_stats);
 }
 
 /// <summary>

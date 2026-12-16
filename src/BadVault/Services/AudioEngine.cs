@@ -75,11 +75,7 @@ public sealed class AudioEngine : IDisposable
         try
         {
             error = null;
-            return Task.Run(() => new MediaFoundationReader(path, new MediaFoundationReader.MediaFoundationReaderSettings
-            {
-                RequestFloatOutput = true,
-                RepositionInRead = true, // a seek from the UI thread happens on the audio thread
-            })).GetAwaiter().GetResult();
+            return Task.Run(() => AudioFile.Open(path, seekWhileReading: true)).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

@@ -442,6 +442,51 @@ public static class SmokeTest
             try { Directory.Delete(folder, true); } catch { }
         }
 
+        Step("playlists");
+        var lists = music.Playlists;
+        Check(lists.Items.Count == 5 && lists.Items.All(i => i.IsSmart), "a new user starts with five smart collections");
+        var mix = lists.Create("Smoke mix", songs);
+        music.ShowPlaylists = true;
+        await Settle(500);
+        var listOfLists = panel?.FindName("ListOfLists") as System.Windows.Controls.ListBox;
+        Check(listOfLists is { IsVisible: true } && trackList is { IsVisible: false } && lists.Items[0] == mix && mix.Count == 3, "the Playlists page lists them, playlists first");
+        Shot(window, "22g-playlists");
+        music.Open(mix);
+        await Settle(400);
+        string[] Open() => music.Rows.OfType<TrackViewModel>().Select(t => t.Title).ToArray();
+        Check(trackList is { IsVisible: true } && Open().SequenceEqual(names), $"opening a playlist shows its songs in its order ({string.Join(",", Open())})");
+        music.MoveInOpenList(2, 0);
+        Check(Open().SequenceEqual(new[] { "Glass Harbour", "Neon Rain", "Static Bloom" }), $"songs in a playlist can be moved ({string.Join(",", Open())})");
+        music.MoveInOpenList(0, 1);
+        Check(Open()[1] == "Glass Harbour", $"one step down ({string.Join(",", Open())})");
+        music.RemoveFromOpenList(new[] { songs[1] });
+        Check(Open().SequenceEqual(new[] { "Neon Rain", "Glass Harbour" }) && music.Tracks.Contains(songs[1]), "and taken out, without leaving the library");
+        Shot(window, "22h-playlist-open");
+        string exported = Path.Combine(vault, "..", "smoke-mix-" + Environment.ProcessId + ".m3u8");
+        lists.ExportTo(mix, exported);
+        lists.Import(new[] { exported });
+        Check(lists.Items.Any(i => i.Name == "Smoke mix 2" && i.Count == 2), "a playlist can be exported and imported");
+        File.Delete(exported);
+        music.Rate(new[] { songs[0] }, 5);
+        var loved = lists.Items.First(i => i.Name == "Favourites");
+        music.Open(loved);
+        Check(Open().Contains("Neon Rain") && !Open().Contains("Static Bloom"), "a smart collection fills itself");
+        music.ShowSongs = true;
+        Check(music.Rows.OfType<TrackViewModel>().Count() == music.Tracks.Count, "the Songs tab is the whole library again");
+
+        var editor = new CollectionEditor(loved.Smart!, false, c => c.Pick(music.Tracks, DateTime.UtcNow).Count);
+        editor.AddRule();
+        editor.Rules[1].Field = editor.Rules[1].Fields.First(f => f.Value == Services.RuleField.LastPlayed);
+        var editing = new CollectionEditorWindow(editor) { Owner = window };
+        editing.Show();
+        await Settle(600);
+        Check(editor.Build()?.Rules[1] == new Services.SmartRule(Services.RuleField.LastPlayed, Services.RuleOp.InLast, 30), "the rule editor builds rules");
+        Shot(editing, "22i-smart-editor");
+        editor.Rules[0].Value = "lots";
+        Check(!editor.IsValid, "and doesn't accept nonsense");
+        editing.Close();
+        foreach (var made in lists.Items.Where(i => i.IsPlaylist).ToList()) lists.DeleteNow(made);
+
         Step("equalizer");
         var sound = music.Sound;
         vm.OpenSoundSettingsCommand.Execute(null);

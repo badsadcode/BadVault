@@ -9,7 +9,7 @@ namespace BadVault.Views.Panels;
 
 public partial class MusicPanel : PanelBase
 {
-    private const string QueueDragFormat = "BadVault.UpNextIndex";
+    private const string ReorderFormat = "BadVault.SongIndex";
     private Point? _dragStart;
     private int _dragIndex = -1;
 
@@ -48,6 +48,8 @@ public partial class MusicPanel : PanelBase
 
     private void OnTrackDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        // Double-clicking a playlist: the first click opened it, the second lands on whatever song is there now.
+        if (Environment.TickCount64 - _listOpenedAt < 600) return;
         if (ItemUnder(e.OriginalSource) is TrackViewModel t) Music?.PlayTrack(t);
     }
 
@@ -59,6 +61,14 @@ public partial class MusicPanel : PanelBase
             Music?.AddToQueue(TrackList.SelectedItems);
             e.Handled = true;
         }
+        else if (e.Key == Key.Delete && Music is { IsOpenListShown: true, OpenList.IsPlaylist: true } && TrackList.SelectedItems.Count > 0)
+        {
+            int at = TrackList.SelectedIndex;
+            RemoveSelectedFromPlaylist();
+            if (TrackList.Items.Count > 0) Select(TrackList, Math.Min(at, TrackList.Items.Count - 1));
+            e.Handled = true;
+        }
+        else if (ReorderKey(e) is not 0 and var step && Music is { CanReorder: true }) { Step(TrackList, step); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.None && Digit(e.Key) is >= 0 and <= 5 and var stars && TrackList.SelectedItems.Count > 0)
         {
             RateSelected(stars);
@@ -91,6 +101,86 @@ public partial class MusicPanel : PanelBase
         try { Process.Start("explorer.exe", $"/select,\"{t.Path}\""); } catch { /* nothing useful to say */ }
     }
 
+    // ------------------------------------------------------------------ playlists
+
+    private List<TrackViewModel> SelectedTracks => TrackList.SelectedItems.OfType<TrackViewModel>().ToList();
+
+    private void RemoveSelectedFromPlaylist() => Music?.RemoveFromOpenList(SelectedTracks);
+    private void OnRemoveFromPlaylist(object sender, RoutedEventArgs e) => RemoveSelectedFromPlaylist();
+
+    /// <summary>The song menu depends on where you are and which playlists there are.</summary>
+    private void OnTrackMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (Music is not { } music) return;
+        RemoveFromPlaylistMenu.Visibility = music is { IsOpenListShown: true, OpenList.IsPlaylist: true } ? Visibility.Visible : Visibility.Collapsed;
+        AddToPlaylistMenu.Items.Clear();
+        var create = new MenuItem { Header = "New playlist…", Tag = "\uE710" };
+        create.Click += (_, _) => music.Playlists.CreateWith(InListOrder());
+        AddToPlaylistMenu.Items.Add(create);
+        var lists = music.Playlists.Items.Where(i => i.IsPlaylist && i != (music.IsOpenListShown ? music.OpenList : null)).ToList();
+        if (lists.Count > 0) AddToPlaylistMenu.Items.Add(new Separator());
+        foreach (var list in lists)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = list.Name } }; // a TextBlock: "_" in a name isn't a shortcut
+            item.Click += (_, _) => music.Playlists.Add(list, InListOrder());
+            AddToPlaylistMenu.Items.Add(item);
+        }
+    }
+
+    /// <summary>The selected songs from top to bottom, not in the order they were clicked.</summary>
+    private List<TrackViewModel> InListOrder()
+    {
+        var selected = SelectedTracks;
+        if (selected.Count < 2 || Music is null) return selected;
+        var picked = selected.ToHashSet();
+        return Music.Rows.OfType<TrackViewModel>().Where(picked.Contains).ToList();
+    }
+
+    private long _listOpenedAt;
+
+    private void OnListClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not SongListItem item) return;
+        Music?.Open(item);
+        _listOpenedAt = Environment.TickCount64;
+    }
+
+    private void OnListsKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Music is null || ListOfLists.SelectedItem is not SongListItem item) return;
+        if (e.Key == Key.Enter) Music.Open(item);
+        else if (e.Key == Key.F2) Music.Playlists.RenameCommand.Execute(item);
+        else if (e.Key == Key.Delete) Music.Playlists.DeleteCommand.Execute(item);
+        else return;
+        e.Handled = true;
+    }
+
+    private void OnListContextMenu(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not ListBoxItem { DataContext: SongListItem item } row) return;
+        e.Handled = true;
+        ShowListMenu(item, row, System.Windows.Controls.Primitives.PlacementMode.MousePoint);
+    }
+
+    private void OnListMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: SongListItem item } button) ShowListMenu(item, button, System.Windows.Controls.Primitives.PlacementMode.Bottom);
+    }
+
+    private void ShowListMenu(SongListItem item, UIElement at, System.Windows.Controls.Primitives.PlacementMode placement)
+    {
+        if (Music is not { } music) return;
+        var menu = new ContextMenu { PlacementTarget = at, Placement = placement };
+        void Add(string header, string glyph, ICommand command) => menu.Items.Add(new MenuItem { Header = header, Tag = glyph, Command = command, CommandParameter = item });
+        Add("Play", "\uE768", music.PlayListCommand);
+        if (item.IsSmart) Add("Edit the rules…", "\uE70F", music.Playlists.EditSmartCommand);
+        Add("Rename…", "\uE8AC", music.Playlists.RenameCommand);
+        Add("Export as .m3u8…", "\uE74E", music.Playlists.ExportCommand);
+        menu.Items.Add(new Separator());
+        Add("Delete", "\uE74D", music.Playlists.DeleteCommand);
+        menu.IsOpen = true;
+    }
+
     // ------------------------------------------------------------------ up next
 
     private void OnQueueDoubleClick(object sender, MouseButtonEventArgs e)
@@ -120,64 +210,81 @@ public partial class MusicPanel : PanelBase
         {
             int i = QueueList.SelectedIndex;
             Music.RemoveFromQueue(QueueList.SelectedItems.OfType<TrackViewModel>().ToList());
-            if (QueueList.Items.Count > 0) SelectQueued(Math.Min(i, QueueList.Items.Count - 1));
+            if (QueueList.Items.Count > 0) Select(QueueList, Math.Min(i, QueueList.Items.Count - 1));
             e.Handled = true;
         }
-        else if (Keyboard.Modifiers == ModifierKeys.Alt && e.SystemKey is Key.Up or Key.Down && QueueList.SelectedIndex >= 0)
-        {
-            int from = QueueList.SelectedIndex, to = from + (e.SystemKey == Key.Up ? -1 : 1);
-            if (to >= 0 && to < Music.UpNext.Count) { Music.MoveInQueue(from, to); SelectQueued(to); }
-            e.Handled = true;
-        }
+        else if (ReorderKey(e) is not 0 and var step) { Step(QueueList, step); e.Handled = true; }
     }
 
-    private void SelectQueued(int index)
+    // ------------------------------------------------------------------ reordering: up next, and an open playlist
+
+    /// <summary>Alt+↑ is -1, Alt+↓ is 1, anything else 0.</summary>
+    private static int ReorderKey(KeyEventArgs e) => Keyboard.Modifiers != ModifierKeys.Alt ? 0 : e.SystemKey switch { Key.Up => -1, Key.Down => 1, _ => 0 };
+
+    private void Step(ListBox list, int step)
     {
-        QueueList.SelectedIndex = index;
-        QueueList.ScrollIntoView(QueueList.SelectedItem);
-        (QueueList.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem)?.Focus();
+        int from = list.SelectedIndex, to = from + step;
+        if (from < 0 || to < 0 || to >= list.Items.Count) return;
+        Move(list, from, to);
+    }
+
+    private void Move(ListBox list, int from, int to)
+    {
+        if (list == QueueList) Music?.MoveInQueue(from, to); else Music?.MoveInOpenList(from, to);
+        Select(list, Math.Clamp(to, 0, list.Items.Count - 1));
+    }
+
+    private static void Select(ListBox list, int index)
+    {
+        list.SelectedIndex = index;
+        list.ScrollIntoView(list.SelectedItem);
+        list.UpdateLayout(); // the list may have been rebuilt: its rows exist after this
+        (list.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem)?.Focus();
     }
 
     // Drag to reorder: a few pixels of movement on an item starts the drag; the drop slot follows the mouse.
 
-    private void OnQueueMouseDown(object sender, MouseButtonEventArgs e)
+    private void OnReorderMouseDown(object sender, MouseButtonEventArgs e)
     {
-        var item = ContainerUnder(e.OriginalSource);
-        _dragStart = item is null ? null : e.GetPosition(QueueList);
-        _dragIndex = item is null ? -1 : QueueList.ItemContainerGenerator.IndexFromContainer(item);
+        var list = (ListBox)sender;
+        var item = list == QueueList || Music is { CanReorder: true } ? ContainerUnder(e.OriginalSource) : null;
+        _dragStart = item is null ? null : e.GetPosition(list);
+        _dragIndex = item is null ? -1 : list.ItemContainerGenerator.IndexFromContainer(item);
     }
 
-    private void OnQueueMouseMove(object sender, MouseEventArgs e)
+    private void OnReorderMouseMove(object sender, MouseEventArgs e)
     {
+        var list = (ListBox)sender;
         if (_dragStart is not { } start || e.LeftButton != MouseButtonState.Pressed || _dragIndex < 0) return;
-        var d = e.GetPosition(QueueList) - start;
+        var d = e.GetPosition(list) - start;
         if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         int index = _dragIndex;
         _dragStart = null;
-        DragDrop.DoDragDrop(QueueList, new DataObject(QueueDragFormat, index), DragDropEffects.Move);
+        DragDrop.DoDragDrop(list, new DataObject(ReorderFormat, index), DragDropEffects.Move);
     }
 
-    private void OnQueueDragOver(object sender, DragEventArgs e)
+    private void OnReorderDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(QueueDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        if (!e.Data.GetDataPresent(ReorderFormat)) return; // files: the window takes those
+        e.Effects = DragDropEffects.Move;
         e.Handled = true;
     }
 
-    private void OnQueueDrop(object sender, DragEventArgs e)
+    private void OnReorderDrop(object sender, DragEventArgs e)
     {
+        if (e.Data.GetData(ReorderFormat) is not int from) return;
         e.Handled = true;
-        if (Music is null || e.Data.GetData(QueueDragFormat) is not int from) return;
+        var list = (ListBox)sender;
         int to;
         if (ContainerUnder(e.OriginalSource) is { } target)
         {
-            to = QueueList.ItemContainerGenerator.IndexFromContainer(target);
+            to = list.ItemContainerGenerator.IndexFromContainer(target);
             // Lower half of an item: the slot after it.
             if (e.GetPosition(target).Y > target.ActualHeight / 2) to++;
             if (from < to) to--; // removing the dragged item first shifts the slot up
         }
-        else to = Music.UpNext.Count - 1; // below the last item
-        Music.MoveInQueue(from, to);
-        SelectQueued(Math.Clamp(to, 0, Music.UpNext.Count - 1));
+        else to = list.Items.Count - 1; // below the last item
+        Move(list, from, to);
     }
 
     // ------------------------------------------------------------------ helpers

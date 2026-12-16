@@ -149,9 +149,10 @@
             </Grid>
         </StackPanel>
 
-        <!-- Songs | Up next, and the filter (songs only) -->
+        <!-- Songs | Playlists | Up next, the open playlist's name, and the filter -->
         <Grid Grid.Row="2" Margin="10,0,10,6" Visibility="{Binding HasTracks, Converter={StaticResource BoolToVis}}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -162,12 +163,31 @@
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="SongsTab" Style="{StaticResource SegmentButton}" Content="Songs" GroupName="MusicView"
                                      IsChecked="{Binding ShowSongs}" ToolTip="All your music"/>
+                        <RadioButton x:Name="PlaylistsTab" Style="{StaticResource SegmentButton}" Content="Playlists" GroupName="MusicView"
+                                     IsChecked="{Binding ShowPlaylists}" ToolTip="Your playlists, and collections that fill themselves"/>
                         <RadioButton x:Name="QueueTab" Style="{StaticResource SegmentButton}" Content="{Binding UpNextLabel}" GroupName="MusicView"
                                      IsChecked="{Binding ShowQueue}" ToolTip="What plays next, before the list carries on. Drag to reorder."/>
                     </StackPanel>
                 </Border>
             </DockPanel>
-            <DockPanel Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}">
+            <DockPanel x:Name="OpenListBar" Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding IsOpenListShown, Converter={StaticResource BoolToVis}}">
+                <Button Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="All playlists" Command="{Binding CloseListCommand}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="More" Click="OnListMenu" Tag="{Binding OpenList}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="Play it" Command="{Binding PlayListCommand}"
+                        CommandParameter="{Binding OpenList}"/>
+                <StackPanel Margin="4,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding OpenList.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding OpenList.CountText}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
+                </StackPanel>
+            </DockPanel>
+            <DockPanel x:Name="ListsBar" Grid.Row="1" Margin="0,6,0,0" Visibility="{Binding IsListOfListsShown, Converter={StaticResource BoolToVis}}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="Import…" ToolTip="Read .m3u and .m3u8 files" Command="{Binding Playlists.ImportCommand}"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource FlatButton}" Content="+ Playlist" ToolTip="A new, empty playlist" Command="{Binding Playlists.NewPlaylistCommand}"/>
+                    <Button Style="{StaticResource FlatButton}" Content="+ Smart" ToolTip="A collection that fills itself by rules" Command="{Binding Playlists.NewSmartCommand}"/>
+                </StackPanel>
+            </DockPanel>
+            <DockPanel Grid.Row="2" Margin="0,6,0,0" Visibility="{Binding IsSongListShown, Converter={StaticResource BoolToVis}}">
                 <Button x:Name="SortButton" DockPanel.Dock="Right" Content="&#xE8CB;" Margin="4,0,0,0" ToolTip="Sort and group" Click="OnSortButton">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
@@ -180,7 +200,7 @@
                     </Button.Style>
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="File order" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.File}"
+                            <MenuItem Header="{Binding OwnOrderLabel}" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.File}"
                                       IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=File}"/>
                             <MenuItem Header="Newest first" Command="{Binding SortByCommand}" CommandParameter="{x:Static s:SongSort.Date}"
                                       IsChecked="{Binding Sort, Mode=OneWay, Converter={StaticResource EqualsToBool}, ConverterParameter=Date}"/>
@@ -214,8 +234,9 @@
 
         <ListBox x:Name="TrackList" Grid.Row="3" ItemsSource="{Binding Rows}"
                  SelectionMode="Extended" MouseDoubleClick="OnTrackDoubleClick" KeyDown="OnTrackKeyDown"
-                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                 Visibility="{Binding ShowSongs, Converter={StaticResource BoolToVis}}">
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AllowDrop="{Binding CanReorder}"
+                 PreviewMouseLeftButtonDown="OnReorderMouseDown" PreviewMouseMove="OnReorderMouseMove" DragOver="OnReorderDragOver" Drop="OnReorderDrop"
+                 Visibility="{Binding IsSongListShown, Converter={StaticResource BoolToVis}}">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <Style.Triggers>
@@ -228,13 +249,15 @@
                 </Style>
             </ListBox.ItemContainerStyle>
             <ListBox.ContextMenu>
-                <ContextMenu>
+                <ContextMenu Opened="OnTrackMenuOpened">
                     <MenuItem Header="Play" Tag="&#xE768;" InputGestureText="Enter" Click="OnPlaySelected"/>
                     <MenuItem Header="Play next" Tag="&#xE893;" Command="{Binding PlayNextCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                     <MenuItem Header="Add to up next" Tag="&#xE710;" InputGestureText="Q" Command="{Binding AddToQueueCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                     <Separator/>
+                    <MenuItem x:Name="AddToPlaylistMenu" Header="Add to playlist" Tag="&#xE90B;"/>
+                    <MenuItem x:Name="RemoveFromPlaylistMenu" Header="Remove from this playlist" Tag="&#xE711;" InputGestureText="Del" Click="OnRemoveFromPlaylist"/>
                     <MenuItem Header="Rating" Tag="&#xE734;">
                         <MenuItem Header="★★★★★" InputGestureText="5" CommandParameter="5" Click="OnRate"/>
                         <MenuItem Header="★★★★" InputGestureText="4" CommandParameter="4" Click="OnRate"/>
@@ -248,12 +271,38 @@
             </ListBox.ContextMenu>
         </ListBox>
 
+        <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="24" Visibility="{Binding IsOpenListEmpty, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding OpenListHint}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12"/>
+        </StackPanel>
+
+        <!-- Playlists and smart collections: a click opens one -->
+        <ListBox x:Name="ListOfLists" Grid.Row="3" ItemsSource="{Binding Playlists.Items}" KeyDown="OnListsKeyDown"
+                 Visibility="{Binding IsListOfListsShown, Converter={StaticResource BoolToVis}}">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:SongListItem}">
+                    <DockPanel Background="Transparent" MouseLeftButtonUp="OnListClick" Cursor="Hand">
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="26" Foreground="{DynamicResource Accent}"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat=N0}" FontSize="11" Foreground="{DynamicResource TextFaint}"
+                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <EventSetter Event="ContextMenuOpening" Handler="OnListContextMenu"/>
+                    <Setter Property="ContextMenu" Value="{x:Null}"/>
+                    <Setter Property="Padding" Value="10,7"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+        </ListBox>
+
         <!-- Up next: drag to reorder, Alt+↑/↓ moves, Delete removes, Enter or double-click plays now -->
         <ListBox x:Name="QueueList" Grid.Row="3" ItemsSource="{Binding UpNext}"
                  SelectionMode="Extended" AllowDrop="True"
                  MouseDoubleClick="OnQueueDoubleClick" KeyDown="OnQueueKeyDown"
-                 PreviewMouseLeftButtonDown="OnQueueMouseDown" PreviewMouseMove="OnQueueMouseMove"
-                 DragOver="OnQueueDragOver" Drop="OnQueueDrop"
+                 PreviewMouseLeftButtonDown="OnReorderMouseDown" PreviewMouseMove="OnReorderMouseMove"
+                 DragOver="OnReorderDragOver" Drop="OnReorderDrop"
                  Visibility="{Binding ShowQueue, Converter={StaticResource BoolToVis}}">
             <ListBox.ContextMenu>
                 <ContextMenu>

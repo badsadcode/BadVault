@@ -25,6 +25,10 @@
     <Compile Include="..\..\src\BadVault\Services\MusicLibrary.cs" Link="Linked\MusicLibrary.cs" />
     <Compile Include="..\..\src\BadVault\Services\SongArranger.cs" Link="Linked\SongArranger.cs" />
     <Compile Include="..\..\src\BadVault\Services\SongStats.cs" Link="Linked\SongStats.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Patient.cs" Link="Linked\Patient.cs" />
+    <Compile Include="..\..\src\BadVault\Services\PreciousFile.cs" Link="Linked\PreciousFile.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Playlists.cs" Link="Linked\Playlists.cs" />
+    <Compile Include="..\..\src\BadVault\Services\SmartCollections.cs" Link="Linked\SmartCollections.cs" />
     <None Include="..\..\src\BadVault\Themes\Builtin\*.json" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\BadVault\Highlighting\*.xshd" Link="Highlighting\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

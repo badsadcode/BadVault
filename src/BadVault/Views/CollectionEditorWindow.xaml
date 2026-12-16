@@ -1,0 +1,68 @@
+<Window x:Class="BadVault.Views.CollectionEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="Height" Width="620" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13"
+        Foreground="{DynamicResource Text}">
+    <!-- The rules of a smart collection. DataContext: CollectionEditor (in the code-behind). -->
+    <Border Margin="16" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Bg4}" BorderThickness="1"
+            CornerRadius="{StaticResource RadiusLarge}" Padding="22,18">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.55"/>
+        </Border.Effect>
+        <StackPanel>
+            <Border Background="Transparent" MouseLeftButtonDown="OnDrag">
+                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"/>
+            </Border>
+            <TextBox x:Name="NameBox" Margin="0,14,0,0" FontSize="14" Tag="Name" MaxLength="60" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <TextBlock Text="Songs that match" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Width="90" ItemsSource="{Binding Joins}" SelectedItem="{Binding Join}" AutomationProperties.Name="Match all or any"/>
+                <TextBlock Text="of these:" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                <ItemsControl ItemsSource="{Binding Rules}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding Fields}" DisplayMemberPath="Label" SelectedItem="{Binding Field}" AutomationProperties.Name="Field"/>
+                                <ComboBox Grid.Column="1" Margin="6,0,0,0" ItemsSource="{Binding Ops}" DisplayMemberPath="Label" SelectedItem="{Binding Op}" AutomationProperties.Name="Condition"/>
+                                <TextBox Grid.Column="2" Margin="6,0,0,0" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Value"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Unit}" MinWidth="50" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}"/>
+                                <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Remove this rule" Click="OnRemoveRule"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Button Style="{StaticResource FlatButton}" Content="+ Add a rule" HorizontalAlignment="Left" Margin="-4,4,0,0" Click="OnAddRule"/>
+
+            <Border Height="1" Margin="0,12" Background="{DynamicResource BorderBrush}"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Order" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Width="190" ItemsSource="{Binding Orders}" DisplayMemberPath="Label" SelectedItem="{Binding Order}" AutomationProperties.Name="Order"/>
+                <TextBlock Text="At most" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                <TextBox Width="70" Tag="all" Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="At most this many songs"/>
+                <TextBlock Text="songs" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <DockPanel Margin="0,20,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Cancel" Margin="0,0,8,0" IsCancel="True"/>
+                    <Button Style="{StaticResource AccentButton}" Content="Save" IsDefault="True" IsEnabled="{Binding IsValid}" Click="OnSave"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>

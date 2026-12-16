@@ -87,6 +87,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Ratings and play counts**: click the stars under the song, press `1`–`5` (`0` clears) on songs in the list, or
   right-click. A play counts once you've heard half a song, or four minutes. Sort by highest rated, most played or
   recently played. Kept by BadVault, never written into your files; a song you move keeps its stars.
+- **Playlists**: right-click songs → *Add to playlist*. Reorder by drag or `Alt+↑/↓`, take songs out with `Delete`.
+  They are plain `.m3u8` files; import (or drop on the window) and export work with other players.
+- **Smart collections** fill themselves by rules: rated 4 or more, not played in 30 days, title contains "rain"…
+  Five come ready-made. Music keeps playing from the list you started it in while you look at another.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
@@ -173,7 +177,8 @@ src/BadVault/
     LoudnessLibrary.cs       Measured loudness per track (loudness.json), filled in by LoudnessScanner in the background
     MusicLibrary.cs          The songs in your music folders and their tags (music.json), updated by a background scan
     SongArranger.cs          The song list's order and its month / folder headings
-    SongStats.cs             Ratings, play counts, last played (music-stats.json): the one music file worth backing up
+    SongStats.cs             Ratings, play counts, last played (music-stats.json): back this up, with playlists/ and smart-collections.json
+    Playlists.cs             .m3u8 reading and writing, and the playlists folder; SmartCollections.cs: rules
     MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands

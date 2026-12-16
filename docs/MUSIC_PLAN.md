@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1 to 4 ✅ done; slice 5 next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1 to 5 ✅ done; slice 6 next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -136,12 +136,23 @@ grid; 4c ratings and stats.
 - `PlayCounter`: a play counts after half the song or four minutes of listening. Skipping ahead and pauses don't count.
 - The list isn't re-sorted the moment a rating or play count changes: rows would jump, and the play order with them.
 
-### 5. Playlists + smart collections
+### 5. Playlists + smart collections ✅
 - **Playlists:** M3U/M3U8 import and export, with relative paths so a playlist survives moving the music folder.
 - **Smart collections:** saved rules like "rating ≥ 4", "not played in 30 days", "added this month", "genre is
   Synthwave", or "most played", combined with all/any. They update live and show next to playlists.
 - **Vault tie-in (optional, very BadVault):** a note can embed a playlist, e.g. a `music:` property, or a code block
   that renders a "▶ Play this" button in Preview/Write. A writing session's soundtrack lives with the story. *Size: M.*
+
+**Done, except the vault tie-in (notes for whoever continues):**
+- `Services/Playlists.cs`: one `.m3u8` per playlist in the data folder's `playlists/`, with full paths; exports use
+  relative ones. A song is in a playlist once (the player finds its place in a list by song). Deleted playlists move to
+  `playlists/deleted/`. After a scan, entries follow a moved song if name and length match exactly one.
+- `Services/SmartCollections.cs`: rules, all/any, order, limit, in `smart-collections.json`.
+- `MusicViewModel`: `_source` is the list on screen and `_playingSource` the one that plays, so browsing doesn't change
+  what comes next. Sorting a playlist lasts until the app closes and never rewrites it.
+- A smart collection is worked out when it is opened, not while you listen: songs would vanish under the mouse.
+- `Services/Patient.cs`: while a file is being opened for the very first time, Windows can deny a second opening for
+  about 20 ms. Song and artwork open together, so some `.wav` files didn't start. Open music files through it.
 
 ### 6. Tag editor + artwork
 - Edit title, artist, album, album artist, track/disc number, year and genre, for one track or many at once (fields

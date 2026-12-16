@@ -13,6 +13,8 @@ public interface ISongRow
     string Path { get; }
     string Title { get; }
     string Artist { get; }
+    string Album { get; }
+    string Genre { get; }
     double DurationSeconds { get; }
     /// <summary>UTC.</summary>
     DateTime Date { get; }
@@ -37,8 +39,8 @@ public sealed record SongGroup(string Key, string Label, string Where, int Count
 public static class SongArranger
 {
     /// <summary>
-    /// The songs in order: this is also the order they play in. <paramref name="songs"/> must be in library order,
-    /// which settles ties. Dates start with the newest, and length, rating and plays with the most; <paramref name="reverse"/> flips that.
+    /// The songs in order: this is also the order they play in. <paramref name="songs"/> come in their own order (the
+    /// library's, a playlist's), which is what <see cref="SongSort.File"/> keeps and what settles ties. Dates start with the newest, and length, rating and plays with the most; <paramref name="reverse"/> flips that.
     /// Month headings always run newest first unless the dates themselves are reversed; folders are alphabetical.
     /// </summary>
     public static List<T> Sort<T>(IEnumerable<T> songs, SongSort sort, bool reverse, SongGrouping grouping) where T : ISongRow

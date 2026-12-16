@@ -1246,6 +1246,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ================================================================== command registry (palette)
 
+    /// <summary>Every command, with one per playlist (those come and go, so they're made when asked for).</summary>
+    public IEnumerable<PaletteCommand> AllCommands => Commands.Concat(Music.Playlists.Items.Select(list =>
+        new PaletteCommand($"Music: Play “{list.Name}”", null, list.Glyph, () => { OpenMusicPanel(); Music.PlayList(list); })));
+
     private void RegisterCommands()
     {
         void Add(string title, string? shortcut, string glyph, Action run) => Commands.Add(new PaletteCommand(title, shortcut, glyph, run));
@@ -1317,6 +1321,9 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Music: Group Songs by Month", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Month));
         Add("Music: Group Songs by Folder", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Folder));
         Add("Music: No Song Headings", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.None));
+        Add("Music: New Playlist…", null, "\uE90B", () => Music.Playlists.NewPlaylistCommand.Execute(null));
+        Add("Music: New Smart Collection…", null, "\uE945", () => Music.Playlists.NewSmartCommand.Execute(null));
+        Add("Music: Import Playlists…", null, "\uE90B", () => Music.Playlists.ImportCommand.Execute(null));
         Add("Music: Look for New Songs", null, "\uE72C", () => Music.RescanCommand.Execute(null));
         Add("Music: Play a Track…", null, "\uE8D6", () => PaletteRequested?.Invoke("!"));
         Add("Preferences: Settings", "Ctrl+,", "\uE713", OpenSettings);
