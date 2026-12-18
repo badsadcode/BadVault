@@ -783,6 +783,18 @@ public static class SmokeTest
         settings.Show();
         await Settle(1000);
         Shot(settings, "18-settings-appearance");
+        var rows = () => settings.Pages.Children.OfType<System.Windows.Controls.StackPanel>()
+            .SelectMany(p => p.Children.OfType<System.Windows.Controls.Border>())
+            .SelectMany(b => ((System.Windows.Controls.StackPanel)b.Child).Children.OfType<Controls.SettingRow>())
+            .Where(r => r.IsVisible).Select(r => r.Header).ToList();
+        settings.Search.Text = "tab size";
+        await Settle(200);
+        Check(rows() is ["Tab size"], $"searching the settings finds one in another section ({string.Join(", ", rows())})");
+        settings.Search.Text = "";
+        settings.Sections.SelectedIndex = 3;
+        await Settle(200);
+        Check(rows().Contains("Open notes in") && !rows().Contains("Tab size"), "a section shows only its own settings");
+        Shot(settings, "18b-settings-notes");
         settings.Close();
         await Settle(300);
 

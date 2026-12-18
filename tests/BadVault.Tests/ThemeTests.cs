@@ -21,10 +21,10 @@ public class ThemeTests(ITestOutputHelper output)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     [Fact]
-    public void There_are_five_built_in_themes_with_unique_names()
+    public void There_are_six_built_in_themes_with_unique_names()
     {
         var names = BuiltIns().Select(t => t.Name).ToList();
-        Assert.Equal(5, names.Count);
+        Assert.Equal(6, names.Count);
         Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains("Night", names);
     }

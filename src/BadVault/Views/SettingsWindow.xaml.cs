@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using BadVault.Controls;
 using BadVault.Services;
 
 namespace BadVault.Views;
@@ -20,11 +21,97 @@ public partial class SettingsWindow : Window
         _draft = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings, AppSettings.JsonOptions), AppSettings.JsonOptions)!;
         DataContext = _draft;
         LoadAppearance();
+        Sections.ItemsSource = new Section[]
+        {
+            new("Appearance", Icons.Theme), new("Editor", Icons.Edit), new("Files", Icons.Save), new("Notes", Icons.Note),
+        };
+        Sections.SelectedIndex = 0;
         // Theme changes preview live; anything but Save puts the old look back.
         Closed += (_, _) =>
         {
             if (DialogResult != true) ThemeService.Apply(_target.Theme, _target.AccentOverride);
         };
+    }
+
+    // ------------------------------------------------------------------ sections and search
+
+    /// <summary>A page: the StackPanel in Pages whose Tag is the title.</summary>
+    public sealed record Section(string Title, string Icon);
+
+    private void OnSection(object sender, SelectionChangedEventArgs e)
+    {
+        if (Sections.SelectedItem is null) return; // searching
+        Search.Text = "";
+        ShowRows();
+    }
+
+    private void OnSearch(object sender, TextChangedEventArgs e)
+    {
+        // A search looks in every section, so none is selected; clearing it goes back to the last one.
+        if (Search.Text.Trim().Length > 0)
+        {
+            if (Sections.SelectedItem is Section s) _lastSection = s;
+            Sections.SelectedItem = null;
+        }
+        else Sections.SelectedItem ??= _lastSection;
+        ShowRows();
+    }
+
+    private Section? _lastSection;
+
+    /// <summary>Shows the selected section, or everything that matches the search.</summary>
+    private void ShowRows()
+    {
+        var words = Search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        bool searching = words.Length > 0;
+        string? open = (Sections.SelectedItem as Section)?.Title;
+        bool any = false;
+        static Visibility Show(bool yes) => yes ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var page in Pages.Children.OfType<StackPanel>())
+        {
+            string title = (string)page.Tag;
+            bool pageHas = false;
+            TextBlock? cardTitle = null;
+            foreach (UIElement child in page.Children)
+            {
+                if (child is Border { Child: StackPanel rows } card)
+                {
+                    bool cardHas = false;
+                    foreach (var row in rows.Children.OfType<SettingRow>())
+                    {
+                        bool match = !searching || row.Matches(words, $"{title} {cardTitle?.Text}");
+                        row.Visibility = Show(match);
+                        row.HasLine = cardHas;
+                        cardHas |= match;
+                    }
+                    card.Visibility = Show(cardHas);
+                    if (cardTitle is not null) cardTitle.Visibility = card.Visibility;
+                    cardTitle = null;
+                    pageHas |= cardHas;
+                }
+                else if (child is TextBlock { Tag: "note" } note) note.Visibility = Show(!searching);
+                else if (child is TextBlock text && text.Style == FindResource("CardTitle")) cardTitle = text;
+            }
+            page.Visibility = Show(searching ? pageHas : title == open);
+            page.Margin = new Thickness(0, 0, 0, searching ? 28 : 0);
+            any |= searching && pageHas;
+        }
+        NothingFound.Text = $"No setting matches “{Search.Text.Trim()}”.";
+        NothingFound.Visibility = Show(searching && !any);
+        Scroller.ScrollToTop();
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            Search.Focus();
+            Search.SelectAll();
+        }
+        else if (Search.IsKeyboardFocused && e.Key == Key.Escape && Search.Text.Length > 0) Search.Text = "";
+        else if (!Search.IsKeyboardFocused || e.Key != Key.Enter) return; // Enter in the search box must not save and close
+        e.Handled = true;
     }
 
     // ------------------------------------------------------------------ appearance

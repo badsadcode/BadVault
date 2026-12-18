@@ -1,0 +1,21 @@
+{
+  // Calm dark: soft slate, warm paper-coloured text and one quiet green.
+  "name": "Moss",
+  "isDark": true,
+  "description": "Soft slate, warm text and a quiet moss green. Easy on the eyes.",
+  "ui": {
+    "Bg0": "#1E2428", "Bg1": "#242B30", "Bg2": "#2A3237", "Bg3": "#343D43", "Bg4": "#424C53",
+    "Border": "#39434A",
+    "Text": "#E2DAC6", "TextDim": "#ACB0A3", "TextFaint": "#8E958C",
+    "Accent": "#AEC789", "Accent2": "#8CC3BC",
+    "Success": "#AEC789", "Warning": "#E2C07F", "Danger": "#E88E86"
+  },
+  "syntax": {
+    "Comment": "#8E958C", "Keyword": "#E88E86", "Control": "#E88E86", "Type": "#E2C07F", "String": "#AEC789",
+    "Escape": "#8FCBA5", "Number": "#D8A3C0", "Function": "#8CC3BC", "Operator": "#E5A67F", "Constant": "#D8A3C0",
+    "Builtin": "#8FCBA5", "Preprocessor": "#D8A3C0", "Attribute": "#E2C07F", "Tag": "#E5A67F", "Punct": "#ACB0A3",
+    "Heading1": "#C6DBA6", "Heading": "#AEC789", "Bold": "#F1EBDC", "Italic": "#E8E1CF", "Code": "#8FCBA5",
+    "Link": "#8CC3BC", "WikiLink": "#8CC3BC", "Hashtag": "#D8A3C0", "Quote": "#ACB0A3", "List": "#E5A67F",
+    "Task": "#AEC789", "Rule": "#8E958C", "Html": "#E5A67F", "Front": "#ACB0A3"
+  }
+}

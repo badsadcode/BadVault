@@ -124,7 +124,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   the toolbar) if the tab is in Write. There `Esc` first closes the find bar or a menu, then leaves Focus.
 - Collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
-- **Themes**: Night, Daylight, Ember, Frost and High Contrast, switched live (View → Theme, the palette, or Settings),
+- **Settings** (`Ctrl+,`): four sections, a line explaining each setting, and a search box (`Ctrl+F`).
+- **Themes**: Night, Daylight, Ember, Frost, Moss and High Contrast, switched live (View → Theme, the palette, or Settings),
   plus any accent colour. One theme file colours the UI, the code editor and the Markdown preview together.
   Custom themes are `.json` files in `%AppData%\BadVault\themes`; start with `"base": "Night"` and list only
   what differs. Built-in themes are unit-tested for WCAG contrast.
