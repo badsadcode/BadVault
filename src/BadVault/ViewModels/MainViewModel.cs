@@ -129,13 +129,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private static PanelTab MakePanelTab(string id) => id switch
     {
-        "Explorer" => new PanelTab { Id = id, Title = "Explorer", Glyph = "\uE8B7", Shortcut = "Ctrl+Shift+E" },
-        "Search" => new PanelTab { Id = id, Title = "Search", Glyph = "\uE721", Shortcut = "Ctrl+Shift+F" },
-        "Tags" => new PanelTab { Id = id, Title = "Tags", Glyph = "\uE8EC" },
-        "Music" => new PanelTab { Id = id, Title = "Music", Glyph = "\uE8D6", Shortcut = "Ctrl+Shift+M" },
-        "Outline" => new PanelTab { Id = id, Title = "Outline", Glyph = "\uE8FD" },
-        "Links" => new PanelTab { Id = id, Title = "Links", Glyph = "\uE71B" },
-        _ => new PanelTab { Id = id, Title = id, Glyph = "\uE8A5" },
+        "Explorer" => new PanelTab { Id = id, Title = "Explorer", Glyph = Icons.Explorer, Shortcut = "Ctrl+Shift+E" },
+        "Search" => new PanelTab { Id = id, Title = "Search", Glyph = Icons.Search, Shortcut = "Ctrl+Shift+F" },
+        "Tags" => new PanelTab { Id = id, Title = "Tags", Glyph = Icons.Tag },
+        "Music" => new PanelTab { Id = id, Title = "Music", Glyph = Icons.Music, Shortcut = "Ctrl+Shift+M" },
+        "Outline" => new PanelTab { Id = id, Title = "Outline", Glyph = Icons.Outline },
+        "Links" => new PanelTab { Id = id, Title = "Links", Glyph = Icons.WebLink },
+        _ => new PanelTab { Id = id, Title = id, Glyph = Icons.File },
     };
 
     private void OnLayoutChanged()
@@ -1254,79 +1254,81 @@ public sealed partial class MainViewModel : ObservableObject
     {
         void Add(string title, string? shortcut, string glyph, Action run) => Commands.Add(new PaletteCommand(title, shortcut, glyph, run));
 
-        Add("Vault: Open Folder as Vault…", "Ctrl+Shift+O", "\uE8DA", () => OpenVaultCommand.Execute(null));
-        Add("Vault: Open Today's Daily Note", "Ctrl+Shift+D", "\uE787", OpenDailyNote);
-        Add("Vault: Open Random Note", null, "\uE8B1", OpenRandomNote);
-        Add("Vault: Refresh File Tree", null, "\uE72C", RebuildTree);
-        Add("Vault: Reveal Vault in Explorer", null, "\uE838", () => RevealInExplorer(Vault.RootPath));
-        Add("File: New Note", "Ctrl+N", "\uE70B", () => NewNote(null));
-        Add("File: New File…", "Ctrl+Shift+N", "\uE8A5", () => NewFile(null));
-        Add("File: New Folder", null, "\uE8F4", () => NewFolder(null));
-        Add("File: Open File…", "Ctrl+O", "\uE8E5", OpenFileDialog);
-        Add("File: Save", "Ctrl+S", "\uE74E", Save);
-        Add("File: Save All", "Ctrl+Shift+S", "\uE74E", SaveAll);
-        Add("File: Close Tab", "Ctrl+W", "\uE8BB", () => CloseDocument(null));
-        Add("File: Close Other Tabs", null, "\uE8BB", () => CloseOthers(null));
-        Add("File: Reopen Closed Tab", "Ctrl+Shift+T", "\uE7A7", ReopenClosedTab);
-        Add("File: History (earlier versions)", "Ctrl+Shift+H", "\uE81C", () => ShowHistory(null));
-        Add("Theme: Browse Themes\u2026", null, "\uE790", BrowseThemes);
+        Add("Vault: Open Folder as Vault…", "Ctrl+Shift+O", Icons.Vault, () => OpenVaultCommand.Execute(null));
+        Add("Vault: Open Today's Daily Note", "Ctrl+Shift+D", Icons.DailyNote, OpenDailyNote);
+        Add("Vault: Open Random Note", null, Icons.RandomNote, OpenRandomNote);
+        Add("Vault: Refresh File Tree", null, Icons.Refresh, RebuildTree);
+        Add("Vault: Reveal Vault in Explorer", null, Icons.Reveal, () => RevealInExplorer(Vault.RootPath));
+        Add("File: New Note", "Ctrl+N", Icons.NewNote, () => NewNote(null));
+        Add("File: New File…", "Ctrl+Shift+N", Icons.NewFile, () => NewFile(null));
+        Add("File: New Folder", null, Icons.NewFolder, () => NewFolder(null));
+        Add("File: Open File…", "Ctrl+O", Icons.OpenFile, OpenFileDialog);
+        Add("File: Save", "Ctrl+S", Icons.Save, Save);
+        Add("File: Save All", "Ctrl+Shift+S", Icons.Save, SaveAll);
+        Add("File: Close Tab", "Ctrl+W", Icons.Close, () => CloseDocument(null));
+        Add("File: Close Other Tabs", null, Icons.Close, () => CloseOthers(null));
+        Add("File: Reopen Closed Tab", "Ctrl+Shift+T", Icons.Undo, ReopenClosedTab);
+        Add("File: History (earlier versions)", "Ctrl+Shift+H", Icons.History, () => ShowHistory(null));
+        Add("Theme: Browse Themes\u2026", null, Icons.Theme, BrowseThemes);
         // Arrowing through these in the palette previews the theme (see CommandPaletteViewModel).
         foreach (var theme in ThemeService.All.ToList())
-            Commands.Add(new PaletteCommand($"Theme: {theme.Name}", null, "\uE790", () => SetTheme(theme.Name)) { PreviewTheme = theme.Name });
-        Add("File: Rename Selected", "F2", "\uE8AC", () => Rename(null));
-        Add("File: Reveal Active File in Explorer", null, "\uE838", () => RevealInExplorer(null));
-        Add("File: Copy Path of Active File", null, "\uE8C8", () => CopyPath(null));
-        Add("File: Copy Wiki Link to Active Note", null, "\uE71B", () => CopyWikiLink(null));
-        Add("Edit: Find in File", "Ctrl+F", "\uE721", () => ActiveDocument?.Host?.ShowFind());
-        Add("Edit: Find and Replace", "Ctrl+H", "\uE8EE", FindReplace);
-        Add("Edit: Go to Line…", "Ctrl+G", "\uE8D2", GoToLine);
-        Add("Edit: Insert Timestamp", "Ctrl+Shift+;", "\uE823", InsertTimestamp);
-        Add("Edit: Insert Template…", null, "\uE8A5", () => PaletteRequested?.Invoke("template"));
-        Add("Search: Search in Vault", "Ctrl+Shift+F", "\uE721", () => SearchInVault(null));
-        Add("View: Toggle Sidebar", "Ctrl+B", "\uE700", ToggleSidebar);
-        Add("View: Toggle Right Panel", "Ctrl+Shift+B", "\uE8A0", ToggleRightPanel);
-        Add("View: Zen Mode", "F11", "\uE740", ToggleZen);
-        Add("View: Focus Mode", "Ctrl+Shift+F11", "\uE7B3", ToggleFocus);
-        Add("Focus: Goal 500 Words", null, "\uE7C1", () => SetFocusGoal("Words:500"));
-        Add("Focus: Goal 25 Minutes", null, "\uE916", () => SetFocusGoal("Minutes:25"));
-        Add("Focus: No Goal", null, "\uE711", () => SetFocusGoal("None"));
-        Add("View: Markdown Edit / Split / Preview / Write", "Ctrl+E", "\uE890", CycleViewMode);
+            Commands.Add(new PaletteCommand($"Theme: {theme.Name}", null, Icons.Theme, () => SetTheme(theme.Name)) { PreviewTheme = theme.Name });
+        Add("File: Rename Selected", "F2", Icons.Rename, () => Rename(null));
+        Add("File: Reveal Active File in Explorer", null, Icons.Reveal, () => RevealInExplorer(null));
+        Add("File: Copy Path of Active File", null, Icons.CopyPath, () => CopyPath(null));
+        Add("File: Copy Wiki Link to Active Note", null, Icons.WikiLink, () => CopyWikiLink(null));
+        Add("Edit: Find in File", "Ctrl+F", Icons.Search, () => ActiveDocument?.Host?.ShowFind());
+        Add("Edit: Find and Replace", "Ctrl+H", Icons.FindReplace, FindReplace);
+        Add("Edit: Go to Line…", "Ctrl+G", Icons.GoToLine, GoToLine);
+        Add("Edit: Insert Timestamp", "Ctrl+Shift+;", Icons.Timestamp, InsertTimestamp);
+        Add("Edit: Insert Template…", null, Icons.Template, () => PaletteRequested?.Invoke("template"));
+        Add("Search: Search in Vault", "Ctrl+Shift+F", Icons.Search, () => SearchInVault(null));
+        Add("View: Toggle Sidebar", "Ctrl+B", Icons.SidebarLeft, ToggleSidebar);
+        Add("View: Toggle Right Panel", "Ctrl+Shift+B", Icons.SidebarRight, ToggleRightPanel);
+        Add("View: Zen Mode", "F11", Icons.ZenMode, ToggleZen);
+        Add("View: Focus Mode", "Ctrl+Shift+F11", Icons.FocusMode, ToggleFocus);
+        Add("Focus: Goal 500 Words", null, Icons.Goal, () => SetFocusGoal("Words:500"));
+        Add("Focus: Goal 25 Minutes", null, Icons.Timestamp, () => SetFocusGoal("Minutes:25"));
+        Add("Focus: No Goal", null, Icons.Close, () => SetFocusGoal("None"));
+        Add("View: Markdown Edit / Split / Preview / Write", "Ctrl+E", Icons.Preview, CycleViewMode);
         foreach (var mode in new[] { ViewMode.Edit, ViewMode.Split, ViewMode.Preview, ViewMode.Write })
-            Add($"View: {(mode == ViewMode.Write ? "Write (formatted editing)" : mode.ToString())}", null, mode == ViewMode.Write ? "\uE70F" : "\uE890",
+            Add($"View: {(mode == ViewMode.Write ? "Write (formatted editing)" : mode.ToString())}", null, mode == ViewMode.Write ? Icons.Edit : Icons.Preview,
                 () => { if (ActiveDocument is { IsMarkdown: true } d) d.ViewMode = mode; });
-        Add("View: Explorer", "Ctrl+Shift+E", "\uE8B7", () => ShowPanel("Explorer"));
-        Add("View: Tags", null, "\uE8EC", () => ShowPanel("Tags"));
-        Add("View: Music Player", "Ctrl+Shift+M", "\uE8D6", () => ShowPanel("Music"));
-        Add("View: Outline", null, "\uE8FD", () => Layout.Show("Outline"));
-        Add("View: Links", null, "\uE71B", () => Layout.Show("Links"));
-        Add("View: Mini Player", null, "\uE8D6", ToggleMiniPlayer);
+        Add("View: Explorer", "Ctrl+Shift+E", Icons.Explorer, () => ShowPanel("Explorer"));
+        Add("View: Tags", null, Icons.Tag, () => ShowPanel("Tags"));
+        Add("View: Music Player", "Ctrl+Shift+M", Icons.Music, () => ShowPanel("Music"));
+        Add("View: Outline", null, Icons.Outline, () => Layout.Show("Outline"));
+        Add("View: Links", null, Icons.WebLink, () => Layout.Show("Links"));
+        Add("View: Mini Player", null, Icons.Music, ToggleMiniPlayer);
         foreach (var id in PanelLayout.AllPanels)
         {
             string panel = id, title = PanelTabs[id].Title;
-            Add($"Panel: Move {title} to the Left", null, "\uE72B", () => MovePanel(panel, DockSide.Left));
-            Add($"Panel: Move {title} to the Right", null, "\uE72A", () => MovePanel(panel, DockSide.Right));
-            Add($"Panel: Pop Out {title}", null, "\uE8A7", () => MovePanel(panel, DockSide.Floating));
+            Add($"Panel: Move {title} to the Left", null, Icons.MoveLeft, () => MovePanel(panel, DockSide.Left));
+            Add($"Panel: Move {title} to the Right", null, Icons.MoveRight, () => MovePanel(panel, DockSide.Right));
+            Add($"Panel: Pop Out {title}", null, Icons.PopOut, () => MovePanel(panel, DockSide.Floating));
         }
-        Add("Music: Play / Pause", "Ctrl+Alt+Space", "\uE768", Music.TogglePlay);
-        Add("Music: Next Track", "Ctrl+Alt+Right", "\uE893", Music.Next);
-        Add("Music: Previous Track", "Ctrl+Alt+Left", "\uE892", Music.Previous);
-        Add("Music: Toggle Shuffle", null, "\uE8B1", () => Music.ToggleShuffleCommand.Execute(null));
-        Add("Music: Equalizer and Loudness", null, "\uE9E9", OpenSoundSettings);
-        Add("Music: Turn Equalizer On/Off", null, "\uE9E9", () => Music.Sound.EqOn = !Music.Sound.EqOn);
-        Add("Music: Add Music Folder…", null, "\uE8D6", () => Music.OpenFolderCommand.Execute(null));
-        Add("Music: Newest Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Date));
-        Add("Music: Highest Rated Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Rating));
-        Add("Music: Most Played Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.Plays));
-        Add("Music: Recently Played Songs First", null, "\uE8CB", () => Music.SortByCommand.Execute(SongSort.LastPlayed));
-        Add("Music: Group Songs by Month", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Month));
-        Add("Music: Group Songs by Folder", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.Folder));
-        Add("Music: No Song Headings", null, "\uE8CB", () => Music.GroupByCommand.Execute(SongGrouping.None));
-        Add("Music: New Playlist…", null, "\uE90B", () => Music.Playlists.NewPlaylistCommand.Execute(null));
-        Add("Music: New Smart Collection…", null, "\uE945", () => Music.Playlists.NewSmartCommand.Execute(null));
-        Add("Music: Import Playlists…", null, "\uE90B", () => Music.Playlists.ImportCommand.Execute(null));
-        Add("Music: Look for New Songs", null, "\uE72C", () => Music.RescanCommand.Execute(null));
-        Add("Music: Play a Track…", null, "\uE8D6", () => PaletteRequested?.Invoke("!"));
-        Add("Preferences: Settings", "Ctrl+,", "\uE713", OpenSettings);
+        Add("Music: Play / Pause", "Ctrl+Alt+Space", Icons.Play, Music.TogglePlay);
+        Add("Music: Next Track", "Ctrl+Alt+Right", Icons.Next, Music.Next);
+        Add("Music: Previous Track", "Ctrl+Alt+Left", Icons.Previous, Music.Previous);
+        Add("Music: Toggle Shuffle", null, Icons.Shuffle, () => Music.ToggleShuffleCommand.Execute(null));
+        Add("Music: Equalizer and Loudness", null, Icons.Equalizer, OpenSoundSettings);
+        Add("Music: Turn Equalizer On/Off", null, Icons.Equalizer, () => Music.Sound.EqOn = !Music.Sound.EqOn);
+        Add("Music: Add Music Folder…", null, Icons.MusicFolder, () => Music.OpenFolderCommand.Execute(null));
+        Add("Music: Newest Songs First", null, Icons.Sort, () => Music.SortByCommand.Execute(SongSort.Date));
+        Add("Music: Highest Rated Songs First", null, Icons.Sort, () => Music.SortByCommand.Execute(SongSort.Rating));
+        Add("Music: Most Played Songs First", null, Icons.Sort, () => Music.SortByCommand.Execute(SongSort.Plays));
+        Add("Music: Recently Played Songs First", null, Icons.Sort, () => Music.SortByCommand.Execute(SongSort.LastPlayed));
+        Add("Music: Group Songs by Month", null, Icons.Sort, () => Music.GroupByCommand.Execute(SongGrouping.Month));
+        Add("Music: Group Songs by Folder", null, Icons.Sort, () => Music.GroupByCommand.Execute(SongGrouping.Folder));
+        Add("Music: No Song Headings", null, Icons.Sort, () => Music.GroupByCommand.Execute(SongGrouping.None));
+        Add("Music: Edit Tags of This Song…", null, Icons.TagEdit, () => { if (Music.CurrentTrack is { } t) _ = Music.EditTags([t]); });
+        Add("Music: Undo Tag Changes…", null, Icons.UndoChanges, () => Music.UndoTagsCommand.Execute(null));
+        Add("Music: New Playlist…", null, Icons.Playlist, () => Music.Playlists.NewPlaylistCommand.Execute(null));
+        Add("Music: New Smart Collection…", null, Icons.SmartCollection, () => Music.Playlists.NewSmartCommand.Execute(null));
+        Add("Music: Import Playlists…", null, Icons.Import, () => Music.Playlists.ImportCommand.Execute(null));
+        Add("Music: Look for New Songs", null, Icons.Refresh, () => Music.RescanCommand.Execute(null));
+        Add("Music: Play a Track…", null, Icons.Music, () => PaletteRequested?.Invoke("!"));
+        Add("Preferences: Settings", "Ctrl+,", Icons.Settings, OpenSettings);
     }
 
     /// <summary>Raised to open the palette in a given mode (">" commands, "" files, "!" music, "template").</summary>

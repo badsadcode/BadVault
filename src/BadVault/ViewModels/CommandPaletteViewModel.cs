@@ -96,7 +96,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
 
     private IEnumerable<PaletteItem> Files(string q)
     {
-        if (!_main.Vault.IsOpen) return new[] { new PaletteItem { Title = "Open a vault…", Glyph = "\uE8DA", Execute = () => _main.OpenVaultCommand.Execute(null) } };
+        if (!_main.Vault.IsOpen) return new[] { new PaletteItem { Title = "Open a vault…", Glyph = Icons.Vault, Execute = () => _main.OpenVaultCommand.Execute(null) } };
         _fileCache ??= VaultService.EnumerateFiles(_main.Vault.RootPath!)
             .Select(_main.Vault.RelativePath)
             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
@@ -132,7 +132,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             {
                 Title = $"Create note \"{q}\"",
                 Detail = "new note",
-                Glyph = "\uE710",
+                Glyph = Icons.Add,
                 Execute = () => _main.OpenNoteLink(q),
             });
         return items;
@@ -144,7 +144,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             {
                 Title = "#" + x.item.Tag,
                 Detail = $"{x.item.Count} note{(x.item.Count == 1 ? "" : "s")}",
-                Glyph = "\uE8EC",
+                Glyph = Icons.Tag,
                 Execute = () => _main.OpenTag(x.item.Tag),
             });
 
@@ -167,9 +167,9 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         var doc = _main.ActiveDocument;
         if (doc is null) yield break;
         if (int.TryParse(q, out int line))
-            yield return new PaletteItem { Title = $"Go to line {line}", Detail = $"of {doc.LineCount}", Glyph = "\uE8D2", Execute = () => doc.Host?.GoTo(line) };
+            yield return new PaletteItem { Title = $"Go to line {line}", Detail = $"of {doc.LineCount}", Glyph = Icons.GoToLine, Execute = () => doc.Host?.GoTo(line) };
         else
-            yield return new PaletteItem { Title = $"Type a line number (1 – {doc.LineCount})", Glyph = "\uE8D2", Execute = () => { } };
+            yield return new PaletteItem { Title = $"Type a line number (1 – {doc.LineCount})", Glyph = Icons.GoToLine, Execute = () => { } };
     }
 
     private IEnumerable<PaletteItem> MusicItems(string q) =>
@@ -178,7 +178,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
             {
                 Title = x.item.Title,
                 Detail = x.item.Subtitle,
-                Glyph = x.item.IsCurrent ? "\uE768" : "\uE8D6",
+                Glyph = x.item.IsCurrent ? Icons.Play : Icons.Music,
                 Execute = () => _main.Music.PlayTrack(x.item),
             });
 
@@ -187,13 +187,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         var doc = _main.ActiveDocument;
         var files = _main.TemplateFiles().ToList();
         if (files.Count == 0)
-            return new[] { new PaletteItem { Title = $"No templates yet. Put .md files in \"{_main.Settings.TemplatesFolder}\"", Glyph = "\uE946", Execute = () => { } } };
+            return new[] { new PaletteItem { Title = $"No templates yet. Put .md files in \"{_main.Settings.TemplatesFolder}\"", Glyph = Icons.Info, Execute = () => { } } };
         return Ranked(files, f => Path.GetFileNameWithoutExtension(f), q, keepOrderWhenEmpty: true)
             .Select(x => new PaletteItem
             {
                 Title = Path.GetFileNameWithoutExtension(x.item),
                 Detail = "template",
-                Glyph = "\uE8A5",
+                Glyph = Icons.Template,
                 Execute = () =>
                 {
                     if (doc is null) return;

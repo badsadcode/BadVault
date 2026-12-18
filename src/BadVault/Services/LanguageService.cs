@@ -15,7 +15,7 @@ public sealed record LanguageInfo(
     string? LineComment,    // "--"
     string? BlockStart,     // "<!--"
     string? BlockEnd,       // "-->"
-    string Glyph,           // Segoe Fluent glyph used in the file tree
+    string Glyph,           // icon in the file tree, from Icons
     string Color);          // icon tint
 
 /// <summary>
@@ -24,7 +24,7 @@ public sealed record LanguageInfo(
 /// </summary>
 public static class LanguageService
 {
-    public static readonly LanguageInfo PlainText = new("text", "Plain Text", null, null, null, null, "\uE8A5", "#8B94A9");
+    public static readonly LanguageInfo PlainText = new("text", "Plain Text", null, null, null, null, Icons.File, "#8B94A9");
 
     private static readonly Dictionary<string, LanguageInfo> ByExtension = new(StringComparer.OrdinalIgnoreCase);
 
@@ -32,15 +32,15 @@ public static class LanguageService
 
     static LanguageService()
     {
-        var md = new LanguageInfo("markdown", "Markdown", "Markdown", null, "<!--", "-->", "\uE70B", "#A78BFA");
-        var cs = new LanguageInfo("csharp", "C#", "C#", "//", "/*", "*/", "\uE943", "#86EFAC");
-        var lua = new LanguageInfo("lua", "Lua", "Lua", "--", "--[[", "]]", "\uE943", "#7DD3FC");
-        var luau = new LanguageInfo("luau", "Luau", "Luau", "--", "--[[", "]]", "\uE943", "#60A5FA");
-        var html = new LanguageInfo("html", "HTML", "HTML", null, "<!--", "-->", "\uE774", "#F87171");
-        var css = new LanguageInfo("css", "CSS", "CSS", null, "/*", "*/", "\uE790", "#F0ABFC");
-        var js = new LanguageInfo("javascript", "JavaScript", "JavaScript", "//", "/*", "*/", "\uE943", "#FCD34D");
-        var json = new LanguageInfo("json", "JSON", "JSON", "//", "/*", "*/", "\uE9D5", "#FCD34D");
-        var xml = new LanguageInfo("xml", "XML", "XML", null, "<!--", "-->", "\uE943", "#FDBA74");
+        var md = new LanguageInfo("markdown", "Markdown", "Markdown", null, "<!--", "-->", Icons.Note, "#A78BFA");
+        var cs = new LanguageInfo("csharp", "C#", "C#", "//", "/*", "*/", Icons.LangCsharp, "#86EFAC");
+        var lua = new LanguageInfo("lua", "Lua", "Lua", "--", "--[[", "]]", Icons.LangLua, "#7DD3FC");
+        var luau = new LanguageInfo("luau", "Luau", "Luau", "--", "--[[", "]]", Icons.LangLuau, "#60A5FA");
+        var html = new LanguageInfo("html", "HTML", "HTML", null, "<!--", "-->", Icons.LangHtml, "#F87171");
+        var css = new LanguageInfo("css", "CSS", "CSS", null, "/*", "*/", Icons.LangCss, "#F0ABFC");
+        var js = new LanguageInfo("javascript", "JavaScript", "JavaScript", "//", "/*", "*/", Icons.LangJavascript, "#FCD34D");
+        var json = new LanguageInfo("json", "JSON", "JSON", "//", "/*", "*/", Icons.LangJson, "#FCD34D");
+        var xml = new LanguageInfo("xml", "XML", "XML", null, "<!--", "-->", Icons.LangXml, "#FDBA74");
         var txt = PlainText;
 
         All = new[] { md, cs, lua, luau, html, css, js, json, xml, txt };

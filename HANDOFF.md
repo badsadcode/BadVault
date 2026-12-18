@@ -63,7 +63,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 3. ✅ Dockable panels (left / right / pop-out) + NoorMD-2.0-style mini player bar
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
-6. 🔨 **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts) and 5 (playlists, smart collections) ✅, slice 6 (tag editor, artwork) next.
+6. 🔨 **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections) and 6 (tag editor, artwork) ✅, slice 7 (batch organizer) next. Icons Tom may draw: `docs/ICON_SPEC.md`.
 7. ⏳ Later: video player (dockable like music) and a Scratchpad
 
 ## Write mode: how it works (the important bits)
@@ -129,6 +129,10 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - Don't use class names for `instanceof`-style checks: the bundle is minified.
   - jsdom has no layout, so guard `coordsAtPos` and `scrollIntoView`.
 - **Windows paths in Node scripts:** use `fileURLToPath`, never `URL.pathname`. That's how phase 1's first CI run died.
+- **Icons have names:** `Icons.Playlist`, in XAML `{x:Static bv:Icons.Playlist}`. They're characters of our own font, built from
+  `assets/icons/*.svg` by `tools/build_icons.py`, which also writes `Icons.cs` and `web/write/src/icons.js`: don't edit those.
+  A test fails if a raw symbol code sneaks in. Only the window buttons still use Windows' font (fallback in `IconFont`).
+- **The smoke test photographs the screen** and opens windows on top: ask Tom before running it, they may be in a game.
 - **Line endings:** `.gitattributes` marks `web/write/**` and `Assets/write.*` as `-text`, on purpose.
 
 Good luck, future me. Tom's ideas are wonderfully questionable; give them suspiciously serious engineering. 🛠️

@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1 to 5 ✅ done; slice 6 next. Roadmap item 6 in `HANDOFF.md`.
+Status: slices 1 to 6 ✅ done; slice 7 next. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -154,11 +154,23 @@ grid; 4c ratings and stats.
 - `Services/Patient.cs`: while a file is being opened for the very first time, Windows can deny a second opening for
   about 20 ms. Song and artwork open together, so some `.wav` files didn't start. Open music files through it.
 
-### 6. Tag editor + artwork
+### 6. Tag editor + artwork ✅
 - Edit title, artist, album, album artist, track/disc number, year and genre, for one track or many at once (fields
   that differ show "‹keep›").
 - Artwork: paste, drop or pick an image; remove it; "use folder.jpg".
 - Safe writing: copy, edit the copy with TagLib, swap it in. The old tags are kept in an undo log. *Size: M.*
+
+**Done (notes for whoever continues):**
+- `Services/TagWriter.cs` is the only code that changes music files: copy next to the original, change, read back, save
+  the undo data, then `File.Replace`. Never write to a music file any other way.
+- Undo is exact: it keeps the bytes that differ (a few KB, plus old artwork) and the original's SHA-256, rebuilds the
+  file and puts it back only if the checksum agrees. Kept for 90 days or 2 GB in `tag-undo/`.
+- Don't trust TagLib's `InvariantStartPosition` alone: it's wrong for FLAC and for M4A with the index at the end.
+- A changed file's date moves by two seconds: backups notice, and the song keeps its age in the list.
+- The unit tests make their own mp3 and wav. Set `BADVAULT_TAG_SAMPLES` to a folder to run the round trip on copies of
+  real songs (done for mp3, m4a, wav, flac, ogg, opus, wma, aac). Killing it 40 times while writing broke nothing.
+- The player lets go of the playing song for its turn and carries on where it was (`Release` / `Reopen`).
+- Slice 7 should go through `WriteFilesAsync` (progress, stop, closing the app) and update stats and playlists itself.
 
 ### 7. Batch organizer
 Rename and move files by a pattern like `{albumartist}/{year} - {album}/{disc}{track:00} {title}`. It is

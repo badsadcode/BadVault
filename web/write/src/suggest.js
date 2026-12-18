@@ -7,6 +7,8 @@
 
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { CALLOUTS } from './commands.js';
+import * as icons from './icons.js';
+import { svg } from './topbar.js';
 
 export const suggestKey = new PluginKey('bv-suggest');
 
@@ -17,15 +19,15 @@ export const SLASH_ITEMS = [
   { id: 'h1', label: 'Heading 1', hint: '#', icon: 'H1', keys: 'heading title h1' },
   { id: 'h2', label: 'Heading 2', hint: '##', icon: 'H2', keys: 'heading subtitle h2' },
   { id: 'h3', label: 'Heading 3', hint: '###', icon: 'H3', keys: 'heading h3' },
-  { id: 'bullets', label: 'Bullet list', hint: '-', icon: '•', keys: 'bullet list unordered ul' },
-  { id: 'numbers', label: 'Numbered list', hint: '1.', icon: '1.', keys: 'numbered ordered list ol' },
-  { id: 'tasks', label: 'Task list', hint: '- [ ]', icon: '☐', keys: 'task todo checkbox check list' },
-  { id: 'quote', label: 'Quote', hint: '>', icon: '❝', keys: 'quote blockquote' },
-  ...CALLOUTS.map((t) => ({ id: 'callout', arg: t, label: `Callout: ${cap(t)}`, hint: `> [!${t}]`, icon: '❕', keys: `callout admonition ${t}` })),
-  { id: 'codeblock', label: 'Code block', hint: '```', icon: '{}', keys: 'code block fence snippet' },
-  { id: 'table', label: 'Table', hint: '3 × 3', icon: '▦', keys: 'table grid' },
-  { id: 'rule', label: 'Divider', hint: '---', icon: '—', keys: 'divider rule hr line separator' },
-  { id: 'wikilink', label: 'Link to note', hint: '[[ ]]', icon: '⧉', keys: 'link note wiki' },
+  { id: 'bullets', label: 'Bullet list', hint: '-', svg: icons.bulletListIcon, keys: 'bullet list unordered ul' },
+  { id: 'numbers', label: 'Numbered list', hint: '1.', svg: icons.numberedListIcon, keys: 'numbered ordered list ol' },
+  { id: 'tasks', label: 'Task list', hint: '- [ ]', svg: icons.checklistIcon, keys: 'task todo checkbox check list' },
+  { id: 'quote', label: 'Quote', hint: '>', svg: icons.quoteIcon, keys: 'quote blockquote' },
+  ...CALLOUTS.map((t) => ({ id: 'callout', arg: t, label: `Callout: ${cap(t)}`, hint: `> [!${t}]`, svg: icons.calloutIcon, keys: `callout admonition ${t}` })),
+  { id: 'codeblock', label: 'Code block', hint: '```', svg: icons.codeBlockIcon, keys: 'code block fence snippet' },
+  { id: 'table', label: 'Table', hint: '3 × 3', svg: icons.tableIcon, keys: 'table grid' },
+  { id: 'rule', label: 'Divider', hint: '---', svg: icons.dividerIcon, keys: 'divider rule hr line separator' },
+  { id: 'wikilink', label: 'Link to note', hint: '[[ ]]', svg: icons.wikiLinkIcon, keys: 'link note wiki' },
   { id: 'properties', label: 'Properties', hint: 'frontmatter', icon: '≡', keys: 'properties frontmatter yaml metadata' },
 ];
 
@@ -74,7 +76,7 @@ export function itemsFor(trigger, vault) {
     return rank(SLASH_ITEMS, trigger.query, (i) => `${i.label} ${i.keys}`, false).slice(0, 12);
   if (trigger.kind === 'wiki') {
     const notes = rank(vault.notes ?? [], trigger.query, (n) => n).slice(0, 8)
-      .map((n) => ({ id: 'note', label: n, value: n, icon: '⧉' }));
+      .map((n) => ({ id: 'note', label: n, value: n, svg: icons.wikiLinkIcon }));
     const q = trigger.query.trim();
     if (q && !(vault.notes ?? []).some((n) => n.toLowerCase() === q.toLowerCase()))
       notes.push({ id: 'note', label: `New note “${q}”`, value: q, icon: '+', hint: 'create on Ctrl+click' });
@@ -179,7 +181,8 @@ export function suggestPlugin({ getVault, runCommand, onSpecial }) {
             const row = document.createElement('div');
             row.className = 'bv-popup-row' + (i === s.index ? ' active' : '');
             row.dataset.index = String(i);
-            const icon = document.createElement('span'); icon.className = 'bv-popup-icon'; icon.textContent = item.icon ?? '';
+            const icon = document.createElement('span'); icon.className = 'bv-popup-icon';
+            if (item.svg) icon.innerHTML = svg(item.svg); else icon.textContent = item.icon ?? '';
             const label = document.createElement('span'); label.className = 'bv-popup-label'; label.textContent = item.label;
             row.append(icon, label);
             if (item.hint) { const h = document.createElement('span'); h.className = 'bv-popup-hint'; h.textContent = item.hint; row.append(h); }

@@ -19,7 +19,7 @@ public sealed partial class SongListItem : ObservableObject
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private int _count;
 
-    public string Glyph => IsSmart ? "" : "";
+    public string Glyph => IsSmart ? Icons.SmartCollection : Icons.Playlist;
     public string CountText => Count == 1 ? "1 song" : $"{Count:N0} songs";
     partial void OnCountChanged(int value) => OnPropertyChanged(nameof(CountText));
 

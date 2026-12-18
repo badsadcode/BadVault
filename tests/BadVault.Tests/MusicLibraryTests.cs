@@ -65,6 +65,31 @@ public sealed class MusicLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Songs_we_changed_ourselves_are_refreshed_without_a_scan()
+    {
+        string a = Add("a.mp3");
+        Add("b.mp3");
+        Add(AtomicFile.TempPrefix + "123.mp3"); // a copy the tag editor is working on
+        var lib = Library();
+        Assert.Equal(2, Scan(lib, Music).Songs.Count);
+        File.WriteAllText(a, "new tags");
+        _read.Clear();
+        Assert.Equal(8, Assert.Single(lib.Refresh([a, "elsewhere.mp3"])).Size);
+        Assert.Equal(["a.mp3"], _read);
+        Assert.False(Scan(Library(), Music).AnyChange);
+    }
+
+    [Fact]
+    public void Only_our_own_old_working_copies_are_cleaned_up()
+    {
+        string id = new('a', 32);
+        string old = Add($"{AtomicFile.TempPrefix}{id}.mp3"), fresh = Add($"{AtomicFile.TempPrefix}{id[1..]}b.mp3"), other = Add($"{AtomicFile.TempPrefix}my song.mp3"), song = Add($"{id}.mp3");
+        foreach (var f in new[] { old, other, song }) File.SetCreationTimeUtc(f, DateTime.UtcNow.AddHours(-2));
+        Assert.Single(Scan(Library(), Music).Songs);
+        Assert.Equal([false, true, true, true], new[] { old, fresh, other, song }.Select(File.Exists));
+    }
+
+    [Fact]
     public void An_unplugged_drive_keeps_its_songs()
     {
         Add("a.mp3");

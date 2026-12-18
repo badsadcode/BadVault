@@ -235,6 +235,7 @@ public partial class MainWindow : Window
         s.RightPanelWidth = _rightWidth;
         _dock.Shutdown();
         s.Panels = _vm.Layout.ToState();
+        _vm.Music.FinishWriting();
         _vm.Music.StopPlayback();
         s.Save();
     }

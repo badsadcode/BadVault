@@ -13,10 +13,10 @@ public sealed record OutlineItem(string Title, int Line, int Level, string Glyph
 /// </summary>
 public static partial class OutlineProvider
 {
-    private const string GlyphHeading = "\uE8D2";
-    private const string GlyphClass = "\uE8F1";
-    private const string GlyphMethod = "\uE943";
-    private const string GlyphFunction = "\uE8EF";
+    private const string GlyphHeading = Icons.Heading;
+    private const string GlyphClass = Icons.CodeClass;
+    private const string GlyphMethod = Icons.CodeMethod;
+    private const string GlyphFunction = Icons.CodeFunction;
 
     public static List<OutlineItem> Build(string languageId, string text) => languageId switch
     {
@@ -120,7 +120,7 @@ public static partial class OutlineProvider
                 if (m.Groups[1].Success)
                     list.Add(new OutlineItem(Regex.Replace(m.Groups[2].Value, "<.*?>", ""), no, int.Parse(m.Groups[1].Value) - 1, GlyphHeading));
                 else
-                    list.Add(new OutlineItem($"<{m.Groups[3].Value}> #{m.Groups[4].Value}", no, 0, "\uE71B"));
+                    list.Add(new OutlineItem($"<{m.Groups[3].Value}> #{m.Groups[4].Value}", no, 0, Icons.LangHtml));
             }
         return list;
     }

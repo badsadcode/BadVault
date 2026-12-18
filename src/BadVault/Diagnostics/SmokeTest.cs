@@ -487,6 +487,50 @@ public static class SmokeTest
         editing.Close();
         foreach (var made in lists.Items.Where(i => i.IsPlaylist).ToList()) lists.DeleteNow(made);
 
+        Step("tag editor");
+        string tagFolder = Path.Combine(Path.GetDirectoryName(vault) ?? vault, "bv-smoke-tags-" + Environment.ProcessId);
+        try
+        {
+            Directory.CreateDirectory(tagFolder);
+            var silence = Enumerable.Range(0, 200).SelectMany(_ => { var f = new byte[417]; f[0] = 0xFF; f[1] = 0xFB; f[2] = 0x90; f[3] = 0xC4; return f; }).ToArray();
+            string one = Path.Combine(tagFolder, "one.mp3"), two = Path.Combine(tagFolder, "two.mp3");
+            File.WriteAllBytes(one, silence);
+            File.WriteAllBytes(two, silence);
+            await music.AddFolderAsync(tagFolder);
+            var tagged = music.Tracks.Where(t => t.Path.StartsWith(tagFolder)).ToList();
+            var cover = new WriteableBitmap(1600, 1600, 96, 96, PixelFormats.Bgr24, null);
+            var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(cover) } };
+            using var pngBytes = new MemoryStream();
+            png.Save(pngBytes);
+
+            var many = new TagEditorViewModel(tagged.Select(t => t.Tags).ToList(), null, tagFolder);
+            Check(!many.CanSave && many.Title.IsMixed && many.Title.Text == "", "the tag editor starts with nothing to save, and shows that values differ");
+            many.Album.Text = "Smoke Signals";
+            many.Artist.Text = "badsadtom";
+            many.NumberInOrder = true;
+            many.SetArt(pngBytes.ToArray());
+            var tagWindow = new TagEditorWindow(many) { Owner = window };
+            tagWindow.Show();
+            await Settle(600);
+            Check(many is { CanSave: true, Picture: BitmapSource { PixelWidth: 1200 } }, $"big artwork is made smaller ({many.Summary}; {many.PictureNote})");
+            Shot(tagWindow, "22j-tag-editor");
+            tagWindow.Close();
+
+            await music.EditTagsAsync(tagged.Select((t, i) => (t.Path, many.EditFor(i))).ToList());
+            Check(tagged.All(t => t.Album == "Smoke Signals" && t.Artist == "badsadtom") && tagged[0].Title == "one", "tags are written and the list shows them");
+            using (var f = TagLib.File.Create(two)) Check(f.Tag.Track == 2 && f.Tag.Pictures.Length == 1 && f.Tag.Title is null, "the file has its number and artwork, and no title it was never given");
+            Check(music.CanUndoTags && music.ScanText == "", "the change can be undone");
+            await music.UndoTagsAsync();
+            Check(File.ReadAllBytes(one).SequenceEqual(silence) && File.ReadAllBytes(two).SequenceEqual(silence), "undo gives back the very same files");
+            Check(tagged.All(t => t.Album == "") && Directory.GetFiles(tagFolder).Length == 2, "and nothing else is left behind");
+        }
+        finally
+        {
+            vm.Settings.MusicFolders.Clear();
+            await music.Rescan();
+            try { Directory.Delete(tagFolder, true); } catch { }
+        }
+
         Step("equalizer");
         var sound = music.Sound;
         vm.OpenSoundSettingsCommand.Execute(null);

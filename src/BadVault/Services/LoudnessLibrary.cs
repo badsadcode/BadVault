@@ -39,6 +39,14 @@ public sealed class LoudnessLibrary
         return Stamp(path) is { } now && now == (e.Size, e.Modified) ? e.Info : null;
     }
 
+    /// <summary>A file got new tags but the same audio: what we measured still holds.</summary>
+    public void Keep(string path, LoudnessInfo info)
+    {
+        if (Stamp(path) is not { } stamp) return;
+        lock (_gate) _known[path] = new Entry(stamp.Size, stamp.Modified, info);
+        Save();
+    }
+
     /// <summary>It couldn't be read this session; asking again won't help.</summary>
     public bool HasFailed(string path) { lock (_gate) return _failed.Contains(path); }
 

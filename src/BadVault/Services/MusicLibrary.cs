@@ -55,7 +55,7 @@ public readonly record struct ScanProgress(int Done, int Total);
 /// data folder so a start doesn't have to read thousands of files. <see cref="Scan"/> then compares the folders with
 /// what we know and only opens files that are new or changed.
 ///
-/// Music files are only ever read. A folder that can't be reached (an unplugged drive) keeps its songs.
+/// Music files are only read here (<see cref="TagWriter"/> is what changes them). A folder that can't be reached (an unplugged drive) keeps its songs.
 /// WPF-free and unit-tested; reading tags is passed in. Scan on a background thread, one at a time.
 /// </summary>
 public sealed class MusicLibrary
@@ -154,6 +154,22 @@ public sealed class MusicLibrary
         return result;
     }
 
+    /// <summary>These songs' files were changed by us: read them again. Not while a scan is running.</summary>
+    public List<Song> Refresh(IEnumerable<string> paths)
+    {
+        var changed = new Dictionary<string, Song>(Paths);
+        var known = _songs.ToDictionary(s => s.Path, Paths);
+        foreach (var p in paths)
+            if (known.TryGetValue(p, out var old) && new FileInfo(p) is { Exists: true } f)
+                changed[p] = old with { Size = f.Length, Modified = f.LastWriteTimeUtc, Tags = Read(p) };
+        if (changed.Count > 0)
+        {
+            _songs = _songs.Select(s => changed.GetValueOrDefault(s.Path) ?? s).ToList();
+            Save();
+        }
+        return changed.Values.ToList();
+    }
+
     /// <summary>Forget everything outside these folders.</summary>
     public void KeepOnly(IReadOnlyList<string> folders)
     {
@@ -187,7 +203,9 @@ public sealed class MusicLibrary
             foreach (var f in dir.EnumerateFiles("*", options))
             {
                 cancel.ThrowIfCancellationRequested();
-                if (_extensions.Contains(f.Extension)) found.Add(f);
+                if (!_extensions.Contains(f.Extension)) continue;
+                if (!AtomicFile.IsTempFile(f.Name)) found.Add(f);
+                else if (TagWriter.IsLeftover(f)) try { f.Delete(); } catch { /* next time */ }
             }
             found.Sort((a, b) => Paths.Compare(a.FullName, b.FullName));
             return found;

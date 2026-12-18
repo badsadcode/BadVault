@@ -170,14 +170,14 @@ public sealed class DockManager : IPanelDockHost
     {
         var side = _vm.Layout.SideOf(panelId);
         var menu = new ContextMenu { PlacementTarget = placementTarget, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        menu.Items.Add(Item("Move to the left", "", side != DockSide.Left, () => _vm.MovePanel(panelId, DockSide.Left)));
-        menu.Items.Add(Item("Move to the right", "", side != DockSide.Right, () => _vm.MovePanel(panelId, DockSide.Right)));
-        menu.Items.Add(Item("Pop out into a window", "", side != DockSide.Floating, () => PopOut(panelId, null)));
+        menu.Items.Add(Item("Move to the left", Icons.MoveLeft, side != DockSide.Left, () => _vm.MovePanel(panelId, DockSide.Left)));
+        menu.Items.Add(Item("Move to the right", Icons.MoveRight, side != DockSide.Right, () => _vm.MovePanel(panelId, DockSide.Right)));
+        menu.Items.Add(Item("Pop out into a window", Icons.PopOut, side != DockSide.Floating, () => PopOut(panelId, null)));
         menu.Items.Add(new Separator());
         if (side == DockSide.Floating)
-            menu.Items.Add(Item("Dock it back", "", true, () => ClosePanel(panelId)));
+            menu.Items.Add(Item("Dock it back", Icons.DockBack, true, () => ClosePanel(panelId)));
         else
-            menu.Items.Add(Item(side == DockSide.Left ? "Hide the left side" : "Hide the right side", "", true,
+            menu.Items.Add(Item(side == DockSide.Left ? "Hide the left side" : "Hide the right side", Icons.Close, true,
                 () => _vm.Layout.SetSideOpen(side, false)));
         menu.IsOpen = true;
 

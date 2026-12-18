@@ -1,6 +1,7 @@
 <Window x:Class="BadVault.Views.FindReplaceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bv="clr-namespace:BadVault"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="False"
         ResizeMode="NoResize" SizeToContent="Height" Width="460" ShowInTaskbar="False"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text}">
@@ -12,7 +13,7 @@
         <StackPanel>
             <Grid Background="Transparent" MouseLeftButtonDown="OnDrag" Margin="0,0,0,10">
                 <TextBlock Text="Find &amp; Replace" FontWeight="SemiBold"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="10" HorizontalAlignment="Right"
+                <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Close}" FontSize="13" HorizontalAlignment="Right"
                         Width="24" Height="24" Click="OnClose" ToolTip="Close (Esc)"/>
             </Grid>
             <TextBox x:Name="FindBox" Tag="Find" TextChanged="OnFindChanged"/>

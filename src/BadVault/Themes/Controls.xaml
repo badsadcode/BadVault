@@ -4,6 +4,7 @@
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:bv="clr-namespace:BadVault"
                     xmlns:controls="clr-namespace:BadVault.Controls"
                     xmlns:vm="clr-namespace:BadVault.ViewModels"
                     xmlns:cc="clr-namespace:ICSharpCode.AvalonEdit.CodeCompletion;assembly=ICSharpCode.AvalonEdit"
@@ -294,9 +295,9 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource PanelTitle}" Text="{TemplateBinding Title}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                         <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Cursor="Arrow" ToolTip="{x:Null}"/>
-                        <Button x:Name="PART_More" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE712;" Cursor="Arrow"
+                        <Button x:Name="PART_More" Grid.Column="2" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.More}" Cursor="Arrow"
                                 ToolTip="Move this panel: left, right or its own window"/>
-                        <Button x:Name="PART_Close" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="10" Cursor="Arrow"
+                        <Button x:Name="PART_Close" Grid.Column="3" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Close}" FontSize="13" Cursor="Arrow"
                                 ToolTip="Dock it back" Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -442,7 +443,7 @@
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border Background="{DynamicResource Bg0}" BorderBrush="{DynamicResource Bg4}" BorderThickness="1" CornerRadius="{StaticResource Radius}">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Foreground="{DynamicResource TextDim}"
+                                        <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.ChevronDown}" FontSize="13" Foreground="{DynamicResource TextDim}"
                                                    HorizontalAlignment="Right" Margin="0,0,9,0"/>
                                     </Border>
                                 </ControlTemplate>
@@ -660,7 +661,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border Background="Transparent">
-                        <TextBlock x:Name="Chevron" Style="{StaticResource Icon}" FontSize="8" Text="&#xE76C;"
+                        <TextBlock x:Name="Chevron" Style="{StaticResource Icon}" FontSize="12" Text="{x:Static bv:Icons.ChevronRight}"
                                    Foreground="{DynamicResource TextFaint}" RenderTransformOrigin="0.5,0.5">
                             <TextBlock.RenderTransform>
                                 <RotateTransform x:Name="Rot" Angle="0"/>
@@ -853,12 +854,12 @@
                             <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" FontSize="12" HorizontalAlignment="Left"
                                        Foreground="{DynamicResource TextDim}" Text="{TemplateBinding Tag}"/>
                             <TextBlock x:Name="Check" Style="{StaticResource Icon}" FontSize="12" HorizontalAlignment="Left"
-                                       Foreground="{DynamicResource Accent}" Text="&#xE73E;" Visibility="Collapsed"/>
+                                       Foreground="{DynamicResource Accent}" Text="{x:Static bv:Icons.Check}" Visibility="Collapsed"/>
                             <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
                                        Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center"/>
                             <TextBlock x:Name="Arrow" Grid.Column="3" Style="{StaticResource Icon}" FontSize="9"
-                                       Text="&#xE76C;" Foreground="{DynamicResource TextDim}" Visibility="Collapsed"/>
+                                       Text="{x:Static bv:Icons.ChevronRight}" Foreground="{DynamicResource TextDim}" Visibility="Collapsed"/>
                             <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="4" AllowsTransparency="True"
                                    IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                                    Focusable="False" PopupAnimation="Fade">
@@ -984,11 +985,11 @@
                             <ToggleButton Style="{StaticResource IconToggle}" FontFamily="{StaticResource CodeFont}" FontSize="12"
                                           Content=".*" ToolTip="Regular expression"
                                           IsChecked="{Binding UseRegex, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            <Button Style="{StaticResource IconButton}" Content="&#xE70E;" ToolTip="Previous (Shift+F3)"
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.ChevronUp}" ToolTip="Previous (Shift+F3)"
                                     Command="search:SearchCommands.FindPrevious"/>
-                            <Button Style="{StaticResource IconButton}" Content="&#xE70D;" ToolTip="Next (F3)"
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.ChevronDown}" ToolTip="Next (F3)"
                                     Command="search:SearchCommands.FindNext"/>
-                            <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" FontSize="10" ToolTip="Close (Esc)"
+                            <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Close}" FontSize="13" ToolTip="Close (Esc)"
                                     Command="search:SearchCommands.CloseSearchPanel"/>
                         </StackPanel>
                     </Border>

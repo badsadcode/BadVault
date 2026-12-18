@@ -30,9 +30,9 @@ public sealed partial class FileNodeViewModel : ObservableObject
     public bool IsNote => !IsDirectory && LanguageService.IsMarkdown(FullPath);
 
     public string Glyph => IsDirectory
-        ? (IsExpanded ? "\uE838" : "\uE8B7")
-        : LanguageService.IsImage(FullPath) ? "\uEB9F"
-        : MusicViewModel.AudioExtensions.Contains(Path.GetExtension(FullPath), StringComparer.OrdinalIgnoreCase) ? "\uE8D6"
+        ? (IsExpanded ? Icons.FolderOpen : Icons.Folder)
+        : LanguageService.IsImage(FullPath) ? Icons.Image
+        : MusicViewModel.AudioExtensions.Contains(Path.GetExtension(FullPath), StringComparer.OrdinalIgnoreCase) ? Icons.Music
         : LanguageService.FromPath(FullPath).Glyph;
 
     public Brush GlyphBrush
@@ -41,7 +41,7 @@ public sealed partial class FileNodeViewModel : ObservableObject
         {
             if (IsDirectory) return ThemeService.Brush("Folder");
             string color = LanguageService.IsImage(FullPath) ? "#86EFAC"
-                : Glyph == "\uE8D6" ? "#F0ABFC"
+                : Glyph == Icons.Music ? "#F0ABFC"
                 : LanguageService.FromPath(FullPath).Color;
             return BrushCache.Get(color);
         }

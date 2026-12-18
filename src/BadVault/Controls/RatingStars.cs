@@ -9,7 +9,7 @@ namespace BadVault.Controls;
 /// <summary>Five stars to click. Clicking the current rating again takes it away.</summary>
 public sealed class RatingStars : StackPanel
 {
-    private const string Outline = "", Filled = "";
+    private const string Outline = Icons.Star, Filled = Icons.StarFilled;
 
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value), typeof(int), typeof(RatingStars),

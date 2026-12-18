@@ -192,6 +192,10 @@ public sealed partial class SoundViewModel : ObservableObject
         return LoudnessMath.GainDb(Levelling, info, Levelling == Levelling.Album ? AlbumLoudness(track) : null);
     }
 
+    /// <summary>Tags are about to change: what we know about the sound, to hand back to <see cref="AfterTagging"/>.</summary>
+    public LoudnessInfo? BeforeTagging(string path) => _loudness.Find(path);
+    public void AfterTagging(string path, LoudnessInfo? info) { if (info is not null) _loudness.Keep(path, info); }
+
     private void MeasureWhatPlays()
     {
         if (Levelling == Levelling.Off) { _loudness.Want([]); return; }

@@ -61,6 +61,7 @@ public partial class MusicPanel : PanelBase
             Music?.AddToQueue(TrackList.SelectedItems);
             e.Handled = true;
         }
+        else if (e.Key == Key.F2 && TrackList.SelectedItems.Count > 0) { _ = Music?.EditTags(InListOrder()); e.Handled = true; }
         else if (e.Key == Key.Delete && Music is { IsOpenListShown: true, OpenList.IsPlaylist: true } && TrackList.SelectedItems.Count > 0)
         {
             int at = TrackList.SelectedIndex;
@@ -75,6 +76,8 @@ public partial class MusicPanel : PanelBase
             e.Handled = true;
         }
     }
+
+    private void OnEditTags(object sender, RoutedEventArgs e) => _ = Music?.EditTags(InListOrder());
 
     private static int Digit(Key key) => key switch
     {
@@ -114,7 +117,7 @@ public partial class MusicPanel : PanelBase
         if (Music is not { } music) return;
         RemoveFromPlaylistMenu.Visibility = music is { IsOpenListShown: true, OpenList.IsPlaylist: true } ? Visibility.Visible : Visibility.Collapsed;
         AddToPlaylistMenu.Items.Clear();
-        var create = new MenuItem { Header = "New playlist…", Tag = "\uE710" };
+        var create = new MenuItem { Header = "New playlist…", Tag = Icons.Add };
         create.Click += (_, _) => music.Playlists.CreateWith(InListOrder());
         AddToPlaylistMenu.Items.Add(create);
         var lists = music.Playlists.Items.Where(i => i.IsPlaylist && i != (music.IsOpenListShown ? music.OpenList : null)).ToList();
@@ -172,12 +175,12 @@ public partial class MusicPanel : PanelBase
         if (Music is not { } music) return;
         var menu = new ContextMenu { PlacementTarget = at, Placement = placement };
         void Add(string header, string glyph, ICommand command) => menu.Items.Add(new MenuItem { Header = header, Tag = glyph, Command = command, CommandParameter = item });
-        Add("Play", "\uE768", music.PlayListCommand);
-        if (item.IsSmart) Add("Edit the rules…", "\uE70F", music.Playlists.EditSmartCommand);
-        Add("Rename…", "\uE8AC", music.Playlists.RenameCommand);
-        Add("Export as .m3u8…", "\uE74E", music.Playlists.ExportCommand);
+        Add("Play", Icons.Play, music.PlayListCommand);
+        if (item.IsSmart) Add("Edit the rules…", Icons.Edit, music.Playlists.EditSmartCommand);
+        Add("Rename…", Icons.Rename, music.Playlists.RenameCommand);
+        Add("Export as .m3u8…", Icons.Export, music.Playlists.ExportCommand);
         menu.Items.Add(new Separator());
-        Add("Delete", "\uE74D", music.Playlists.DeleteCommand);
+        Add("Delete", Icons.Delete, music.Playlists.DeleteCommand);
         menu.IsOpen = true;
     }
 

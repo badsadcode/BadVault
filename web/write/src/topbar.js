@@ -6,24 +6,35 @@
 import { Plugin } from '@milkdown/kit/prose/state';
 import { undoDepth, redoDepth } from '@milkdown/kit/prose/history';
 import { CALLOUTS, formatState, linkAt } from './commands.js';
+import * as icons from './icons.js';
 
-const svg = (body) =>
-  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+// An icon from icons.js at toolbar size.
+export const svg = (body) =>
+  `<svg viewBox="1 1 22 22" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
 const ICONS = {
-  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
-  redo: svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
-  bullets: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/>'),
-  numbers: svg('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4h1.5v4.5"/><path d="M4 14.5a1.5 1.5 0 0 1 3 .3c-.3 1.2-3 2-3 3.7h3"/>'),
-  tasks: svg('<rect x="3" y="4" width="6" height="6" rx="1"/><path d="m4.6 7 1 1 1.9-2"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M13 7h8M13 17h8"/>'),
-  quote: svg('<path d="M4 6v12"/><path d="M9 8h11M9 12h11M9 16h7"/>'),
-  callout: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 8v5M12 16.5v.01"/>'),
-  codeblock: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m10 9.5-2.5 2.5 2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>'),
-  link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
-  image: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/>'),
-  table: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M3 15h18M9.5 10v10M15 10v10"/>'),
-  rule: svg('<path d="M3 12h18"/><path d="M7 6.5h10M7 17.5h10" opacity=".35"/>'),
-  find: svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
+  undo: svg(icons.undoIcon),
+  redo: svg(icons.redoIcon),
+  inlineCode: svg(icons.inlineCodeIcon),
+  bullets: svg(icons.bulletListIcon),
+  numbers: svg(icons.numberedListIcon),
+  tasks: svg(icons.checklistIcon),
+  quote: svg(icons.quoteIcon),
+  callout: svg(icons.calloutIcon),
+  codeblock: svg(icons.codeBlockIcon),
+  link: svg(icons.webLinkIcon),
+  wikilink: svg(icons.wikiLinkIcon),
+  image: svg(icons.insertImageIcon),
+  table: svg(icons.tableIcon),
+  rule: svg(icons.dividerIcon),
+  find: svg(icons.searchIcon),
+  rowAbove: svg(icons.rowAboveIcon),
+  rowBelow: svg(icons.rowBelowIcon),
+  colLeft: svg(icons.columnLeftIcon),
+  colRight: svg(icons.columnRightIcon),
+  deleteRow: svg(icons.rowDeleteIcon),
+  deleteCol: svg(icons.columnDeleteIcon),
+  deleteTable: svg(icons.tableDeleteIcon),
   chevron: '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
 };
 
@@ -45,7 +56,7 @@ const GROUPS = [
     { id: 'bold', html: '<b>B</b>', title: 'Bold (Ctrl+B)', mark: 'strong' },
     { id: 'italic', html: '<i>I</i>', title: 'Italic (Ctrl+I)', mark: 'emphasis' },
     { id: 'strike', html: '<s>S</s>', title: 'Strikethrough (Ctrl+Shift+X)', mark: 'strike_through' },
-    { id: 'code', html: '<code>&lt;/&gt;</code>', title: 'Inline code (Ctrl+`)', mark: 'inlineCode' },
+    { id: 'code', html: ICONS.inlineCode, title: 'Inline code (Ctrl+`)', mark: 'inlineCode' },
   ],
   [
     { id: 'bullets', html: ICONS.bullets, title: 'Bullet list' },
@@ -59,7 +70,7 @@ const GROUPS = [
   ],
   [
     { id: 'link', html: ICONS.link, title: 'Web link (Ctrl+K)' },
-    { id: 'wikilink', html: '<span class="bv-tb-wiki">[[ ]]</span>', title: 'Link to another note' },
+    { id: 'wikilink', html: ICONS.wikilink, title: 'Link to another note' },
     { id: 'image', html: ICONS.image, title: 'Insert image…' },
     { id: 'table', html: ICONS.table, title: 'Insert table' },
     { id: 'rule', html: ICONS.rule, title: 'Divider line' },
@@ -74,15 +85,15 @@ const GROUPS = [
 const NOT_IN_TABLE = new Set([3, 4]);
 const TABLE_GROUPS = [
   [
-    { id: 'rowAbove', html: '↥ Row', title: 'Insert row above', cls: 'wide' },
-    { id: 'rowBelow', html: '↧ Row', title: 'Insert row below', cls: 'wide' },
-    { id: 'colLeft', html: '↤ Col', title: 'Insert column left', cls: 'wide' },
-    { id: 'colRight', html: '↦ Col', title: 'Insert column right', cls: 'wide' },
+    { id: 'rowAbove', html: ICONS.rowAbove, title: 'Insert row above' },
+    { id: 'rowBelow', html: ICONS.rowBelow, title: 'Insert row below' },
+    { id: 'colLeft', html: ICONS.colLeft, title: 'Insert column left' },
+    { id: 'colRight', html: ICONS.colRight, title: 'Insert column right' },
   ],
   [
-    { id: 'deleteRow', html: '✕ Row', title: 'Delete row', cls: 'wide danger' },
-    { id: 'deleteCol', html: '✕ Col', title: 'Delete column', cls: 'wide danger' },
-    { id: 'deleteTable', html: '✕ Table', title: 'Delete table', cls: 'wide danger' },
+    { id: 'deleteRow', html: ICONS.deleteRow, title: 'Delete row', cls: 'danger' },
+    { id: 'deleteCol', html: ICONS.deleteCol, title: 'Delete column', cls: 'danger' },
+    { id: 'deleteTable', html: ICONS.deleteTable, title: 'Delete table', cls: 'danger' },
   ],
 ];
 // Buttons that do nothing useful in a table cell.

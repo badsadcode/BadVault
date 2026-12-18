@@ -1,6 +1,7 @@
 <Window x:Class="BadVault.Views.CollectionEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bv="clr-namespace:BadVault"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" SizeToContent="Height" Width="620" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13"
@@ -39,7 +40,7 @@
                                 <ComboBox Grid.Column="1" Margin="6,0,0,0" ItemsSource="{Binding Ops}" DisplayMemberPath="Label" SelectedItem="{Binding Op}" AutomationProperties.Name="Condition"/>
                                 <TextBox Grid.Column="2" Margin="6,0,0,0" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Value"/>
                                 <TextBlock Grid.Column="3" Text="{Binding Unit}" MinWidth="50" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextDim}"/>
-                                <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Remove this rule" Click="OnRemoveRule"/>
+                                <Button Grid.Column="4" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Close}" ToolTip="Remove this rule" Click="OnRemoveRule"/>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

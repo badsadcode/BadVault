@@ -75,8 +75,12 @@ public sealed partial class TrackViewModel : ObservableObject, ISongRow
         OnPropertyChanged(nameof(Details));
     }
 
+    /// <summary>Everything the library knows from the tags (the tag editor starts from it).</summary>
+    public SongTags Tags { get; private set; } = new();
+
     public void Show(SongTags tags)
     {
+        Tags = tags;
         Title = tags.Title.Length > 0 ? tags.Title : System.IO.Path.GetFileNameWithoutExtension(Path);
         Artist = tags.Artist;
         Album = tags.Album;
@@ -128,6 +132,9 @@ public sealed partial class MusicViewModel : ObservableObject
     private readonly MusicLibrary _library;
     private readonly SongStats _stats = new(Path.Combine(AppSettings.AppDataDir, "music-stats.json"));
     private readonly PlayCounter _counter = new();
+    private readonly TagWriter _tagWriter = new(Path.Combine(AppSettings.AppDataDir, "tag-undo"));
+    private CancellationTokenSource? _writeCancel;
+    private Task _writing = Task.CompletedTask;
     private long _lastTick;
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private CancellationTokenSource? _scanCancel;
@@ -203,9 +210,9 @@ public sealed partial class MusicViewModel : ObservableObject
     }
 
     public bool IsRepeatOn => Repeat != RepeatMode.Off;
-    public string RepeatGlyph => Repeat == RepeatMode.One ? "\uE8ED" : "\uE8EE";
-    public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
-    public string VolumeGlyph => IsMuted || Volume == 0 ? "\uE74F" : Volume < 0.33 ? "\uE993" : Volume < 0.66 ? "\uE994" : "\uE995";
+    public string RepeatGlyph => Repeat == RepeatMode.One ? Icons.RepeatOne : Icons.Repeat;
+    public string PlayGlyph => IsPlaying ? Icons.Pause : Icons.Play;
+    public string VolumeGlyph => IsMuted || Volume == 0 ? Icons.VolumeOff : Volume < 0.33 ? Icons.VolumeLow : Volume < 0.66 ? Icons.VolumeMedium : Icons.VolumeHigh;
     public bool HasTracks => Tracks.Count > 0;
     /// <summary>The "add a folder" invitation; not while the first scan is still looking.</summary>
     public bool IsEmptyShown => !HasTracks && ScanText.Length == 0;
@@ -714,6 +721,188 @@ public sealed partial class MusicViewModel : ObservableObject
             Seconds = file.Properties?.Duration.TotalSeconds ?? 0,
             Created = SongTags.CreatedIn(tag.Comment),
         };
+    }
+
+    // ------------------------------------------------------------------ editing tags
+
+    /// <summary>Tags are being written (the progress line has a stop button then).</summary>
+    public bool IsWriting => _writeCancel is not null;
+    public bool CanUndoTags => !IsWriting && _tagWriter.Last() is not null;
+
+    /// <summary>Open the tag editor for these songs, in list order.</summary>
+    public async Task EditTags(IReadOnlyList<TrackViewModel> tracks)
+    {
+        if (tracks.Count == 0) return;
+        if (IsWriting) { Notify?.Invoke("Still writing the last tags"); return; }
+        // For a handful, straight from the files; the library only keeps the first artist and may be a scan behind.
+        var (tags, art) = await Task.Run(() => (
+            tracks.Count > 100 ? tracks.Select(t => t.Tags).ToList() : tracks.Select(t => ReadAllTags(t.Path) ?? t.Tags).ToList(),
+            tracks.Count == 1 && ReadAlbumArt(tracks[0].Path) is { } bytes ? DecodeAlbumArt(bytes) : null));
+        var editor = new TagEditorViewModel(tags, art, Path.GetDirectoryName(tracks[0].Path));
+        if (!BadVault.Views.TagEditorWindow.Edit(editor)) return;
+        await EditTagsAsync(tracks.Select((t, i) => (t.Path, editor.EditFor(i))).ToList());
+    }
+
+    private static SongTags? ReadAllTags(string path)
+    {
+        try
+        {
+            using var file = Patient.Open(() => TagLib.File.Create(path));
+            var tag = file.Tag;
+            return new SongTags
+            {
+                Title = tag.Title ?? "", Artist = string.Join("; ", tag.Performers ?? []), Album = tag.Album ?? "", AlbumArtist = string.Join("; ", tag.AlbumArtists ?? []),
+                Genre = string.Join("; ", tag.Genres ?? []), Track = tag.Track, Disc = tag.Disc, Year = tag.Year,
+            };
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Write tags in the background. Songs stay playable; the one that plays pauses for a moment when it's its turn.</summary>
+    public Task EditTagsAsync(IReadOnlyList<(string Path, TagEdit Edit)> edits) => WriteFilesAsync("Writing tags", cancel =>
+    {
+        var batch = _tagWriter.Begin();
+        var changed = new List<string>();
+        var failed = new List<(string Path, string Why)>();
+        for (int i = 0; i < edits.Count && !cancel.IsCancellationRequested; i++)
+        {
+            var (path, edit) = edits[i];
+            try
+            {
+                BeforeWriting(path, i, edits.Count, "Writing tags", cancel);
+                var sound = Sound.BeforeTagging(path);
+                if (!batch.Write(path, edit)) continue;
+                changed.Add(path);
+                Sound.AfterTagging(path, sound);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception ex) { failed.Add((path, ex.Message)); }
+            finally { AfterWriting(path); }
+        }
+        string stopped = cancel.IsCancellationRequested ? "Stopped. " : "";
+        return (changed, failed, stopped + (changed.Count == 0 ? "No tags needed changing" : $"🏷 Changed the tags of {Songs(changed.Count)}"));
+    });
+
+    [RelayCommand]
+    private void UndoTags()
+    {
+        if (IsWriting || _tagWriter.Last() is not { } last) { Notify?.Invoke("There are no tag changes to undo"); return; }
+        string what = last.Paths.Count == 1 ? $"“{Path.GetFileName(last.Paths[0])}” goes" : $"{last.Paths.Count:N0} songs go";
+        if (BadVault.Views.Dialogs.Confirm("Undo tag changes?", $"{what} back to exactly how they were before the change of {last.When.ToString("d MMMM, H:mm", System.Globalization.CultureInfo.InvariantCulture)}.", "Undo")) _ = UndoTagsAsync();
+    }
+
+    public Task UndoTagsAsync() => WriteFilesAsync("Undoing", cancel =>
+    {
+        var sounds = new Dictionary<string, LoudnessInfo?>();
+        var (restored, failed) = _tagWriter.UndoLast((path, done, total) =>
+        {
+            BeforeWriting(path, done, total, "Undoing", cancel);
+            sounds[path] = Sound.BeforeTagging(path);
+        }, AfterWriting, cancel);
+        foreach (var p in restored) Sound.AfterTagging(p, sounds.GetValueOrDefault(p));
+        return (restored.Distinct().ToList(), failed, $"🏷 Put back the tags of {Songs(restored.Distinct().Count())}");
+    });
+
+    [RelayCommand]
+    private void StopWriting() => _writeCancel?.Cancel();
+
+    /// <summary>The app is closing: finish the file that is being written, and no more.</summary>
+    public void FinishWriting()
+    {
+        _writeCancel?.Cancel();
+        try { _writing.Wait(TimeSpan.FromSeconds(15)); } catch { /* reported already */ }
+    }
+
+    /// <summary>Change files in the background, one thing at a time (scans wait), then show the songs as they are now.</summary>
+    private async Task WriteFilesAsync(string what, Func<CancellationToken, (List<string> Changed, List<(string Path, string Why)> Failed, string Message)> work)
+    {
+        if (IsWriting) return;
+        var cancel = _writeCancel = new CancellationTokenSource();
+        WritingChanged();
+        var before = _scan;
+        var done = new TaskCompletionSource();
+        _scan = done.Task;
+        try
+        {
+            await before;
+            ScanText = what + "…";
+            var run = Task.Run(() => work(cancel.Token));
+            _writing = run;
+            var (changed, failed, message) = await run;
+            var songs = await Task.Run(() => _library.Refresh(changed));
+            _stats.RefreshSizes(changed);
+            var byPath = songs.ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
+            var set = changed.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var t in Tracks.Concat(_shown).Distinct().Where(t => set.Contains(t.Path)).ToList())
+                if (byPath.TryGetValue(t.Path, out var song)) t.Show(song);
+                else ReadLooseTags([t]);
+            if (changed.Count > 0) ArrangeSoon();
+            if (CurrentTrack is { } now && set.Contains(now.Path)) { OnPropertyChanged(nameof(NowPlayingText)); await LoadAlbumArtAsync(now); }
+            Notify?.Invoke(failed.Count == 0 ? message : $"{message}. {Songs(failed.Count)} couldn't be changed: {Path.GetFileName(failed[0].Path)}: {failed[0].Why}");
+            foreach (var (path, why) in failed) App.Log("Tags of " + path, new IOException(why));
+        }
+        catch (Exception ex)
+        {
+            App.Log("Writing tags", ex);
+            Notify?.Invoke("Writing tags stopped: " + ex.Message);
+        }
+        finally
+        {
+            _writeCancel = null;
+            ScanText = "";
+            ScanFraction = 0;
+            WritingChanged();
+            done.SetResult();
+        }
+    }
+
+    private void WritingChanged() { OnPropertyChanged(nameof(IsWriting)); OnPropertyChanged(nameof(CanUndoTags)); }
+
+    private static string Songs(int n) => n == 1 ? "1 song" : $"{n:N0} songs";
+
+    private long _lastWriteReport;
+    private (string Path, double At, bool Playing)? _released; // the song we closed to write to it
+
+    /// <summary>On the writing thread: show progress, and let go of the file if the player has it open.</summary>
+    private void BeforeWriting(string path, int done, int total, string what, CancellationToken cancel)
+    {
+        if (total > 1 && Environment.TickCount64 - _lastWriteReport > 200)
+        {
+            _lastWriteReport = Environment.TickCount64;
+            _ui.BeginInvoke(() => { if (IsWriting) { ScanText = $"{what}: {done:N0} of {total:N0}"; ScanFraction = (double)done / total; } });
+        }
+        _ui.InvokeAsync(() => Release(path)).Task.Wait(cancel); // cancelled when the app closes, or we'd wait for each other
+    }
+
+    private void AfterWriting(string path) => _ui.BeginInvoke(() => Reopen(path));
+
+    private void Release(string path)
+    {
+        if (_engine.DurationSeconds <= 0) return;
+        if (CurrentTrack is { } now && now.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
+        {
+            _released = (path, _engine.PositionSeconds, IsPlaying);
+            _queued = Pick<TrackViewModel>.None;
+            _engine.Stop();
+        }
+        else if (_queued.Track is { } next && next.Path.Equals(path, StringComparison.OrdinalIgnoreCase))
+        {
+            _queued = Pick<TrackViewModel>.None;
+            _engine.QueueNext(null);
+            _released = (path, -1, false);
+        }
+    }
+
+    private void Reopen(string path)
+    {
+        if (_released is not { } r || r.Path != path) return;
+        _released = null;
+        if (r.At < 0) { QueueNext(); return; }
+        if (CurrentTrack?.Path != path || _engine.DurationSeconds > 0) return; // the user started something else meanwhile
+        if (!_engine.Open(path, Sound.LevelFor(CurrentTrack))) return;
+        _engine.PositionSeconds = r.At;
+        if (r.Playing && IsPlaying) _engine.Play();
+        QueueNext();
     }
 
     private static byte[]? ReadAlbumArt(string path)

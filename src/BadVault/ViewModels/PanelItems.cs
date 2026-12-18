@@ -8,7 +8,7 @@ public sealed class PaletteItem
 {
     public required string Title { get; init; }
     public string? Detail { get; init; }
-    public string Glyph { get; init; } = "\uE8A5";
+    public string Glyph { get; init; } = Icons.File;
     public string? Shortcut { get; init; }
     public required Action Execute { get; init; }
     public int Score { get; set; }

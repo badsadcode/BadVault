@@ -37,6 +37,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 
 ### 🗂 Vault
 - Any folder is a vault. Notes are plain `.md` files, nothing proprietary.
+- BadVault's own icon set (139 icons, in `assets/icons/`; see `docs/ICON_SPEC.md`), coloured by your theme.
 - File tree with icons per type, plus create / rename / delete (to Recycle Bin), reveal in Explorer, copy path or wiki link.
 - `[[Wiki links]]`, `[[Note#Heading]]`, `[[Note|alias]]`, plus `![[image.png]]` embeds.
   - Typing `[[` autocompletes note names, and `#` autocompletes tags.
@@ -86,11 +87,14 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   plays in the order you see. A song's date comes from its tags (Suno writes one), otherwise from the file.
 - **Ratings and play counts**: click the stars under the song, press `1`–`5` (`0` clears) on songs in the list, or
   right-click. A play counts once you've heard half a song, or four minutes. Sort by highest rated, most played or
-  recently played. Kept by BadVault, never written into your files; a song you move keeps its stars.
+  recently played. Kept by BadVault, not in your files; a song you move keeps its stars.
 - **Playlists**: right-click songs → *Add to playlist*. Reorder by drag or `Alt+↑/↓`, take songs out with `Delete`.
   They are plain `.m3u8` files; import (or drop on the window) and export work with other players.
 - **Smart collections** fill themselves by rules: rated 4 or more, not played in 30 days, title contains "rain"…
   Five come ready-made. Music keeps playing from the list you started it in while you look at another.
+- **Tag editor** (`F2`): title, artist, album, genre, numbers and artwork, for one song or thousands at once. Only what
+  you change is written, on a copy that then takes the file's place. *Music → Undo tag changes* gives back the very
+  same files, byte for byte.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
@@ -179,6 +183,7 @@ src/BadVault/
     SongArranger.cs          The song list's order and its month / folder headings
     SongStats.cs             Ratings, play counts, last played (music-stats.json): back this up, with playlists/ and smart-collections.json
     Playlists.cs             .m3u8 reading and writing, and the playlists folder; SmartCollections.cs: rules
+    TagWriter.cs             Safe tag writing and exact undo (tag-undo/); the only code that changes music files
     MediaControls.cs         Windows media controls (SMTC): media keys, volume overlay, artwork
   Editor/
     EditorController.cs      smart typing: pairs, Enter, completion, line commands

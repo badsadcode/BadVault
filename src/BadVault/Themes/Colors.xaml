@@ -48,7 +48,8 @@
         <GradientStop Color="#7DD3FC" Offset="1"/>
     </LinearGradientBrush>
 
-    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <!-- Our own icons first (names in Icons.cs); the window buttons still come from Windows. -->
+    <FontFamily x:Key="IconFont">pack://application:,,,/Assets/#BadVault Icons, Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="CodeFont">Cascadia Code, Cascadia Mono, Consolas</FontFamily>
 

@@ -1,6 +1,7 @@
 <UserControl x:Class="BadVault.Views.SoundSettings"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bv="clr-namespace:BadVault"
              xmlns:vm="clr-namespace:BadVault.ViewModels">
     <!-- Equalizer + loudness levelling: the popup behind the Music panel's sliders button. DataContext: SoundViewModel. -->
     <UserControl.Resources>
@@ -74,7 +75,7 @@
                                  IsChecked="{Binding IsSelected, Mode=OneWay}" Click="OnPreset">
                         <RadioButton.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Delete preset" Tag="&#xE74D;" IsEnabled="{Binding IsCustom}" Click="OnDeletePreset"/>
+                                <MenuItem Header="Delete preset" Tag="{x:Static bv:Icons.Delete}" IsEnabled="{Binding IsCustom}" Click="OnDeletePreset"/>
                             </ContextMenu>
                         </RadioButton.ContextMenu>
                     </RadioButton>

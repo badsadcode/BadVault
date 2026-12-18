@@ -48,6 +48,14 @@ public sealed class SongStats
         Save();
     }
 
+    /// <summary>These files changed size (new tags): remember the new one, so they can still be recognised if they move.</summary>
+    public void RefreshSizes(IEnumerable<string> paths)
+    {
+        var known = paths.Where(_stats.ContainsKey).ToList();
+        foreach (var p in known) Set(p, _stats[p]);
+        if (known.Count > 0) Save();
+    }
+
     /// <summary>
     /// Songs that were moved to another folder: one we know nothing about takes over the stats of a vanished file with
     /// the same name and size. The old entry stays, in case that was only an unplugged drive.
