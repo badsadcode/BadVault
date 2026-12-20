@@ -25,14 +25,17 @@
                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}"/>
                     </DockPanel>
                     <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"/>
-                    <Grid Height="3" Margin="0,5,0,0" Visibility="{Binding IsStarted, Converter={StaticResource BoolToVis}}">
-                        <Border Background="{DynamicResource Bg4}" CornerRadius="1.5"/>
-                        <Border Background="{DynamicResource Accent}" CornerRadius="1.5" RenderTransformOrigin="0,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform ScaleX="{Binding Progress}"/>
-                            </Border.RenderTransform>
-                        </Border>
-                    </Grid>
+                    <ProgressBar Height="3" Margin="0,5,0,0" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Focusable="False"
+                                 Visibility="{Binding IsStarted, Converter={StaticResource BoolToVis}}">
+                        <ProgressBar.Template>
+                            <ControlTemplate TargetType="ProgressBar">
+                                <Grid>
+                                    <Border x:Name="PART_Track" Background="{DynamicResource Bg4}" CornerRadius="1.5"/>
+                                    <Border x:Name="PART_Indicator" Background="{DynamicResource Accent}" CornerRadius="1.5" HorizontalAlignment="Left"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </ProgressBar.Template>
+                    </ProgressBar>
                 </StackPanel>
             </Button>
         </DataTemplate>
