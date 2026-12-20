@@ -170,6 +170,27 @@ public sealed class MusicLibrary
         return changed.Values.ToList();
     }
 
+    /// <summary>We moved these songs (where it was → where it is): the same songs under new paths. Not while a scan is running.</summary>
+    public void Move(IReadOnlyDictionary<string, string> moved)
+    {
+        if (moved.Count == 0) return;
+        var arrived = moved.Values.ToHashSet(Paths);
+        var songs = new List<Song>(_songs.Count);
+        foreach (var s in _songs)
+        {
+            if (!moved.TryGetValue(s.Path, out var to))
+            {
+                if (!arrived.Contains(s.Path)) songs.Add(s); // else: a file that had this name once, and is gone
+                continue;
+            }
+            // A title that is really the old file name (there's none in the tags) follows the new one.
+            bool named = s.Tags.Title == Path.GetFileNameWithoutExtension(s.Path);
+            songs.Add(s with { Path = to, Tags = named ? Read(to) : s.Tags });
+        }
+        _songs = songs.DistinctBy(s => s.Path, Paths).ToList();
+        Save();
+    }
+
     /// <summary>Forget everything outside these folders.</summary>
     public void KeepOnly(IReadOnlyList<string> folders)
     {

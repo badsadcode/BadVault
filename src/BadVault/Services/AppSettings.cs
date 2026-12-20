@@ -86,6 +86,9 @@ public sealed class AppSettings
     public string MusicSort { get; set; } = "File";
     public bool MusicSortReversed { get; set; }
     public string MusicGrouping { get; set; } = "None";
+    /// <summary>The organizer's last pattern, and whether songs with the same name get a number.</summary>
+    public string OrganizePattern { get; set; } = "{albumartist}/[{album}/][{track:00} ]{title}";
+    public bool OrganizeNumber { get; set; } = true;
     public bool EqOn { get; set; }
     /// <summary>The ten equalizer sliders in dB, 31 Hz to 16 kHz.</summary>
     public double[] EqGains { get; set; } = new double[10];

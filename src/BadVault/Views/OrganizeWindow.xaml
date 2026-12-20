@@ -1,0 +1,123 @@
+<Window x:Class="BadVault.Views.OrganizeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bv="clr-namespace:BadVault"
+        xmlns:vm="clr-namespace:BadVault.ViewModels"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" Width="860" Height="740" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13"
+        Foreground="{DynamicResource Text}">
+    <!-- Rename and move songs by a pattern. Only a preview until the button is pressed. DataContext: OrganizeViewModel. -->
+    <Border Margin="16" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Bg4}" BorderThickness="1" CornerRadius="16">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.55"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Orientation="Horizontal" Margin="28,20,28,14" Background="Transparent" MouseLeftButtonDown="OnDrag">
+                <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Organize}" FontSize="18" Foreground="{DynamicResource Accent}"/>
+                <TextBlock Text="{Binding Heading}" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0"/>
+            </StackPanel>
+
+            <!-- The pattern -->
+            <Border Grid.Row="1" Margin="28,0" Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="ExamplesButton" DockPanel.Dock="Right" Content="Examples…" Margin="8,0,0,0" Click="OnExamples"/>
+                        <TextBox x:Name="PatternBox" FontFamily="{StaticResource CodeFont}" Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="{}{artist}/{title}" AutomationProperties.Name="Pattern for folders and file names"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Warning}" FontSize="12" Margin="2,7,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ItemsControl x:Name="FieldList" Margin="0,10,0,0" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding Text}" ToolTip="{Binding Hint}" Click="OnField" Focusable="False" FontSize="12"
+                                        Padding="8,3" Margin="0,0,6,6"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock FontSize="12" Foreground="{DynamicResource TextDim}" TextWrapping="Wrap" Margin="2,2,0,0"
+                               Text="A / starts a folder. A part in [ ] is left out for songs that don't have it. Songs stay inside their own music folder."/>
+                    <CheckBox Content="Number songs that get the same name: Title, Title (2)…" IsChecked="{Binding Number}" Margin="2,10,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- The preview -->
+            <DockPanel Grid.Row="2" Margin="28,14,28,8">
+                <Border DockPanel.Dock="Right" Background="{DynamicResource Bg0}" CornerRadius="8" Padding="3">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentButton}" Content="All" GroupName="OrganizeView" IsChecked="{Binding ShowAll}"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" Content="{Binding MovesText}" GroupName="OrganizeView" IsChecked="{Binding ShowMoves}"/>
+                        <RadioButton Style="{StaticResource SegmentButton}" Content="{Binding ProblemsText}" GroupName="OrganizeView" IsChecked="{Binding ShowProblems}"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <Border Grid.Row="3" Margin="28,0" Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="0,6">
+                <ListBox x:Name="Preview" ItemsSource="{Binding Rows}" AutomationProperties.Name="Preview"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:OrganizeRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Mark" Style="{StaticResource Icon}" Text="{Binding Glyph}" HorizontalAlignment="Left" Foreground="{DynamicResource TextFaint}"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding From}" FontSize="11.5" Foreground="{DynamicResource TextDim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding From}"/>
+                                    <TextBlock x:Name="New" Text="{Binding To}" TextTrimming="CharacterEllipsis" ToolTip="{Binding To}" Margin="0,1,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="Note" Grid.Column="2" Text="{Binding Note}" FontSize="11.5" Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" Margin="14,0,4,0"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsMoving}" Value="False">
+                                    <Setter TargetName="New" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsMoving}" Value="True">
+                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource Accent}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource Warning}"/>
+                                    <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Warning}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <DockPanel Grid.Row="4" Margin="28,14,28,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Cancel" Margin="0,0,8,0" IsCancel="True"/>
+                    <!-- Not the default button: Enter in the pattern must not move thousands of files. -->
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding ApplyText}" IsEnabled="{Binding CanApply}" Click="OnApply"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Nothing moves until you press the button. Music → Undo organizing puts everything back." FontSize="12" Foreground="{DynamicResource TextDim}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Ratings and playlists in BadVault follow along. Other programs will lose track of these files." FontSize="12"
+                               Foreground="{DynamicResource TextDim}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

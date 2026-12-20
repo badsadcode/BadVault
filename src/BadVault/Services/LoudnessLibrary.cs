@@ -47,6 +47,19 @@ public sealed class LoudnessLibrary
         Save();
     }
 
+    /// <summary>We moved these songs (where it was → where it is): the same sound under new paths.</summary>
+    public void Move(IReadOnlyDictionary<string, string> moved)
+    {
+        lock (_gate)
+        {
+            var going = new List<(string To, Entry Entry)>();
+            foreach (var (from, to) in moved) if (_known.Remove(from, out var e)) going.Add((to, e));
+            foreach (var (to, e) in going) _known[to] = e; // one that doesn't fit its file isn't used: see Find
+            if (going.Count == 0) return;
+        }
+        Save();
+    }
+
     /// <summary>It couldn't be read this session; asking again won't help.</summary>
     public bool HasFailed(string path) { lock (_gate) return _failed.Contains(path); }
 

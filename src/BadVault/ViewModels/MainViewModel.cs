@@ -1322,6 +1322,8 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Music: Group Songs by Folder", null, Icons.Sort, () => Music.GroupByCommand.Execute(SongGrouping.Folder));
         Add("Music: No Song Headings", null, Icons.Sort, () => Music.GroupByCommand.Execute(SongGrouping.None));
         Add("Music: Edit Tags of This Song…", null, Icons.TagEdit, () => { if (Music.CurrentTrack is { } t) _ = Music.EditTags([t]); });
+        Add("Music: Organize Files…", null, Icons.Organize, () => Music.OrganizeShownCommand.Execute(null));
+        Add("Music: Undo Organizing…", null, Icons.Undo, () => Music.UndoMovesCommand.Execute(null));
         Add("Music: Undo Tag Changes…", null, Icons.UndoChanges, () => Music.UndoTagsCommand.Execute(null));
         Add("Music: New Playlist…", null, Icons.Playlist, () => Music.Playlists.NewPlaylistCommand.Execute(null));
         Add("Music: New Smart Collection…", null, Icons.SmartCollection, () => Music.Playlists.NewSmartCommand.Execute(null));

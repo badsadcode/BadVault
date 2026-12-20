@@ -273,6 +273,7 @@
                         <MenuItem Header="No rating" InputGestureText="0" CommandParameter="0" Click="OnRate"/>
                     </MenuItem>
                     <MenuItem Header="Edit tags…" Tag="{x:Static bv:Icons.TagEdit}" InputGestureText="F2" Click="OnEditTags"/>
+                    <MenuItem Header="Organize files…" Tag="{x:Static bv:Icons.Organize}" Click="OnOrganize"/>
                     <MenuItem Header="Show in folder" Tag="{x:Static bv:Icons.Reveal}" Click="OnShowInFolder"/>
                 </ContextMenu>
             </ListBox.ContextMenu>

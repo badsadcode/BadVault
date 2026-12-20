@@ -78,6 +78,7 @@ public partial class MusicPanel : PanelBase
     }
 
     private void OnEditTags(object sender, RoutedEventArgs e) => _ = Music?.EditTags(InListOrder());
+    private void OnOrganize(object sender, RoutedEventArgs e) => _ = Music?.Organize(InListOrder());
 
     private static int Digit(Key key) => key switch
     {

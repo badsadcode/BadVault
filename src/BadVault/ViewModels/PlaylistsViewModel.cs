@@ -95,6 +95,13 @@ public sealed partial class PlaylistsViewModel : ObservableObject
         RefreshCounts();
     }
 
+    /// <summary>The organizer moved songs (where it was → where it is).</summary>
+    public void Moved(IReadOnlyDictionary<string, string> moved)
+    {
+        foreach (var from in moved.Keys) _outside.Remove(from);
+        if (_playlists.Move(moved) > 0) foreach (var i in Items.Where(i => i.IsPlaylist)) Changed?.Invoke(i);
+    }
+
     private static PlaylistEntry Entry(TrackViewModel t) => new(t.Path, t.Artist.Length > 0 ? $"{t.Artist} - {t.Title}" : t.Title, t.DurationSeconds);
 
     // ------------------------------------------------------------------ playlists

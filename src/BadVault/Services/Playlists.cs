@@ -177,6 +177,23 @@ public sealed class PlaylistStore
         catch { /* it comes back at the next start */ }
     }
 
+    /// <summary>We moved these songs (where it was → where it is). Returns how many entries changed.</summary>
+    public int Move(IReadOnlyDictionary<string, string> moved)
+    {
+        int changed = 0;
+        foreach (var p in _all)
+        {
+            int before = changed;
+            for (int i = 0; i < p.Entries.Count; i++)
+                if (moved.TryGetValue(p.Entries[i].Path, out var to)) { p.Entries[i] = p.Entries[i] with { Path = to }; changed++; }
+            if (changed == before) continue;
+            var once = p.Entries.DistinctBy(e => e.Path, Paths).ToList();
+            if (once.Count < p.Entries.Count) { p.Entries.Clear(); p.Entries.AddRange(once); }
+            Save(p);
+        }
+        return changed;
+    }
+
     /// <summary>
     /// Songs that were moved: an entry whose file is gone follows it to the one library song with the same file name and
     /// length. Returns how many entries were mended.

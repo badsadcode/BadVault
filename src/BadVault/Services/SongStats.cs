@@ -78,6 +78,26 @@ public sealed class SongStats
         return adopted;
     }
 
+    /// <summary>We moved these songs (where it was → where it is): their stars and play counts go along.</summary>
+    /// <param name="catchingUp">After a crash, when this may have been done already.</param>
+    public void Move(IReadOnlyDictionary<string, string> moved, bool catchingUp = false)
+    {
+        var going = new List<(string To, SongStat Stat)>();
+        foreach (var (from, to) in moved)
+        {
+            if (_stats.GetValueOrDefault(from) is not { } stat) continue;
+            // Songs that traded names: if the entry fits the file that is there now, it was brought up to date before.
+            if (catchingUp && stat.Size > 0 && new FileInfo(from) is { Exists: true } now && now.Length == stat.Size) continue;
+            going.Add((to, stat));
+        }
+        var leaving = moved.Keys.Where(_stats.ContainsKey).ToHashSet(Paths);
+        if (catchingUp) leaving.IntersectWith(moved.Where(m => going.Exists(g => Paths.Equals(g.To, m.Value))).Select(m => m.Key));
+        foreach (var from in leaving) _stats.Remove(from);
+        if (!catchingUp) foreach (var to in moved.Values) _stats.Remove(to); // left over from another file that had this name once
+        foreach (var (to, stat) in going) _stats[to] = stat;
+        if (moved.Count > 0) Save();
+    }
+
     private void Set(string path, SongStat stat)
     {
         try { stat = stat with { Size = new FileInfo(path) is { Exists: true } f ? f.Length : stat.Size }; } catch { /* keep the old size */ }

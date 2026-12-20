@@ -248,6 +248,9 @@
                         <MenuItem Header="Next" Tag="{x:Static bv:Icons.Next}" InputGestureText="Ctrl+Alt+→" Command="{Binding Music.NextCommand}"/>
                         <MenuItem Header="Previous" Tag="{x:Static bv:Icons.Previous}" InputGestureText="Ctrl+Alt+←" Command="{Binding Music.PreviousCommand}"/>
                         <MenuItem Header="Shuffle" IsCheckable="True" IsChecked="{Binding Music.Shuffle}"/>
+                        <MenuItem Header="Organize files…" Tag="{x:Static bv:Icons.Organize}" Command="{Binding Music.OrganizeShownCommand}"
+                                  ToolTip="Rename and move the songs in the list by a pattern"/>
+                        <MenuItem Header="Undo organizing…" Tag="{x:Static bv:Icons.Undo}" Command="{Binding Music.UndoMovesCommand}"/>
                         <MenuItem Header="Undo tag changes…" Tag="{x:Static bv:Icons.UndoChanges}" Command="{Binding Music.UndoTagsCommand}"/>
                         <MenuItem Header="Equalizer and loudness…" Tag="{x:Static bv:Icons.Equalizer}" Command="{Binding OpenSoundSettingsCommand}"/>
                         <Separator/>

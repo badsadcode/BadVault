@@ -523,6 +523,35 @@ public static class SmokeTest
             await music.UndoTagsAsync();
             Check(File.ReadAllBytes(one).SequenceEqual(silence) && File.ReadAllBytes(two).SequenceEqual(silence), "undo gives back the very same files");
             Check(tagged.All(t => t.Album == "") && Directory.GetFiles(tagFolder).Length == 2, "and nothing else is left behind");
+
+            Step("organizer");
+            music.Rate([tagged[0]], 4);
+            var movingMix = lists.Create("Moving movingMix", tagged);
+            var organizer = new OrganizeViewModel(tagged.Select(t => new Services.SongToMove(t.Path, t.Tags, t.Date)).ToList(), [tagFolder], "{date:yyyy}/Song", true);
+            await organizer.Planned;
+            var organizeWindow = new OrganizeWindow(organizer) { Owner = window };
+            organizeWindow.Show();
+            await Settle(600);
+            Check(organizer is { CanApply: true, Rows.Count: 2, ApplyText: "Move 2 songs" } && organizer.Rows[1].To.EndsWith("Song (2).mp3") && File.Exists(one), $"the organizer shows what would happen, and does nothing yet ({organizer.Summary})");
+            Shot(organizeWindow, "22k-organizer");
+            organizer.Pattern = "{artist}/{title}";
+            await organizer.Planned;
+            Check(!organizer.CanApply && organizer.Rows.All(r => r.Note == "It has no artist"), "songs without the tag stay where they are");
+            organizer.Pattern = "{titel}";
+            Check(!organizer.CanApply && organizer.Error.Contains("titel"), "a mistake in the pattern is explained");
+            organizer.Pattern = "{date:yyyy}/Song";
+            await organizer.Planned;
+            organizeWindow.Close();
+
+            await music.OrganizeAsync(organizer.Plan!);
+            Check(tagged.All(t => File.Exists(t.Path) && t.Path.Contains("Song")) && !File.Exists(one) && music.Tracks.Contains(tagged[0]), "songs are moved and the list follows");
+            Check(tagged[0].Rating == 4 && lists.SongsOf(movingMix).SequenceEqual(tagged) && music.CanUndoMoves, "with their stars and their place in a playlist");
+            await music.Rescan();
+            Check(music.Tracks.Contains(tagged[0]) && music.Tracks.Contains(tagged[1]) && tagged[0].Rating == 4, "a scan afterwards finds nothing new");
+            await music.UndoMovesAsync();
+            Check(File.ReadAllBytes(one).SequenceEqual(silence) && File.Exists(two) && Directory.GetFileSystemEntries(tagFolder).Length == 2 && !music.CanUndoMoves, "undo puts the files back and removes the folder it made");
+            Check(tagged[0].Path == one && tagged[0].Rating == 4 && lists.SongsOf(movingMix).SequenceEqual(tagged), "and everything that refers to them");
+            lists.DeleteNow(movingMix);
         }
         finally
         {

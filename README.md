@@ -95,6 +95,9 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Tag editor** (`F2`): title, artist, album, genre, numbers and artwork, for one song or thousands at once. Only what
   you change is written, on a copy that then takes the file's place. *Music → Undo tag changes* gives back the very
   same files, byte for byte.
+- **Organizer**: renames and moves songs by a pattern like `{albumartist}/{album}/{track:00} {title}`. A live preview shows
+  every old and new name, and what can't move and why; nothing happens until you press the button. Files are never
+  overwritten, ratings and playlists follow along, and *Music → Undo organizing* puts everything back.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.

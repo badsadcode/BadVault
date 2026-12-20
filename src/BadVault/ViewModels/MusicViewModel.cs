@@ -19,7 +19,7 @@ public enum MusicPage { Songs, Playlists, UpNext }
 
 public sealed partial class TrackViewModel : ObservableObject, ISongRow
 {
-    public required string Path { get; init; }
+    public required string Path { get; set; }
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _artist = "";
     [ObservableProperty] private string _album = "";
@@ -133,6 +133,7 @@ public sealed partial class MusicViewModel : ObservableObject
     private readonly SongStats _stats = new(Path.Combine(AppSettings.AppDataDir, "music-stats.json"));
     private readonly PlayCounter _counter = new();
     private readonly TagWriter _tagWriter = new(Path.Combine(AppSettings.AppDataDir, "tag-undo"));
+    private readonly SongMover _mover = new(Path.Combine(AppSettings.AppDataDir, "move-undo"));
     private CancellationTokenSource? _writeCancel;
     private Task _writing = Task.CompletedTask;
     private long _lastTick;
@@ -294,6 +295,7 @@ public sealed partial class MusicViewModel : ObservableObject
 
         // What we knew last time, right away; then see what changed once the window is up.
         _library = new MusicLibrary(Path.Combine(AppSettings.AppDataDir, "music.json"), AudioExtensions, ReadTags);
+        CatchUpWithMoves();
         _tracks.ReplaceAll(_library.In(settings.MusicFolders).Select(ToTrack));
         RestoreSession();
         if ((_stats.Problem ?? Playlists.Problem) is { } problem) _ui.BeginInvoke(() => Notify?.Invoke(problem), DispatcherPriority.ApplicationIdle);
@@ -725,7 +727,8 @@ public sealed partial class MusicViewModel : ObservableObject
 
     // ------------------------------------------------------------------ editing tags
 
-    /// <summary>Tags are being written (the progress line has a stop button then).</summary>
+    private const string StillBusy = "Still busy with your music files";
+    /// <summary>Files are being changed or moved (the progress line has a stop button then).</summary>
     public bool IsWriting => _writeCancel is not null;
     public bool CanUndoTags => !IsWriting && _tagWriter.Last() is not null;
 
@@ -733,7 +736,7 @@ public sealed partial class MusicViewModel : ObservableObject
     public async Task EditTags(IReadOnlyList<TrackViewModel> tracks)
     {
         if (tracks.Count == 0) return;
-        if (IsWriting) { Notify?.Invoke("Still writing the last tags"); return; }
+        if (IsWriting) { Notify?.Invoke(StillBusy); return; }
         // For a handful, straight from the files; the library only keeps the first artist and may be a scan behind.
         var (tags, art) = await Task.Run(() => (
             tracks.Count > 100 ? tracks.Select(t => t.Tags).ToList() : tracks.Select(t => ReadAllTags(t.Path) ?? t.Tags).ToList(),
@@ -803,6 +806,108 @@ public sealed partial class MusicViewModel : ObservableObject
         return (restored.Distinct().ToList(), failed, $"🏷 Put back the tags of {Songs(restored.Distinct().Count())}");
     });
 
+    // ------------------------------------------------------------------ organizing: moving and renaming files
+
+    public bool CanUndoMoves => !IsWriting && _mover.Last() is not null;
+
+    /// <summary>The Music menu: every song that is listed now (all of them, or the filtered ones, or an open playlist).</summary>
+    [RelayCommand]
+    private void OrganizeShown()
+    {
+        if (_arrangePending) Arrange();
+        _ = Organize(_shown);
+    }
+
+    /// <summary>Show the organizer for these songs, and move them if the user says so.</summary>
+    public async Task Organize(IReadOnlyList<TrackViewModel> tracks)
+    {
+        if (IsWriting) { Notify?.Invoke(StillBusy); return; }
+        if (tracks.Count == 0) { Notify?.Invoke("There are no songs to organize"); return; }
+        var organizer = new OrganizeViewModel(tracks.Select(t => new SongToMove(t.Path, t.Tags, t.Date)).ToList(), _settings.MusicFolders, _settings.OrganizePattern, _settings.OrganizeNumber);
+        if (!BadVault.Views.OrganizeWindow.Ask(organizer) || organizer.Plan is not { } plan) return;
+        _settings.OrganizePattern = organizer.Pattern;
+        _settings.OrganizeNumber = organizer.Number;
+        await OrganizeAsync(plan);
+    }
+
+    /// <summary>Move songs in the background. They stay playable; the one that plays pauses for a moment when it's its turn.</summary>
+    public Task OrganizeAsync(IReadOnlyList<PlannedMove> plan) => MoveFilesAsync("Moving songs", "Moved",
+        (before, moved, cancel) => _mover.Move(plan, before, moved, cancel));
+
+    [RelayCommand]
+    private void UndoMoves()
+    {
+        if (IsWriting || _mover.Last() is not { } last) { Notify?.Invoke("There is nothing to undo"); return; }
+        string what = last.Songs == 1 ? "1 song goes" : $"{last.Songs:N0} songs go";
+        if (BadVault.Views.Dialogs.Confirm("Undo organizing?", $"{what} back to the folders and names from before {last.When.ToString("d MMMM, H:mm", System.Globalization.CultureInfo.InvariantCulture)}.", "Undo")) _ = UndoMovesAsync();
+    }
+
+    public Task UndoMovesAsync() => MoveFilesAsync("Moving songs back", "Put back", _mover.UndoLast);
+
+    private Dictionary<string, List<TrackViewModel>> _tracksByPath = new();
+
+    private Task MoveFilesAsync(string what, string did, Func<Action<string, int, int>, Action<string, string>, CancellationToken, SongMover.Result?> move)
+    {
+        // Every track object there is, so whatever the user plays meanwhile is looked for in the right place.
+        _tracksByPath = Tracks.Concat(_shown).Concat(_playing).Concat(UpNext).Concat(_history).Append(CurrentTrack).OfType<TrackViewModel>().Distinct()
+            .GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        SongMover.Result? result = null;
+        return WriteFilesAsync(what, cancel =>
+        {
+            result = move((path, done, total) => BeforeWriting(path, done, total, what, cancel), (from, to) => _ui.BeginInvoke(() => Moved(from, to)), cancel);
+            int count = result?.Moved.Count ?? 0;
+            return ([], result?.Failed ?? [], (cancel.IsCancellationRequested ? "Stopped. " : "") + (count == 0 ? "No songs were moved" : $"📁 {did} {Songs(count)}"));
+        }, async _ =>
+        {
+            if (result is null) return;
+            await Task.Run(() =>
+            {
+                _library.Move(result.Moved);
+                Sound.Moved(result.Moved);
+                _tagWriter.Moved(result.Moved);
+            });
+            _stats.Move(result.Moved);
+            _settings.LastTrack = CurrentTrack?.Path;
+            _settings.UpNext = UpNext.Select(t => t.Path).ToList();
+            ShowLibrary(_library.In(_settings.MusicFolders));
+            Playlists.Moved(result.Moved);
+            _mover.Settle(result);
+        });
+    }
+
+    /// <summary>A file was moved (or not: then both are the same). The player carries on with it.</summary>
+    private void Moved(string from, string to)
+    {
+        if (from != to && _tracksByPath.Remove(from, out var tracks))
+        {
+            if (_tracksByPath.Remove(to, out var ghosts)) foreach (var g in ghosts) Tracks.Remove(g); // its file was gone already
+            foreach (var t in tracks) t.Path = to;
+            _tracksByPath[to] = tracks;
+        }
+        if (_released is { } r && r.Path == from) _released = (to, r.At, r.Playing);
+        Reopen(to);
+    }
+
+    /// <summary>BadVault closed or crashed after moving songs, before everything knew where they are: that happens now.</summary>
+    private void CatchUpWithMoves()
+    {
+        try
+        {
+            foreach (var r in _mover.Unsettled())
+            {
+                _library.Move(r.Moved);
+                Sound.Moved(r.Moved);
+                _tagWriter.Moved(r.Moved);
+                _stats.Move(r.Moved, catchingUp: true);
+                Playlists.Moved(r.Moved);
+                if (_settings.LastTrack is { } last) _settings.LastTrack = r.Moved.GetValueOrDefault(last) ?? last;
+                _settings.UpNext = _settings.UpNext.Select(p => r.Moved.GetValueOrDefault(p) ?? p).ToList();
+                _mover.Settle(r);
+            }
+        }
+        catch (Exception ex) { App.Log("Catching up with moved songs", ex); } // it stays unsettled: the next start tries again
+    }
+
     [RelayCommand]
     private void StopWriting() => _writeCancel?.Cancel();
 
@@ -814,7 +919,7 @@ public sealed partial class MusicViewModel : ObservableObject
     }
 
     /// <summary>Change files in the background, one thing at a time (scans wait), then show the songs as they are now.</summary>
-    private async Task WriteFilesAsync(string what, Func<CancellationToken, (List<string> Changed, List<(string Path, string Why)> Failed, string Message)> work)
+    private async Task WriteFilesAsync(string what, Func<CancellationToken, (List<string> Changed, List<(string Path, string Why)> Failed, string Message)> work, Func<List<string>, Task>? show = null)
     {
         if (IsWriting) return;
         var cancel = _writeCancel = new CancellationTokenSource();
@@ -829,22 +934,14 @@ public sealed partial class MusicViewModel : ObservableObject
             var run = Task.Run(() => work(cancel.Token));
             _writing = run;
             var (changed, failed, message) = await run;
-            var songs = await Task.Run(() => _library.Refresh(changed));
-            _stats.RefreshSizes(changed);
-            var byPath = songs.ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
-            var set = changed.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var t in Tracks.Concat(_shown).Distinct().Where(t => set.Contains(t.Path)).ToList())
-                if (byPath.TryGetValue(t.Path, out var song)) t.Show(song);
-                else ReadLooseTags([t]);
-            if (changed.Count > 0) ArrangeSoon();
-            if (CurrentTrack is { } now && set.Contains(now.Path)) { OnPropertyChanged(nameof(NowPlayingText)); await LoadAlbumArtAsync(now); }
+            await (show ?? ShowNewTags)(changed);
             Notify?.Invoke(failed.Count == 0 ? message : $"{message}. {Songs(failed.Count)} couldn't be changed: {Path.GetFileName(failed[0].Path)}: {failed[0].Why}");
-            foreach (var (path, why) in failed) App.Log("Tags of " + path, new IOException(why));
+            foreach (var (path, why) in failed) App.Log($"{what}: {path}", new IOException(why));
         }
         catch (Exception ex)
         {
-            App.Log("Writing tags", ex);
-            Notify?.Invoke("Writing tags stopped: " + ex.Message);
+            App.Log(what, ex);
+            Notify?.Invoke($"{what} stopped: {ex.Message}");
         }
         finally
         {
@@ -856,7 +953,20 @@ public sealed partial class MusicViewModel : ObservableObject
         }
     }
 
-    private void WritingChanged() { OnPropertyChanged(nameof(IsWriting)); OnPropertyChanged(nameof(CanUndoTags)); }
+    private async Task ShowNewTags(List<string> changed)
+    {
+        var songs = await Task.Run(() => _library.Refresh(changed));
+        _stats.RefreshSizes(changed);
+        var byPath = songs.ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
+        var set = changed.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in Tracks.Concat(_shown).Distinct().Where(t => set.Contains(t.Path)).ToList())
+            if (byPath.TryGetValue(t.Path, out var song)) t.Show(song);
+            else ReadLooseTags([t]);
+        if (changed.Count > 0) ArrangeSoon();
+        if (CurrentTrack is { } now && set.Contains(now.Path)) { OnPropertyChanged(nameof(NowPlayingText)); await LoadAlbumArtAsync(now); }
+    }
+
+    private void WritingChanged() { foreach (var p in new[] { nameof(IsWriting), nameof(CanUndoTags), nameof(CanUndoMoves) }) OnPropertyChanged(p); }
 
     private static string Songs(int n) => n == 1 ? "1 song" : $"{n:N0} songs";
 

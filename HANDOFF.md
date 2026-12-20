@@ -63,7 +63,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 3. ✅ Dockable panels (left / right / pop-out) + NoorMD-2.0-style mini player bar
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
-6. 🔨 **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections) and 6 (tag editor, artwork) ✅, slice 7 (batch organizer) next. Icons Tom may draw: `docs/ICON_SPEC.md`.
+6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
 7. ⏳ Later: video player (dockable like music) and a Scratchpad
 
 ## Write mode: how it works (the important bits)

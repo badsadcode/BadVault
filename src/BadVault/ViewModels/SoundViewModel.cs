@@ -196,6 +196,9 @@ public sealed partial class SoundViewModel : ObservableObject
     public LoudnessInfo? BeforeTagging(string path) => _loudness.Find(path);
     public void AfterTagging(string path, LoudnessInfo? info) { if (info is not null) _loudness.Keep(path, info); }
 
+    /// <summary>Songs were moved (where it was → where it is): no need to measure them again.</summary>
+    public void Moved(IReadOnlyDictionary<string, string> moved) => _loudness.Move(moved);
+
     private void MeasureWhatPlays()
     {
         if (Levelling == Levelling.Off) { _loudness.Want([]); return; }

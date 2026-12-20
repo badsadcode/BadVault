@@ -26,6 +26,9 @@
     <Compile Include="..\..\src\BadVault\Services\SongArranger.cs" Link="Linked\SongArranger.cs" />
     <Compile Include="..\..\src\BadVault\Services\SongStats.cs" Link="Linked\SongStats.cs" />
     <Compile Include="..\..\src\BadVault\Services\TagWriter.cs" Link="Linked\TagWriter.cs" />
+    <Compile Include="..\..\src\BadVault\Services\NamePattern.cs" Link="Linked\NamePattern.cs" />
+    <Compile Include="..\..\src\BadVault\Services\MovePlanner.cs" Link="Linked\MovePlanner.cs" />
+    <Compile Include="..\..\src\BadVault\Services\SongMover.cs" Link="Linked\SongMover.cs" />
     <Compile Include="..\..\src\BadVault\Services\Patient.cs" Link="Linked\Patient.cs" />
     <Compile Include="..\..\src\BadVault\Services\PreciousFile.cs" Link="Linked\PreciousFile.cs" />
     <Compile Include="..\..\src\BadVault\Services\Playlists.cs" Link="Linked\Playlists.cs" />

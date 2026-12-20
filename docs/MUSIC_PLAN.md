@@ -1,6 +1,6 @@
 # Music overhaul: plan
 
-Status: slices 1 to 6 ✅ done; slice 7 next. Roadmap item 6 in `HANDOFF.md`.
+Status: all seven slices ✅ done. Roadmap item 6 in `HANDOFF.md`.
 
 ## Where we are today
 
@@ -172,10 +172,24 @@ grid; 4c ratings and stats.
 - The player lets go of the playing song for its turn and carries on where it was (`Release` / `Reopen`).
 - Slice 7 should go through `WriteFilesAsync` (progress, stop, closing the app) and update stats and playlists itself.
 
-### 7. Batch organizer
+### 7. Batch organizer ✅
 Rename and move files by a pattern like `{albumartist}/{year} - {album}/{disc}{track:00} {title}`. It is
 **preview-only until you press Apply**, shows clashes and illegal characters, keeps a full undo log (a move list you
 can reverse) and updates playlists and the library cache. *Size: M.* Last on purpose: it's the most dangerous one.
+
+**Done (notes for whoever continues):**
+- Three WPF-free, unit-tested parts: `NamePattern` (the pattern, and names Windows accepts), `MovePlanner` (who goes where;
+  only looks) and `SongMover` (the only code that moves music files). Never move a music file any other way.
+- `SongMover` writes a journal line to disk before each step, in `move-undo/`. Undo and crash recovery both read it.
+  `Settle` means "ratings, playlists and the rest know"; an unsettled journal is caught up with at the next start
+  (`CatchUpWithMoves`). Anything new that remembers song paths must be added there and in `MoveFilesAsync`.
+- It never overwrites. Songs that trade names go through "Title (moving).mp3": a visible name, because the library scan
+  deletes our old temp files.
+- Songs stay in their own music folder. One without a tag the pattern needs stays put, unless that part is in [ ].
+- Lyrics and pictures named after a song go along. Folders that end up empty are removed; undo makes them again.
+- Planning twice gives the same names: a song that is "Title (2)" keeps its number while "Title" exists.
+- Measured: a preview of Tom's 9,516 songs takes 0.6 s the first time and 0.1 s after that. Most of them share their
+  title with another one (6,900 get a number). Killed 60 times while moving: nothing lost, everything undone.
 
 ## Questions for Tom
 

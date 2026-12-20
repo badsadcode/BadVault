@@ -205,6 +205,19 @@ public sealed class TagWriter(string undoFolder)
         return (restored, failed);
     }
 
+    /// <summary>We moved these songs (where it was → where it is): undoing their tags must find them there.</summary>
+    public void Moved(IReadOnlyDictionary<string, string> moved)
+    {
+        if (moved.Count == 0 || !Directory.Exists(undoFolder)) return;
+        foreach (var folder in Directory.GetDirectories(undoFolder))
+        {
+            var entries = ReadEntries(folder);
+            if (!entries.Exists(e => moved.ContainsKey(e.Path))) continue;
+            AtomicFile.WriteAllText(Path.Combine(folder, "files.jsonl"),
+                string.Concat(entries.Select(e => JsonSerializer.Serialize(moved.TryGetValue(e.Path, out var to) ? e with { Path = to } : e) + "\n")));
+        }
+    }
+
     private static void Restore(Entry e, string savedFile)
     {
         if (!File.Exists(e.Path)) throw new FileNotFoundException("The file is gone or was moved");
