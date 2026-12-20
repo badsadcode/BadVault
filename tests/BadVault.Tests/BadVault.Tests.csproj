@@ -18,6 +18,8 @@
     <Compile Include="..\..\src\BadVault\Services\ImageImport.cs" Link="Linked\ImageImport.cs" />
     <Compile Include="..\..\src\BadVault\Services\ThemeFilter.cs" Link="Linked\ThemeFilter.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\PlaybackChain.cs" Link="Linked\PlaybackChain.cs" />
+    <None Include="Samples\*" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\BadVault\Services\Audio\OggAudio.cs" Link="Linked\OggAudio.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\PlayOrder.cs" Link="Linked\PlayOrder.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\Equalizer.cs" Link="Linked\Equalizer.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\Loudness.cs" Link="Linked\Loudness.cs" />
@@ -39,6 +41,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NAudio.Core" Version="3.3.0" />
+    <PackageReference Include="Concentus" Version="2.2.3" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />

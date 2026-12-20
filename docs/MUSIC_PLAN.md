@@ -53,7 +53,7 @@ needs a reconnect-to-default-device path, tested by hand. *Size: M.*
   - pause/resume and seek work
   - closing mid-song exits cleanly
   - **.ogg fails** ("byte stream type is not supported": no Web Media Extensions), the same as the old
-    player. That's question 1 below.
+    player. (Fixed later: see question 1 below.)
 
 ### 2. Up next + system media controls ✅
 - **Up next queue:** "Play next" / "Add to queue" from the track's right-click menu, and a queue view you can
@@ -72,7 +72,7 @@ needs a reconnect-to-default-device path, tested by hand. *Size: M.*
 - Windows picks which app gets the media keys. While a browser is playing, it can keep them: that isn't our bug.
 - Testable without a mouse: `GlobalSystemMediaTransportControlsSessionManager` (from PowerShell 5.1) reads and
   drives the session the way the overlay does.
-- Known: a song Windows can't decode (.ogg) stops playback rather than being skipped. See question 1.
+- A song that can't be played is skipped (`PlayOrSkip`); after ten in a row the music stops.
 
 ### 3. EQ + loudness levelling ✅
 - **10-band EQ** (BiQuad peaking filters) with presets (Flat, Bass boost, Vocal, Late night…) and your own. It lives in
@@ -193,7 +193,12 @@ can reverse) and updates playlists and the library cache. *Size: M.* Last on pur
 
 ## Questions for Tom
 
-1. **Formats:** is Ogg/Opus worth a second dependency? NAudio.Vorbis is small and MIT; Opus means Concentus.
+1. **Formats:** decided (2026-12-20): yes. `Services/Audio/OggAudio.cs` plays Vorbis (NVorbis) and Opus (Concentus), and
+   reads the Ogg pages itself. Notes for whoever touches it:
+   - NVorbis 0.10.5 can't be trusted to seek: wrong places, missing ends, endless loops. Only its decoder is used.
+   - Concentus' `ResetState` leaves the decoder in a bad state. A seek starts a new one instead.
+   - Checked against ffmpeg with whole files and 600 random seeks each: Vorbis is exact, Opus on the right sample.
+   - FLAC or Speex inside `.ogg` is left to Windows, which usually can't play it.
 2. **Library scope:** decided (2026-12-15): only the folders you add.
 3. **Ratings:** decided (2026-12-15): in BadVault only, never written into the files.
 4. **Vault tie-in** (playlists in notes): yes, later, or never?

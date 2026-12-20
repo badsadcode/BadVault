@@ -2,3 +2,5 @@
 # and the round-trip corpus includes a CRLF file on purpose. Never touch line endings.
 web/write/** -text
 src/BadVault/Assets/write.* -text
+*.ogg binary
+*.opus binary

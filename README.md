@@ -74,8 +74,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
-- mp3, wav, wma, m4a/aac, flac (anything Windows Media Foundation can decode; ogg/opus only if Windows has the
-  Web Media Extensions).
+- mp3, wav, wma, m4a/aac, flac, ogg and opus. A file that can't be played is skipped, so it doesn't stop the music.
 - **Gapless**: the next track is lined up in advance and starts on the very next sample. Pause and resume fade
   instead of clicking, and when Windows switches output device (headphones, Bluetooth) the music follows.
 - Album art and tags via TagLib, shuffle, repeat off/all/one, seek, volume/mute, filter.

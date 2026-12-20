@@ -256,7 +256,7 @@ public sealed partial class MusicViewModel : ObservableObject
         _engine.Ended += OnTrackEnded;
         _engine.Advanced += OnAdvanced;
         _engine.Opened += () => Duration = _engine.DurationSeconds;
-        _engine.Failed += msg => { Notify?.Invoke($"Can't play {CurrentTrack?.Title}: {msg}"); IsPlaying = false; };
+        _engine.Failed += msg => { Notify?.Invoke($"Can't play {CurrentTrack?.Title}: {msg}"); IsPlaying = false; }; // and see PlayOrSkip
 
         Tracks.CollectionChanged += (_, e) =>
         {
@@ -1071,9 +1071,10 @@ public sealed partial class MusicViewModel : ObservableObject
     [RelayCommand]
     public void PlayFromQueue(TrackViewModel? track) => Play(new(track, true));
 
-    private void Play(Pick<TrackViewModel> pick)
+    /// <summary>False if it can't be played; the user has been told then.</summary>
+    private bool Play(Pick<TrackViewModel> pick)
     {
-        if (pick.Track is not { } track) return;
+        if (pick.Track is not { } track) return false;
         if (CurrentTrack is not null && CurrentTrack != track) _history.Add(CurrentTrack);
         CurrentTrack = track;
         _counter.Start();
@@ -1083,11 +1084,32 @@ public sealed partial class MusicViewModel : ObservableObject
         Position = 0;
         _updatingFromTimer = false;
         _queued = Pick<TrackViewModel>.None;
-        if (!_engine.Open(track.Path, Sound.LevelFor(track))) return; // couldn't open it: Failed has told the user
+        if (!_engine.Open(track.Path, Sound.LevelFor(track))) return false;
         _engine.Play();
         IsPlaying = true;
         _timer.Start();
         QueueNext();
+        return true;
+    }
+
+    private const int MostSkips = 10;
+
+    /// <summary>
+    /// Carry on with the next song, passing over ones that can't be played (damaged, gone, an unknown format): one bad file
+    /// shouldn't end the music. After ten in a row something else is wrong, like an unplugged drive.
+    /// </summary>
+    private void PlayOrSkip(Pick<TrackViewModel> pick)
+    {
+        for (int tries = 1; pick.Track is { } track; tries++)
+        {
+            if (Play(pick)) return;
+            if (tries == MostSkips) { Notify?.Invoke($"Stopped: {MostSkips} songs in a row couldn't be played"); break; }
+            pick = PickNext(userRequested: false);
+            if (pick.Track == track) pick = PickNext(userRequested: true); // repeat one: not this one again
+            if (pick.Track == track) break; // it's the only one
+        }
+        StopPlayback();
+        Position = 0;
     }
 
     // ------------------------------------------------------------------ ratings and play counts
@@ -1250,7 +1272,10 @@ public sealed partial class MusicViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public void Next() => Play(PickNext(userRequested: true));
+    public void Next()
+    {
+        if (PickNext(userRequested: true) is { Track: not null } next) PlayOrSkip(next);
+    }
 
     [RelayCommand]
     public void Previous()
@@ -1300,9 +1325,7 @@ public sealed partial class MusicViewModel : ObservableObject
 
     private void OnTrackEnded()
     {
-        var next = PickNext(userRequested: false);
-        if (next.Track is null) { StopPlayback(); Position = 0; return; }
-        Play(next);
+        PlayOrSkip(PickNext(userRequested: false));
     }
 
     /// <summary>

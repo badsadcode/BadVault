@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Threading;
 using BadVault.Services.Audio;
 using NAudio.CoreAudioApi;
@@ -10,8 +11,8 @@ namespace BadVault.Services;
 /// WASAPI on the default output device. Windows itself moves the stream when the default device changes
 /// (headphones plugged in, Bluetooth connecting): "default device stream routing".
 ///
-/// Decoding is Windows' own Media Foundation (mp3, aac/m4a, wma, flac, wav, and ogg/opus when Windows has
-/// the Web Media Extensions), so format support is what it always was.
+/// Decoding is Windows' own Media Foundation (mp3, aac/m4a, wma, flac, wav), and our own for Ogg Vorbis and Opus:
+/// see <see cref="AudioFile"/>.
 ///
 /// Use from the UI thread; events are raised on it too. The sound card is only opened on the first Play,
 /// so machines without one (CI) never notice the player.
@@ -79,7 +80,9 @@ public sealed class AudioEngine : IDisposable
         }
         catch (Exception ex)
         {
-            error = ex.Message;
+            App.Log("Can't play " + path, ex);
+            error = !File.Exists(path) ? "the file is gone" : ex is UnauthorizedAccessException ? "Windows won't let BadVault read it"
+                : "it's damaged, or a format BadVault doesn't know";
             return null;
         }
     }
