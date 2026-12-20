@@ -4,7 +4,50 @@
              xmlns:bv="clr-namespace:BadVault"
              xmlns:p="clr-namespace:BadVault.Views.Panels"
              xmlns:controls="clr-namespace:BadVault.Controls"
+             xmlns:vm="clr-namespace:BadVault.ViewModels"
              AllowDrop="True" Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}">
+    <p:PanelBase.Resources>
+        <!-- Recently watched: title and how much is left, the folder, and a thin line for how far -->
+        <DataTemplate x:Key="RecentRow" DataType="{x:Type vm:RecentVideo}">
+            <Button Style="{StaticResource FlatButton}" HorizontalContentAlignment="Stretch" Padding="10,6" Margin="0,1"
+                    Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                    ToolTip="{Binding Path}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                <Button.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Remove from this list" Tag="{x:Static bv:Icons.Close}" Command="{Binding ForgetRecentCommand}"
+                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                        <MenuItem Header="Forget every place" Tag="{x:Static bv:Icons.Delete}" Command="{Binding ForgetAllRecentCommand}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Left}" FontSize="11" Foreground="{DynamicResource TextFaint}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text}"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource TextFaint}" TextTrimming="CharacterEllipsis"/>
+                    <Grid Height="3" Margin="0,5,0,0" Visibility="{Binding IsStarted, Converter={StaticResource BoolToVis}}">
+                        <Border Background="{DynamicResource Bg4}" CornerRadius="1.5"/>
+                        <Border Background="{DynamicResource Accent}" CornerRadius="1.5" RenderTransformOrigin="0,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding Progress}"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <!-- The list with its heading; nothing at all while it's empty. Its DataContext is the video view model. -->
+        <DataTemplate x:Key="RecentList">
+            <DockPanel Margin="8,4,8,8" Visibility="{Binding HasRecent, Converter={StaticResource BoolToVis}}">
+                <TextBlock DockPanel.Dock="Top" Text="RECENTLY WATCHED" Style="{StaticResource PanelTitle}" Margin="10,6,0,4"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentRow}" Focusable="False"/>
+                </ScrollViewer>
+            </DockPanel>
+        </DataTemplate>
+    </p:PanelBase.Resources>
+
     <!-- The panel's DataContext is the main view model (like every panel); everything inside uses the video one. -->
     <Grid DataContext="{Binding Video}" Background="Transparent">
         <Grid.RowDefinitions>
@@ -35,6 +78,31 @@
                 </Grid>
                 <TextBlock Text="This file only has sound" Foreground="#CCFFFFFF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsHitTestVisible="False" Visibility="{Binding IsSoundOnly, Converter={StaticResource BoolToVis}}"/>
+                <!-- The end: the next one in the folder, or once more -->
+                <Grid x:Name="EndCard" Background="#CC000000" Visibility="{Binding IsEndShown, Converter={StaticResource BoolToVis}}" Cursor="Arrow"
+                      MouseLeftButtonDown="OnEndCardClick">
+                    <StackPanel VerticalAlignment="Center" Margin="16,8">
+                        <StackPanel Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Next in this folder" Foreground="#AAFFFFFF" FontSize="11" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding NextTitle}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,2,0,8"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button Style="{StaticResource AccentButton}" Padding="12,5" Command="{Binding NextInFolderCommand}" Margin="0,0,6,0"
+                                    Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Next}" FontSize="12" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Play next"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource FlatButton}" Foreground="White" Padding="12,5" Command="{Binding WatchAgainCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Repeat}" FontSize="12" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Watch again"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8,3" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
                         Visibility="{Binding Hint, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="{Binding Hint}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
@@ -42,7 +110,13 @@
             </Grid>
 
             <StackPanel x:Name="Controls" Margin="18,10,18,12" Visibility="{Binding AreControlsShown, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Next}" Command="{Binding NextInFolderCommand}"
+                            ToolTip="{Binding NextTitle}" ToolTipService.ShowOnDisabled="False"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Previous}" Command="{Binding PreviousInFolderCommand}"
+                            ToolTip="Previous video in this folder (P)"/>
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <controls:SeekSlider Margin="0,8,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}" IsUserSeeking="{Binding IsUserSeeking}"/>
                 <Grid>
                     <TextBlock Text="{Binding Position, Converter={StaticResource SecondsToTime}}" FontSize="11" Foreground="{DynamicResource TextFaint}"/>
@@ -83,13 +157,18 @@
                 <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,4,0,0"/>
                 <Button Style="{StaticResource AccentButton}" Content="Open in another program" Margin="0,12,0,0" HorizontalAlignment="Left" Command="{Binding OpenElsewhereCommand}"/>
             </StackPanel>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RecentList}" Focusable="False"/>
         </controls:ScreenAndControls>
 
-        <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="24" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-            <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Video}" FontSize="40" Foreground="{DynamicResource TextFaint}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
-            <TextBlock Text="No video open" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-            <TextBlock Text="Open one from the Explorer, or drop it here." TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
-            <Button Style="{StaticResource AccentButton}" Content="Open a video" Margin="0,14,0,0" HorizontalAlignment="Center" Command="{Binding OpenVideoCommand}"/>
-        </StackPanel>
+        <DockPanel Grid.Row="1" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <StackPanel DockPanel.Dock="Top" Margin="24,24,24,16">
+                <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Video}" FontSize="40" Foreground="{DynamicResource TextFaint}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                <TextBlock Text="No video open" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+                <TextBlock Text="Open one from the Explorer, or drop it here." TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,6,0,0"/>
+                <Button Style="{StaticResource AccentButton}" Content="Open a video" Margin="0,14,0,0" HorizontalAlignment="Center" Command="{Binding OpenVideoCommand}"/>
+            </StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RecentList}" Focusable="False"/>
+        </DockPanel>
     </Grid>
 </p:PanelBase>

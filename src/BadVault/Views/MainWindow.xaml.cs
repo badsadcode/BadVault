@@ -96,7 +96,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void HookMediaControls()
     {
-        _mediaControls = Services.MediaControls.TryCreate(new WindowInteropHelper(this).Handle, _vm.Music);
+        _mediaControls = Services.MediaControls.TryCreate(new WindowInteropHelper(this).Handle, _vm);
         if (_mediaControls is null) return;
         foreach (var b in InputBindings.OfType<KeyBinding>().Where(b => b.Key is Key.MediaPlayPause or Key.MediaNextTrack or Key.MediaPreviousTrack).ToList())
         {
@@ -237,7 +237,7 @@ public partial class MainWindow : Window
         s.Panels = _vm.Layout.ToState();
         _vm.Music.FinishWriting();
         _vm.Music.StopPlayback();
-        _vm.Video.Close();
+        _vm.Video.Shutdown();
         s.Save();
     }
 

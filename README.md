@@ -81,7 +81,12 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Full screen**: `F`, a double-click or the ⛶ button. The controls fade away while it plays; `Esc` leaves.
 - **Pin** the popped-out panel to keep it above other programs, also while BadVault is minimized.
 - **Keys**, once you've clicked the picture: space or `K` play/pause, `←` `→` 5 s, `J` `L` 10 s, `↑` `↓` volume, `M` mute,
-  `<` `>` speed, `,` `.` one frame back or on, `Home` `End`, `0`–`9` jump to 0–90%.
+  `<` `>` speed, `,` `.` one frame back or on, `Home` `End`, `0`–`9` jump to 0–90%, `N` `P` next or previous in the folder.
+- **Carries on where you stopped**, in every video; finished ones start over. The one open when you closed BadVault is
+  ready again at the start, paused. Places are kept in `video.json`.
+- **Next in this folder** (by name, "Part 2" before "Part 10") with ⏮ ⏭, and a card at the end of each video.
+- **Recently watched** fills the space under the controls, with how much is left.
+- The **media keys** and Windows' volume overlay follow whatever played last, music or video.
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.

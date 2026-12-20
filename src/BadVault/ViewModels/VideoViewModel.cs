@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -17,20 +18,34 @@ public sealed partial class VideoViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private bool _updatingFromTimer;
     private int _stoppedTicks;
+    private int _ticksSinceNote;
+    private readonly VideoMemory _memory = new(Path.Combine(AppSettings.AppDataDir, "video.json"));
+    private readonly DispatcherTimer _saveTimer;
+    private string? _next, _previous;
 
     internal VideoEngine Engine { get; } = new();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(HasVideo), nameof(IsEmpty), nameof(AreControlsShown))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(HasVideo), nameof(IsEmpty), nameof(AreControlsShown), nameof(IsEndShown))]
     private string? _filePath;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayGlyph), nameof(IsPausedShown))]
     private bool _isPlaying;
 
+    /// <summary>It played to the end: the picture offers the next video in the folder, or watching it again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEndShown), nameof(IsPausedShown))]
+    private bool _hasEnded;
+
+    /// <summary>The next video in this folder, by name; null at the end of the folder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNext))]
+    private string? _nextTitle;
+
     /// <summary>Why this video doesn't play; null when it does.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(AreControlsShown), nameof(IsPausedShown))]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(AreControlsShown), nameof(IsPausedShown), nameof(IsEndShown))]
     private string? _problem;
 
     /// <summary>A full-screen window shows it.</summary>
@@ -55,7 +70,14 @@ public sealed partial class VideoViewModel : ObservableObject
     public double PictureWidth => Engine.VideoWidth;
     public double PictureHeight => Engine.VideoHeight;
     /// <summary>The big ▶ on the picture.</summary>
-    public bool IsPausedShown => !IsPlaying && !HasProblem && Engine.HasPicture;
+    public bool IsPausedShown => !IsPlaying && !HasProblem && !HasEnded && Engine.HasPicture;
+    public bool IsEndShown => HasEnded && AreControlsShown;
+    public bool HasNext => NextTitle is not null;
+    public bool HasPrevious => _previous is not null;
+
+    /// <summary>Recently watched, last first; not the one that's open.</summary>
+    public ObservableCollection<RecentVideo> Recent { get; } = new();
+    public bool HasRecent => Recent.Count > 0;
     /// <summary>There is nothing to see: a file with only sound.</summary>
     public bool IsSoundOnly { get; private set; }
 
@@ -73,7 +95,7 @@ public sealed partial class VideoViewModel : ObservableObject
         _settings = settings;
         Engine.Volume = settings.VideoVolume;
         Engine.Opened += OnOpened;
-        Engine.Ended += () => { IsPlaying = false; Tick(); };
+        Engine.Ended += () => { IsPlaying = false; Tick(); HasEnded = true; Remember(); };
         Engine.Failed += why => { IsPlaying = false; Problem = why; NotifyPicture(); };
         Engine.Warned += why => Notify?.Invoke(why);
         Engine.PictureChanged += NotifyPicture;
@@ -81,19 +103,39 @@ public sealed partial class VideoViewModel : ObservableObject
         _timer.Tick += (_, _) => Tick();
         _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
         _hintTimer.Tick += (_, _) => { _hintTimer.Stop(); Hint = null; };
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); _memory.Save(); };
+        Recent.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRecent));
+        RefreshRecent();
     }
 
     // ------------------------------------------------------------------ opening and closing
 
-    /// <summary>Show a video in the panel and play it.</summary>
+    /// <summary>Show a video in the panel and play it, from where it was stopped last time.</summary>
     public void Open(string path)
     {
+        path = Path.GetFullPath(path); // one way of writing it, so the places it remembers are found again
         ShowRequested?.Invoke();
-        Load(path, play: true, at: 0);
+        if (AreControlsShown && path.Equals(FilePath, StringComparison.OrdinalIgnoreCase)) { Play(); return; }
+        double at = _memory.ResumeAt(path);
+        Load(path, play: true, at);
+        if (at > 0 && !HasProblem) Flash($"Carrying on from {Time(at)}. Home starts over", 3.5);
+    }
+
+    /// <summary>At the start: the video that was open last time, paused where it was.</summary>
+    public void RestoreLast()
+    {
+        if (_settings.LastVideo is { } last && File.Exists(last)) Load(last, play: false, _memory.ResumeAt(last));
+        else _settings.LastVideo = null;
     }
 
     private void Load(string path, bool play, double at)
     {
+        path = Path.GetFullPath(path);
+        Remember();
+        _settings.LastVideo = path;
+        HasEnded = false;
+        FindNeighbours(path);
         Problem = null;
         IsPlaying = false;
         FilePath = path;
@@ -110,12 +152,15 @@ public sealed partial class VideoViewModel : ObservableObject
         Duration = Engine.DurationSeconds;
         IsSoundOnly = !Engine.HasPicture;
         NotifyPicture();
+        Remember(); // it counts as watched from now on
     }
 
-    /// <summary>Put the video away.</summary>
+    /// <summary>Put the video away: it isn't there next time BadVault starts either.</summary>
     [RelayCommand]
     public void Close()
     {
+        Remember();
+        _settings.LastVideo = null;
         Engine.Close();
         IsPlaying = false;
         Problem = null;
@@ -123,8 +168,20 @@ public sealed partial class VideoViewModel : ObservableObject
         IsSoundOnly = false;
         Duration = 0;
         SetPosition(0);
+        HasEnded = false;
         NotifyPicture();
+        FindNeighbours(null);
+        RefreshRecent();
         if (IsFullScreen) FullScreenToggleRequested?.Invoke();
+    }
+
+    /// <summary>BadVault is closing: remember where it was, and keep it for next time.</summary>
+    public void Shutdown()
+    {
+        Remember();
+        _memory.Save();
+        Engine.Close();
+        VideoEngine.KeepScreenOn(false);
     }
 
     [RelayCommand]
@@ -153,9 +210,10 @@ public sealed partial class VideoViewModel : ObservableObject
     public Action<string>? LetGo(string path)
     {
         if (FilePath is not { } file) return null;
+        path = Path.GetFullPath(path).TrimEnd('\\');
         bool inside = file.StartsWith(path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         if (!inside && !file.Equals(path, StringComparison.OrdinalIgnoreCase)) return null;
-        var (playing, at) = (IsPlaying, Engine.PositionSeconds);
+        var (playing, at) = (IsPlaying, HasEnded ? Duration : Engine.PositionSeconds);
         Close();
         return now => Load(now + file[path.Length..], playing, at);
     }
@@ -171,7 +229,8 @@ public sealed partial class VideoViewModel : ObservableObject
     public void Play()
     {
         if (!HasVideo || HasProblem || IsPlaying) return;
-        if (Duration > 0 && Engine.PositionSeconds >= Duration - 0.25) Position = 0; // from the end it starts over
+        if (HasEnded || Duration > 0 && Engine.PositionSeconds >= Duration - 0.25) Position = 0; // from the end it starts over
+        HasEnded = false;
         Engine.Play();
         IsPlaying = true;
     }
@@ -181,6 +240,7 @@ public sealed partial class VideoViewModel : ObservableObject
         if (!IsPlaying) return;
         Engine.Pause();
         IsPlaying = false;
+        Remember();
     }
 
     partial void OnIsPlayingChanged(bool value)
@@ -193,6 +253,7 @@ public sealed partial class VideoViewModel : ObservableObject
     private void Tick()
     {
         if (!IsUserSeeking) SetPosition(Engine.PositionSeconds);
+        if (IsPlaying && ++_ticksSinceNote >= 50) Remember(); // every 10 s, in case BadVault doesn't get to close properly
         // A moment of patience: right after Play, Windows still says "paused".
         _stoppedTicks = Engine.StoppedByItself ? _stoppedTicks + 1 : 0;
         if (_stoppedTicks >= 5) Pause();
@@ -202,7 +263,12 @@ public sealed partial class VideoViewModel : ObservableObject
     public double Position
     {
         get => _position;
-        set { if (SetProperty(ref _position, value) && !_updatingFromTimer) Engine.PositionSeconds = value; }
+        set
+        {
+            if (!SetProperty(ref _position, value) || _updatingFromTimer) return;
+            Engine.PositionSeconds = value;
+            HasEnded = false;
+        }
     }
 
     private void SetPosition(double seconds)
@@ -289,15 +355,125 @@ public sealed partial class VideoViewModel : ObservableObject
     }
 
     /// <summary>A few words on the picture for a moment.</summary>
-    public void Flash(string text)
+    public void Flash(string text, double seconds = 1.2)
     {
         Hint = text;
         _hintTimer.Stop();
+        _hintTimer.Interval = TimeSpan.FromSeconds(seconds);
         _hintTimer.Start();
     }
 
+    public static string Time(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    }
+
+    // ------------------------------------------------------------------ remembering
+
+    /// <summary>Note where the open video is (and save soon).</summary>
+    private void Remember()
+    {
+        _ticksSinceNote = 0;
+        if (FilePath is not { } path || HasProblem || Duration <= 0) return;
+        _memory.Note(path, HasEnded ? Duration : Engine.PositionSeconds, Duration, DateTime.UtcNow);
+        _saveTimer.Stop();
+        _saveTimer.Start();
+        RefreshRecent();
+    }
+
+    /// <summary>A file or folder was renamed or moved in the Explorer.</summary>
+    public void Moved(string from, string to)
+    {
+        _memory.Moved(Path.GetFullPath(from), Path.GetFullPath(to));
+        _memory.Save();
+        RefreshRecent();
+    }
+
+    /// <summary>A file or folder went to the Recycle Bin.</summary>
+    public void Deleted(string path)
+    {
+        _memory.Forget(Path.GetFullPath(path));
+        _memory.Save();
+        RefreshRecent();
+    }
+
+    private void RefreshRecent()
+    {
+        var now = new List<RecentVideo>();
+        foreach (var e in _memory.Recent().Take(60))
+        {
+            if (now.Count == 12) break;
+            if (e.Path.Equals(FilePath, StringComparison.OrdinalIgnoreCase) || !File.Exists(e.Path)) continue;
+            now.Add(new RecentVideo(e.Path, VideoMemory.Left(e), VideoMemory.Progress(e)));
+        }
+        if (now.SequenceEqual(Recent)) return;
+        Recent.Clear();
+        foreach (var r in now) Recent.Add(r);
+    }
+
+    [RelayCommand]
+    private void OpenRecent(RecentVideo? video)
+    {
+        if (video is not null) Open(video.Path);
+    }
+
+    [RelayCommand]
+    private void ForgetRecent(RecentVideo? video)
+    {
+        if (video is null) return;
+        _memory.Forget(video.Path);
+        _memory.Save();
+        RefreshRecent();
+    }
+
+    [RelayCommand]
+    private void ForgetAllRecent()
+    {
+        _memory.ForgetAll();
+        _memory.Save();
+        RefreshRecent();
+    }
+
+    // ------------------------------------------------------------------ the folder
+
+    private void FindNeighbours(string? path)
+    {
+        string[] files = [];
+        try { if (path is not null && Path.GetDirectoryName(path) is { } folder) files = Directory.GetFiles(folder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _next = path is null ? null : VideoMemory.Neighbour(path, files, 1);
+        _previous = path is null ? null : VideoMemory.Neighbour(path, files, -1);
+        NextTitle = _next is null ? null : Path.GetFileNameWithoutExtension(_next);
+        OnPropertyChanged(nameof(HasPrevious));
+        NextInFolderCommand.NotifyCanExecuteChanged();
+        PreviousInFolderCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The next video in this folder, by name.</summary>
+    [RelayCommand(CanExecute = nameof(HasNext))]
+    public void NextInFolder() => OpenNeighbour(_next);
+
+    [RelayCommand(CanExecute = nameof(HasPrevious))]
+    public void PreviousInFolder() => OpenNeighbour(_previous);
+
+    private void OpenNeighbour(string? path)
+    {
+        if (path is null) return;
+        if (File.Exists(path)) { Open(path); return; }
+        FindNeighbours(FilePath); // it went away meanwhile
+        Flash("It's gone from the folder");
+    }
+
+    [RelayCommand]
+    private void WatchAgain()
+    {
+        Position = 0;
+        Play();
+    }
+
     /// <summary>
-    /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen,
+    /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen, N/P next/previous in the folder,
     /// &lt; &gt; speed, , . one frame, Home/End, 0–9 a tenth of the way each, Esc leaves full screen. True when it was one of them.
     /// </summary>
     public bool HandleKey(Key key, ModifierKeys modifiers)
@@ -318,6 +494,8 @@ public sealed partial class VideoViewModel : ObservableObject
                 return true;
             case Key.M: IsMuted = !IsMuted; Flash(IsMuted ? "Muted" : $"Volume {Volume * 100:0}%"); return true;
             case Key.F: ToggleFullScreen(); return true;
+            case Key.N: if (HasNext) NextInFolder(); else Flash("Last one in this folder"); return true;
+            case Key.P: if (HasPrevious) PreviousInFolder(); else Flash("First one in this folder"); return true;
             case Key.OemComma when shift: ChangeSpeed(-1); return true;
             case Key.OemPeriod when shift: ChangeSpeed(1); return true;
             case Key.OemComma: StepFrame(false); return true;

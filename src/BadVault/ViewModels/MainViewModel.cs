@@ -51,6 +51,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private TagItem? _selectedTag;
     [ObservableProperty] private FileNodeViewModel? _selectedNode;
     [ObservableProperty] private bool _isLoadingVault;
+    /// <summary>The media keys and Windows' overlay are the video's (it played last), not the music's.</summary>
+    [ObservableProperty] private bool _videoHasMediaKeys;
 
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _searchDebounce;
@@ -67,8 +69,18 @@ public sealed partial class MainViewModel : ObservableObject
         Video.Notify += ShowToast;
         Video.ShowRequested += ShowVideoPanel;
         // Music and video never play over each other: the one that starts pauses the other.
-        Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.IsPlaying) && Music.IsPlaying) Video.Pause(); };
-        Video.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(VideoViewModel.IsPlaying) && Video.IsPlaying) Music.Pause(); };
+        // The one that played last has the media keys.
+        Music.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(MusicViewModel.IsPlaying) || !Music.IsPlaying) return;
+            Video.Pause();
+            VideoHasMediaKeys = false;
+        };
+        Video.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VideoViewModel.IsPlaying) && Video.IsPlaying) { Music.Pause(); VideoHasMediaKeys = true; }
+            if (e.PropertyName == nameof(VideoViewModel.HasVideo) && !Video.HasVideo) VideoHasMediaKeys = false;
+        };
         ApplyHistorySettings();
         ThemeService.Changed += OnThemeChanged;
 
@@ -251,6 +263,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Startup: reopen the last vault and the tabs that were open.</summary>
     public async Task RestoreSessionAsync()
     {
+        Video.RestoreLast();
         if (Settings.LastVault is { } last && Directory.Exists(last))
         {
             await OpenVaultAsync(last);
@@ -657,6 +670,7 @@ public sealed partial class MainViewModel : ObservableObject
                 if (node.IsDirectory) Directory.Move(node.FullPath, newPath);
                 else File.Move(node.FullPath, newPath);
                 videoIn = newPath;
+                Video.Moved(node.FullPath, newPath);
             }
             finally { reopenVideo?.Invoke(videoIn); }
             foreach (var f in movedFiles) Snapshots.Move(f, newPath + f[node.FullPath.Length..]);
@@ -716,6 +730,7 @@ public sealed partial class MainViewModel : ObservableObject
                          || d.FilePath.StartsWith(node.FullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList())
                 CloseDocumentNow(doc);
             Video.LetGo(node.FullPath);
+            Video.Deleted(node.FullPath);
 
             if (node.IsDirectory)
                 Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(node.FullPath,
@@ -992,6 +1007,16 @@ public sealed partial class MainViewModel : ObservableObject
     private void OpenMusicPanel() => Layout.Show("Music");
 
     /// <summary>A video was opened. Zen and Focus hide the panels, so they end, unless it has its own window.</summary>
+    // Media keys while BadVault has the focus, when Windows' own media controls aren't there.
+    [RelayCommand]
+    private void MediaPlayPause() { if (VideoHasMediaKeys) Video.TogglePlay(); else Music.TogglePlay(); }
+
+    [RelayCommand]
+    private void MediaNext() { if (!VideoHasMediaKeys) Music.Next(); else if (Video.HasNext) Video.NextInFolder(); }
+
+    [RelayCommand]
+    private void MediaPrevious() { if (!VideoHasMediaKeys) Music.Previous(); else if (Video.HasPrevious) Video.PreviousInFolder(); }
+
     private void ShowVideoPanel()
     {
         if (Layout.SideOf("Video") != DockSide.Floating) IsZenMode = IsFocusMode = false;
@@ -1341,6 +1366,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         Add("Video: Open…", null, Icons.OpenFile, () => Video.OpenVideoCommand.Execute(null));
         Add("Video: Play / Pause", null, Icons.Play, Video.TogglePlay);
+        Add("Video: Next in This Folder", null, Icons.Next, () => { if (Video.HasNext) Video.NextInFolder(); });
+        Add("Video: Previous in This Folder", null, Icons.Previous, () => { if (Video.HasPrevious) Video.PreviousInFolder(); });
         Add("Music: Play / Pause", "Ctrl+Alt+Space", Icons.Play, Music.TogglePlay);
         Add("Music: Next Track", "Ctrl+Alt+Right", Icons.Next, Music.Next);
         Add("Music: Previous Track", "Ctrl+Alt+Left", Icons.Previous, Music.Previous);

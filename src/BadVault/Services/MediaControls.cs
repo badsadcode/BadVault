@@ -8,26 +8,32 @@ using Windows.Storage.Streams;
 namespace BadVault.Services;
 
 /// <summary>
-/// Windows' System Media Transport Controls for the music player: media keys work while BadVault is in
+/// Windows' System Media Transport Controls for the music and video players: media keys work while BadVault is in
 /// the background, and the volume overlay / lock screen show the song, artist, artwork and a seek bar.
+/// Whichever played last has them (<see cref="MainViewModel.VideoHasMediaKeys"/>); for a video, next and previous
+/// go through its folder.
 ///
-/// Mirrors <see cref="MusicViewModel"/> one way (title, state, position) and sends the buttons back. If
+/// Mirrors <see cref="MusicViewModel"/> and <see cref="VideoViewModel"/> one way (title, state, position) and sends the buttons back. If
 /// Windows refuses (very old build, no shell), <see cref="TryCreate"/> returns null and the player works as
 /// before, with media keys only while focused.
 /// </summary>
 public sealed class MediaControls : IDisposable
 {
     private readonly SystemMediaTransportControls _smtc;
+    private readonly MainViewModel _vm;
     private readonly MusicViewModel _music;
+    private readonly VideoViewModel _video;
     private readonly Dispatcher _ui;
     private DateTime _lastTimeline = DateTime.MinValue;
     private double _lastPosition;
     private TrackViewModel? _watched; // tags arrive in the background, so the title may change after the track starts
 
-    private MediaControls(SystemMediaTransportControls smtc, MusicViewModel music, Dispatcher ui)
+    private MediaControls(SystemMediaTransportControls smtc, MainViewModel vm, Dispatcher ui)
     {
         _smtc = smtc;
-        _music = music;
+        _vm = vm;
+        _music = vm.Music;
+        _video = vm.Video;
         _ui = ui;
         _smtc.IsPlayEnabled = true;
         _smtc.IsPauseEnabled = true;
@@ -37,17 +43,19 @@ public sealed class MediaControls : IDisposable
         _smtc.ButtonPressed += OnButtonPressed;
         _smtc.PlaybackPositionChangeRequested += OnSeekRequested;
         _music.PropertyChanged += OnMusicChanged;
+        _video.PropertyChanged += OnVideoChanged;
+        _vm.PropertyChanged += OnMainChanged;
         UpdateTrack();
         UpdateState();
     }
 
     /// <summary>Hook the controls to a window (its HWND). Null if this Windows can't.</summary>
-    public static MediaControls? TryCreate(IntPtr hwnd, MusicViewModel music)
+    public static MediaControls? TryCreate(IntPtr hwnd, MainViewModel vm)
     {
         try
         {
             var smtc = SystemMediaTransportControlsInterop.GetForWindow(hwnd);
-            return smtc is null ? null : new MediaControls(smtc, music, Dispatcher.CurrentDispatcher);
+            return smtc is null ? null : new MediaControls(smtc, vm, Dispatcher.CurrentDispatcher);
         }
         catch (Exception ex)
         {
@@ -63,6 +71,17 @@ public sealed class MediaControls : IDisposable
         var button = args.Button;
         _ui.BeginInvoke(() =>
         {
+            if (VideoActive)
+            {
+                switch (button)
+                {
+                    case SystemMediaTransportControlsButton.Play: _video.Play(); break;
+                    case SystemMediaTransportControlsButton.Pause: _video.Pause(); break;
+                    case SystemMediaTransportControlsButton.Next: if (_video.HasNext) _video.NextInFolder(); break;
+                    case SystemMediaTransportControlsButton.Previous: if (_video.HasPrevious) _video.PreviousInFolder(); break;
+                }
+                return;
+            }
             switch (button)
             {
                 case SystemMediaTransportControlsButton.Play: _music.Resume(); break;
@@ -76,7 +95,12 @@ public sealed class MediaControls : IDisposable
     private void OnSeekRequested(SystemMediaTransportControls sender, PlaybackPositionChangeRequestedEventArgs args)
     {
         var to = args.RequestedPlaybackPosition.TotalSeconds;
-        _ui.BeginInvoke(() => { _music.SeekTo(to); Quietly(UpdateTimeline); });
+        _ui.BeginInvoke(() =>
+        {
+            if (VideoActive) _video.Position = Math.Clamp(to, 0, _video.Duration);
+            else _music.SeekTo(to);
+            Quietly(UpdateTimeline);
+        });
     }
 
     // ------------------------------------------------------------------ player → Windows (UI thread)
@@ -95,7 +119,33 @@ public sealed class MediaControls : IDisposable
         }
     }
 
-    private void OnMusicChanged(object? sender, PropertyChangedEventArgs e) => Quietly(() => Mirror(e.PropertyName));
+    private bool VideoActive => _vm.VideoHasMediaKeys;
+    private bool HasSomething => VideoActive ? _video.AreControlsShown : _music.CurrentTrack is not null;
+    private bool IsPlaying => VideoActive ? _video.IsPlaying : _music.IsPlaying;
+    private double Duration => VideoActive ? _video.Duration : _music.Duration;
+    private double Position => VideoActive ? _video.Position : _music.Position;
+
+    private void OnMusicChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!VideoActive) Quietly(() => Mirror(e.PropertyName));
+    }
+
+    private void OnVideoChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!VideoActive) return;
+        string? same = e.PropertyName switch
+        {
+            nameof(VideoViewModel.FilePath) or nameof(VideoViewModel.Problem) => nameof(MusicViewModel.CurrentTrack),
+            nameof(VideoViewModel.IsPlaying) or nameof(VideoViewModel.Duration) or nameof(VideoViewModel.Position) => e.PropertyName,
+            _ => null,
+        };
+        if (same is not null) Quietly(() => Mirror(same));
+    }
+
+    private void OnMainChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.VideoHasMediaKeys)) Quietly(UpdateTrack);
+    }
 
     private void Mirror(string? property)
     {
@@ -114,8 +164,8 @@ public sealed class MediaControls : IDisposable
                 break;
             case nameof(MusicViewModel.Position):
                 // Windows interpolates while playing; tell it again only now and then, or after a jump.
-                double p = _music.Position;
-                double expected = _lastPosition + (_music.IsPlaying ? (DateTime.UtcNow - _lastTimeline).TotalSeconds : 0);
+                double p = Position;
+                double expected = _lastPosition + (IsPlaying ? (DateTime.UtcNow - _lastTimeline).TotalSeconds : 0);
                 if (Math.Abs(p - expected) > 2 || DateTime.UtcNow - _lastTimeline > TimeSpan.FromSeconds(10)) UpdateTimeline();
                 break;
         }
@@ -123,14 +173,30 @@ public sealed class MediaControls : IDisposable
 
     private void UpdateState()
     {
-        _smtc.IsEnabled = _music.CurrentTrack is not null;
-        _smtc.PlaybackStatus = _music.CurrentTrack is null ? MediaPlaybackStatus.Closed
-                             : _music.IsPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
+        _smtc.IsEnabled = HasSomething;
+        _smtc.PlaybackStatus = !HasSomething ? MediaPlaybackStatus.Closed
+                             : IsPlaying ? MediaPlaybackStatus.Playing : MediaPlaybackStatus.Paused;
     }
 
     private void UpdateTrack()
     {
         var u = _smtc.DisplayUpdater;
+        if (VideoActive)
+        {
+            u.ClearAll();
+            if (_video.AreControlsShown)
+            {
+                u.Type = MediaPlaybackType.Video;
+                u.AppMediaId = "BadVault";
+                u.VideoProperties.Title = _video.Title;
+                u.VideoProperties.Subtitle = Path.GetFileName(Path.GetDirectoryName(_video.FilePath)) ?? "";
+            }
+            u.Update();
+            _smtc.IsNextEnabled = _smtc.IsPreviousEnabled = true;
+            UpdateState();
+            UpdateTimeline();
+            return;
+        }
         var t = _music.CurrentTrack;
         if (_watched != t)
         {
@@ -176,8 +242,8 @@ public sealed class MediaControls : IDisposable
 
     private void UpdateTimeline()
     {
-        var duration = Math.Max(0, _music.Duration);
-        var position = Math.Clamp(_music.Position, 0, duration);
+        var duration = Math.Max(0, Duration);
+        var position = Math.Clamp(Position, 0, duration);
         _smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
         {
             StartTime = TimeSpan.Zero,
@@ -193,6 +259,8 @@ public sealed class MediaControls : IDisposable
     public void Dispose()
     {
         _music.PropertyChanged -= OnMusicChanged;
+        _video.PropertyChanged -= OnVideoChanged;
+        _vm.PropertyChanged -= OnMainChanged;
         if (_watched is not null) _watched.PropertyChanged -= OnTrackTagsChanged;
         _smtc.ButtonPressed -= OnButtonPressed;
         _smtc.PlaybackPositionChangeRequested -= OnSeekRequested;

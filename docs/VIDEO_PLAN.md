@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: slices 1 and 2 built (2026-12-20), slice 3 is next. Roadmap item 7 in `HANDOFF.md`.
+Status: slices 1 to 3 built (2026-12-20), slice 4 is next. Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -62,10 +62,15 @@ says what a key did ("Volume 60%", "1.5×"). Full screen opens on the screen the
 biggest picture showing, so full screen is sharp and the panel cheap. Pinned, the pop-out stops belonging to the main window:
 otherwise it would be minimized along with it.
 
-### 3. Remembering
+### 3. Remembering ✅
 - Carries on where you stopped, for every video. Finished ones start over.
 - Recently watched, and "next video in this folder".
 - Media keys and Windows' overlay follow whatever played last, music or video. *Size: S–M.*
+
+**Built as planned (with Tom's answer 3: the last video is ready at the start, paused), plus:** "finished" means less than
+5% or 30 s left, and under 5 s watched starts at the beginning again. The end of a video shows a card: *Play next* or *Watch
+again*; nothing plays by itself. Renaming or deleting in the Explorer takes the places along. Recently watched lives under
+the controls and gives way to a tall picture.
 
 ### 4. Subtitles and sound tracks
 - Subtitles inside the file, `.srt` next to it, or any you choose; size and a little delay to correct them.

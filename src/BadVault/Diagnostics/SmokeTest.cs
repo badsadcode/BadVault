@@ -371,6 +371,13 @@ public static class SmokeTest
         else
         {
             Check(video.Engine.FramesShown >= 5 && video.Duration > 3, $"the video plays ({video.Engine.FramesShown} frames, drawn {video.Engine.Drawn})");
+            Check(vm.VideoHasMediaKeys, "the video has the media keys");
+            var smtc = typeof(MainWindow).GetField("_mediaControls", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(window) is { } controls
+                ? controls.GetType().GetField("_smtc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(controls) as Windows.Media.SystemMediaTransportControls
+                : null;
+            if (smtc is null) lock (Notes) Notes.Add("no Windows media controls here: the overlay is not checked");
+            else Check(smtc.DisplayUpdater.Type == Windows.Media.MediaPlaybackType.Video && smtc.DisplayUpdater.VideoProperties.Title == "clip"
+                       && smtc.PlaybackStatus == Windows.Media.MediaPlaybackStatus.Playing, $"Windows' overlay shows the video ({smtc.DisplayUpdater.Type}, {smtc.PlaybackStatus})");
             video.Pause();
             video.Position = 1;
             video.Play();
@@ -416,7 +423,10 @@ public static class SmokeTest
             await Settle(500);
             Check(!video.IsPlaying && video.HasVideo, "hiding the panel pauses the video");
         }
+        Check(video.Recent.Count == 0 || !video.Recent.Any(r => r.Path == clip), "the open video isn't in its own recent list");
         video.Close();
+        Check(video.Recent.Any(r => r.Path == clip) && vm.Settings.LastVideo is null && !vm.VideoHasMediaKeys, "put away: it's in recently watched, and the media keys are the music's again");
+        Shot(window, "23f-video-recent");
         vm.Layout.Show("Outline");
         File.Delete(clip);
         await Settle(400);

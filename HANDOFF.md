@@ -65,7 +65,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
-7. 🔨 **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel) and 2 (full screen, keys, pinned pop-out) ✅; slice 3 (remembering) is next.
+7. 🔨 **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel), 2 (full screen, keys, pinned pop-out) and 3 (remembering, next in folder, media keys) ✅; slice 4 (subtitles, sound tracks) is next.
 8. ⏳ Later: a Scratchpad
 
 ## Write mode: how it works (the important bits)
@@ -129,6 +129,8 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - An undecodable video still "opens": ask `SupportInfo.DecoderStatus`. Sizes from `PlaybackSession` already have rotation and
     pixel shape in them, and `CopyFrameToVideoSurface` scales, so frames are drawn at the size they have on screen.
   - After a pause or resize no new frame comes: `Redraw` copies the current one again.
+  - Paths go through `Path.GetFullPath` before they are compared or remembered: `C:/a/b.mp4` and `C:\a\b.mp4` are one video.
+  - `MainViewModel.VideoHasMediaKeys` says who played last; `MediaControls` mirrors that one.
   - `BADVAULT_SMOKE_VIDEO` gives the smoke test a clip; without a graphics card it goes through memory (`IsSlow`).
 - **WebView2:**
   - It always draws on top of WPF, so overlays (palette, dialogs) are separate windows.

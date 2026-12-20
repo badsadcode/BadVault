@@ -103,6 +103,8 @@ public sealed class AppSettings
     public double VideoVolume { get; set; } = 0.8;
     /// <summary>The Video panel's own window stays above other programs.</summary>
     public bool VideoOnTop { get; set; }
+    /// <summary>The video that was open when BadVault closed: it is ready again at the start, paused.</summary>
+    public string? LastVideo { get; set; }
 
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";

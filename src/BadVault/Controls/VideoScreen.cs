@@ -52,31 +52,43 @@ public sealed class VideoScreen : FrameworkElement
     }
 }
 
-/// <summary>Stacks its children from the top; the first gets only the height the others leave. Keeps controls right under a video.</summary>
+/// <summary>
+/// Stacks its children from the top. The first (the picture) gets the height the ones in the middle (the controls) leave,
+/// so they're always right under it; the last gets whatever is left below, which may be nothing.
+/// </summary>
 public sealed class ScreenAndControls : Panel
 {
+    private double _lastHeight;
+
     protected override Size MeasureOverride(Size room)
     {
-        if (InternalChildren.Count == 0) return new Size();
-        double rest = 0;
-        foreach (UIElement child in InternalChildren.Cast<UIElement>().Skip(1))
+        int n = InternalChildren.Count;
+        if (n == 0) return new Size();
+        double middle = 0;
+        for (int i = 1; i < n - 1; i++)
         {
-            child.Measure(new Size(room.Width, double.PositiveInfinity));
-            rest += child.DesiredSize.Height;
+            InternalChildren[i].Measure(new Size(room.Width, double.PositiveInfinity));
+            middle += InternalChildren[i].DesiredSize.Height;
         }
-        InternalChildren[0].Measure(new Size(room.Width, Math.Max(0, room.Height - rest)));
+        var first = InternalChildren[0];
+        first.Measure(new Size(room.Width, Math.Max(0, room.Height - middle)));
+        _lastHeight = double.IsInfinity(room.Height) ? double.PositiveInfinity : Math.Max(0, room.Height - middle - first.DesiredSize.Height);
+        if (n > 1) InternalChildren[n - 1].Measure(new Size(room.Width, _lastHeight));
         double width = InternalChildren.Cast<UIElement>().Max(c => c.DesiredSize.Width);
-        double height = rest + InternalChildren[0].DesiredSize.Height;
-        return new Size(Math.Min(width, room.Width), Math.Min(height, room.Height));
+        double height = middle + first.DesiredSize.Height + (n > 1 ? InternalChildren[n - 1].DesiredSize.Height : 0);
+        return new Size(Math.Min(width, room.Width), double.IsInfinity(room.Height) ? height : room.Height);
     }
 
     protected override Size ArrangeOverride(Size size)
     {
         double top = 0;
-        foreach (UIElement child in InternalChildren)
+        for (int i = 0; i < InternalChildren.Count; i++)
         {
-            child.Arrange(new Rect(0, top, size.Width, child.DesiredSize.Height));
-            top += child.DesiredSize.Height;
+            var child = InternalChildren[i];
+            bool last = i == InternalChildren.Count - 1 && i > 0;
+            double height = last ? Math.Max(0, size.Height - top) : child.DesiredSize.Height;
+            child.Arrange(new Rect(0, top, size.Width, height));
+            top += height;
         }
         return size;
     }

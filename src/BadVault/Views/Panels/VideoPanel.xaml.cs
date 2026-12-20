@@ -67,6 +67,13 @@ public partial class VideoPanel : PanelBase
         if (_video is { } video && Window.GetWindow(this) is PanelWindow window) window.SetStayOnTop(video.StayOnTop);
     }
 
+    /// <summary>A click beside the end card's buttons does nothing (rather than playing it again).</summary>
+    private void OnEndCardClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        Focus();
+    }
+
     private void OnScreenClick(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
