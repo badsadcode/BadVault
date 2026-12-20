@@ -204,6 +204,19 @@ public sealed class VideoEngine : IDisposable
         if (_opened) _player?.Pause();
     }
 
+    /// <summary>One frame on or back. It pauses first.</summary>
+    public void StepFrame(bool forward)
+    {
+        if (!_opened || _player is not { } player) return;
+        _wantPlay = false;
+        player.Pause();
+        if (forward) player.StepForwardOneFrame(); else player.StepBackwardOneFrame();
+        // While paused no frame comes by itself: show the new one when it's there.
+        var later = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(60) };
+        later.Tick += (_, _) => { later.Stop(); if (ReferenceEquals(player, _player)) Redraw(); };
+        later.Start();
+    }
+
     /// <summary>Windows stopped it by itself (the headphones were unplugged, say).</summary>
     public bool StoppedByItself => _opened && _wantPlay && !_seeking && _player?.PlaybackSession.PlaybackState == MediaPlaybackState.Paused;
 

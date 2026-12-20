@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: slice 1 built (2026-12-20), slice 2 is next. Roadmap item 7 in `HANDOFF.md`.
+Status: slices 1 and 2 built (2026-12-20), slice 3 is next. Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -52,10 +52,15 @@ Nine small test videos, opened muted, with a jump to the middle:
 **Checked with pretend failures only:** the graphics driver restarting and a locked screen. HDR plays, but whether its colours are
 right still needs a look at a real HDR video. `.ts` and `.mts` are left to the code editor and Windows: mostly TypeScript.
 
-### 2. Full screen and watching along
+### 2. Full screen and watching along ✅
 - Full screen (`F` or double-click) with controls that fade away, and `Esc` to leave.
 - Pop-out window that can stay on top, so you can type while it plays.
 - Keys: space, ←/→ 5 s, ↑/↓ volume, `<` `>` speed, `,` `.` one frame. Only while the video has the focus. *Size: M.*
+
+**Built as planned, plus:** `K`, `J`/`L` (10 s), `M`, `Home`/`End` and `0`–`9`, as on video sites; a short word on the picture
+says what a key did ("Volume 60%", "1.5×"). Full screen opens on the screen the panel is on, and frames are drawn for the
+biggest picture showing, so full screen is sharp and the panel cheap. Pinned, the pop-out stops belonging to the main window:
+otherwise it would be minimized along with it.
 
 ### 3. Remembering
 - Carries on where you stopped, for every video. Finished ones start over.

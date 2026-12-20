@@ -378,6 +378,36 @@ public static class SmokeTest
             await Settle(1000);
             Check(video.IsPlaying, "it plays on while the panel moves to its own window");
             Shot(window, "23c-video-popped-out");
+            video.StayOnTop = true;
+            await Settle(400);
+            var own = window.Dock.FloatingWindows.FirstOrDefault(w => w.PanelId == "Video");
+            Check(own is { Topmost: true, Owner: null }, "the pin keeps the pop-out above other programs");
+            window.WindowState = WindowState.Minimized;
+            await Settle(800);
+            Check(own is { IsVisible: true } && video.IsPlaying, "a pinned pop-out stays while BadVault is minimized");
+            window.WindowState = WindowState.Normal;
+            window.Activate();
+            await Settle(600);
+            video.StayOnTop = false;
+            await Settle(300);
+            Check(own is { Topmost: false } && ReferenceEquals(own.Owner, window), "unpinned it belongs to the main window again");
+
+            video.ToggleFullScreen();
+            await Settle(1200);
+            var full = Views.VideoFullScreen.Current;
+            Check(full is { IsVisible: true } && video.IsFullScreen, "full screen opens");
+            Check(full is not null && full.ActualWidth >= SystemParameters.PrimaryScreenWidth - 1 && full.ActualHeight >= SystemParameters.PrimaryScreenHeight - 1,
+                  $"it covers the whole screen ({full?.ActualWidth}x{full?.ActualHeight})");
+            Check(video.Engine.Drawn.Width > 400, $"frames are drawn bigger for it ({video.Engine.Drawn})");
+            Shot(window, "23d-video-full-screen");
+            video.Play();
+            await Settle(3600);
+            Check(full is { AreControlsShown: false }, "the controls fade away while it plays");
+            Shot(window, "23e-video-full-screen-quiet");
+            video.HandleKey(System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None);
+            await Settle(800);
+            Check(Views.VideoFullScreen.Current is null && !video.IsFullScreen && video.Engine.Drawn.Width < 400, "Esc leaves it, and the frames are small again");
+            video.Play();
             vm.MovePanel("Video", Services.DockSide.Right);
             await Settle(400);
             Check(video.IsPlaying, "and back");

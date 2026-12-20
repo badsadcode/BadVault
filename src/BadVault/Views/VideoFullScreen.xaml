@@ -1,0 +1,75 @@
+<Window x:Class="BadVault.Views.VideoFullScreen"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bv="clr-namespace:BadVault"
+        xmlns:controls="clr-namespace:BadVault.Controls"
+        Title="Video — BadVault" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Background="Black" Foreground="White" FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True"
+        Icon="/Assets/badvault.ico">
+    <!-- The video on the whole screen. The controls fade away when the mouse rests; moving it brings them back. -->
+    <Grid x:Name="Root" Background="Black">
+        <controls:VideoScreen x:Name="Screen" VerticalAlignment="Center" Picture="{Binding Picture}" PictureWidth="{Binding PictureWidth}" PictureHeight="{Binding PictureHeight}"
+                              MouseLeftButtonDown="OnScreenClick"/>
+        <Grid Width="84" Height="84" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+              Visibility="{Binding IsPausedShown, Converter={StaticResource BoolToVis}}">
+            <Ellipse Fill="#99000000"/>
+            <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Play}" FontSize="34" Foreground="White"/>
+        </Grid>
+        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,32,0" Padding="14,8" CornerRadius="8" Background="#B3000000"
+                IsHitTestVisible="False" Visibility="{Binding Hint, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding Hint}" FontSize="18" FontWeight="SemiBold"/>
+        </Border>
+
+        <!-- Title along the top -->
+        <Border x:Name="TopBar" VerticalAlignment="Top" Padding="32,18,32,40">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#C0000000" Offset="0"/>
+                    <GradientStop Color="#00000000" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.FullscreenExit}" Foreground="White"
+                        FontSize="16" Width="36" Height="36" ToolTip="Leave full screen (Esc)" Click="OnLeave"/>
+                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Controls along the bottom -->
+        <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="32,48,32,22">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00000000" Offset="0"/>
+                    <GradientStop Color="#D0000000" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel>
+                <controls:SeekSlider Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}" IsUserSeeking="{Binding IsUserSeeking}"/>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Foreground="White" Command="{Binding ToggleMuteCommand}" ToolTip="Mute (M)"/>
+                        <Slider Width="120" Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="4,0,18,0" VerticalAlignment="Center" ToolTip="Volume (↑ ↓)"/>
+                        <TextBlock VerticalAlignment="Center" Foreground="#DDFFFFFF">
+                            <Run Text="{Binding Position, Converter={StaticResource SecondsToTime}, Mode=OneWay}"/>
+                            <Run Text=" / " Foreground="#88FFFFFF"/>
+                            <Run Text="{Binding Duration, Converter={StaticResource SecondsToTime}, Mode=OneWay}"/>
+                        </TextBlock>
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource PlayButton}" Content="{Binding PlayGlyph}" Width="52" Height="52" FontSize="19"
+                            Command="{Binding TogglePlayCommand}" ToolTip="Play / pause (space)"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Foreground="White" Content="{Binding SpeedText}" Padding="10,4"
+                                ToolTip="Speed (&lt; &gt;)" Click="OnSpeedButton"/>
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.FullscreenExit}" Foreground="White" Margin="6,0,0,0"
+                                ToolTip="Leave full screen (Esc)" Click="OnLeave"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

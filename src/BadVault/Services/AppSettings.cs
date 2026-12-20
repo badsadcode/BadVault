@@ -101,6 +101,8 @@ public sealed class AppSettings
 
     // Video
     public double VideoVolume { get; set; } = 0.8;
+    /// <summary>The Video panel's own window stays above other programs.</summary>
+    public bool VideoOnTop { get; set; }
 
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";

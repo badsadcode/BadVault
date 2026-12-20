@@ -4,7 +4,7 @@
              xmlns:bv="clr-namespace:BadVault"
              xmlns:p="clr-namespace:BadVault.Views.Panels"
              xmlns:controls="clr-namespace:BadVault.Controls"
-             AllowDrop="True" Background="Transparent">
+             AllowDrop="True" Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}">
     <!-- The panel's DataContext is the main view model (like every panel); everything inside uses the video one. -->
     <Grid DataContext="{Binding Video}" Background="Transparent">
         <Grid.RowDefinitions>
@@ -13,6 +13,10 @@
         </Grid.RowDefinitions>
         <controls:PanelHeader PanelId="Video" Title="VIDEO">
             <StackPanel Orientation="Horizontal">
+                <!-- Only in its own window -->
+                <ToggleButton Style="{StaticResource IconToggle}" Content="{x:Static bv:Icons.Pin}" IsChecked="{Binding StayOnTop}"
+                              ToolTip="Stay above other programs, also when BadVault is minimized"
+                              Visibility="{Binding (controls:PanelHeader.IsFloating), RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVis}}"/>
                 <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.OpenFile}" ToolTip="Open a video" Command="{Binding OpenVideoCommand}"/>
                 <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Delete}" ToolTip="Put this video away (your file stays)" Command="{Binding CloseCommand}"
                         Visibility="{Binding HasVideo, Converter={StaticResource BoolToVis}}"/>
@@ -20,7 +24,9 @@
         </controls:PanelHeader>
 
         <controls:ScreenAndControls Grid.Row="1" Visibility="{Binding HasVideo, Converter={StaticResource BoolToVis}}">
-            <Grid x:Name="ScreenArea" Visibility="{Binding AreControlsShown, Converter={StaticResource BoolToVis}}" MouseLeftButtonDown="OnScreenClick" Cursor="Hand">
+            <Grid x:Name="ScreenArea" Visibility="{Binding AreControlsShown, Converter={StaticResource BoolToVis}}" MouseLeftButtonDown="OnScreenClick" Cursor="Hand"
+                  ToolTip="Click: play or pause. Double-click: full screen. Then the keys are the video's: space, ← →, ↑ ↓, F, &lt; &gt;, , ."
+                  ToolTipService.InitialShowDelay="1500">
                 <controls:VideoScreen x:Name="Screen" Picture="{Binding Picture}" PictureWidth="{Binding PictureWidth}" PictureHeight="{Binding PictureHeight}"/>
                 <Grid Width="52" Height="52" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                       Visibility="{Binding IsPausedShown, Converter={StaticResource BoolToVis}}">
@@ -29,6 +35,10 @@
                 </Grid>
                 <TextBlock Text="This file only has sound" Foreground="#CCFFFFFF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsHitTestVisible="False" Visibility="{Binding IsSoundOnly, Converter={StaticResource BoolToVis}}"/>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="8,3" CornerRadius="6" Background="#B3000000" IsHitTestVisible="False"
+                        Visibility="{Binding Hint, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding Hint}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                </Border>
             </Grid>
 
             <StackPanel x:Name="Controls" Margin="18,10,18,12" Visibility="{Binding AreControlsShown, Converter={StaticResource BoolToVis}}">
@@ -45,21 +55,25 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <DockPanel MaxWidth="150">
-                        <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}" ToolTip="Mute"/>
-                        <Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="2,0,8,0" VerticalAlignment="Center" ToolTip="Volume"/>
+                        <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}" Command="{Binding ToggleMuteCommand}" ToolTip="Mute (M)"/>
+                        <Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Margin="2,0,8,0" VerticalAlignment="Center" ToolTip="Volume (↑ ↓)"/>
                     </DockPanel>
-                    <Button Grid.Column="1" Style="{StaticResource PlayButton}" Content="{Binding PlayGlyph}" Command="{Binding TogglePlayCommand}" ToolTip="Play / pause"/>
-                    <Button x:Name="SpeedButton" Grid.Column="2" Content="{Binding SpeedText}" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="8,4" ToolTip="Speed" Click="OnSpeedButton">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsSpeedChanged}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
+                    <Button Grid.Column="1" Style="{StaticResource PlayButton}" Content="{Binding PlayGlyph}" Command="{Binding TogglePlayCommand}" ToolTip="Play / pause (space)"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="SpeedButton" Content="{Binding SpeedText}" Padding="6,4" ToolTip="Speed (&lt; &gt;)" Click="OnSpeedButton">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSpeedChanged}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Fullscreen}" ToolTip="Full screen (F, or double-click the picture)"
+                                Command="{Binding ToggleFullScreenCommand}"/>
+                    </StackPanel>
                 </Grid>
             </StackPanel>
 

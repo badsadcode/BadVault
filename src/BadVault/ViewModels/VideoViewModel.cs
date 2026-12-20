@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using BadVault.Services;
@@ -32,6 +33,12 @@ public sealed partial class VideoViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProblem), nameof(AreControlsShown), nameof(IsPausedShown))]
     private string? _problem;
 
+    /// <summary>A full-screen window shows it.</summary>
+    [ObservableProperty] private bool _isFullScreen;
+
+    /// <summary>A word on the picture after a key ("Volume 60%"); null when gone.</summary>
+    [ObservableProperty] private string? _hint;
+
     [ObservableProperty] private double _duration;
     [ObservableProperty] private bool _isUserSeeking;
     private double _position;
@@ -55,6 +62,11 @@ public sealed partial class VideoViewModel : ObservableObject
     public event Action<string>? Notify;
     /// <summary>The panel should be on screen now.</summary>
     public event Action? ShowRequested;
+    /// <summary>Into full screen or out of it (the panel does the window).</summary>
+    public event Action? FullScreenToggleRequested;
+
+    private readonly DispatcherTimer _hintTimer;
+    private readonly Dictionary<object, (double Width, double Height)> _screens = new();
 
     public VideoViewModel(AppSettings settings)
     {
@@ -67,6 +79,8 @@ public sealed partial class VideoViewModel : ObservableObject
         Engine.PictureChanged += NotifyPicture;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _timer.Tick += (_, _) => Tick();
+        _hintTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+        _hintTimer.Tick += (_, _) => { _hintTimer.Stop(); Hint = null; };
     }
 
     // ------------------------------------------------------------------ opening and closing
@@ -110,6 +124,7 @@ public sealed partial class VideoViewModel : ObservableObject
         Duration = 0;
         SetPosition(0);
         NotifyPicture();
+        if (IsFullScreen) FullScreenToggleRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -225,9 +240,113 @@ public sealed partial class VideoViewModel : ObservableObject
         set { Engine.Speed = value; OnPropertyChanged(); OnPropertyChanged(nameof(SpeedText)); OnPropertyChanged(nameof(IsSpeedChanged)); }
     }
 
+    /// <summary>One step faster or slower through <see cref="VideoFormats.Speeds"/>.</summary>
+    public void ChangeSpeed(int steps)
+    {
+        var speeds = VideoFormats.Speeds;
+        int at = Array.FindIndex(speeds, s => s >= Speed - 0.001);
+        Speed = speeds[Math.Clamp((at < 0 ? speeds.Length - 1 : at) + steps, 0, speeds.Length - 1)];
+        Flash(Speed == 1 ? "Normal speed" : SpeedText);
+    }
+
     public bool IsSpeedChanged => Speed != 1;
     public string SpeedText => SpeedName(Speed);
     public static string SpeedName(double speed) => speed.ToString("0.##") + "×";
+
+    // ------------------------------------------------------------------ full screen, keys
+
+    [RelayCommand]
+    public void ToggleFullScreen()
+    {
+        if (HasVideo && !HasProblem || IsFullScreen) FullScreenToggleRequested?.Invoke();
+    }
+
+    /// <summary>The panel stays above other programs when it has its own window.</summary>
+    public bool StayOnTop
+    {
+        get => _settings.VideoOnTop;
+        set { _settings.VideoOnTop = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>Jump this many seconds on (or back, when negative).</summary>
+    public void Jump(double seconds)
+    {
+        if (Duration <= 0) return;
+        double to = Math.Clamp(Engine.PositionSeconds + seconds, 0, Duration);
+        Position = to;
+        Flash((seconds > 0 ? "+" : "−") + Math.Abs(seconds).ToString("0") + " s");
+    }
+
+    /// <summary>One frame on or back; pauses first.</summary>
+    public void StepFrame(bool forward)
+    {
+        if (!AreControlsShown) return;
+        IsPlaying = false;
+        Engine.StepFrame(forward);
+        var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        later.Tick += (_, _) => { later.Stop(); SetPosition(Engine.PositionSeconds); };
+        later.Start();
+    }
+
+    /// <summary>A few words on the picture for a moment.</summary>
+    public void Flash(string text)
+    {
+        Hint = text;
+        _hintTimer.Stop();
+        _hintTimer.Start();
+    }
+
+    /// <summary>
+    /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen,
+    /// &lt; &gt; speed, , . one frame, Home/End, 0–9 a tenth of the way each, Esc leaves full screen. True when it was one of them.
+    /// </summary>
+    public bool HandleKey(Key key, ModifierKeys modifiers)
+    {
+        if (key == Key.Escape && IsFullScreen) { FullScreenToggleRequested?.Invoke(); return true; }
+        if (!AreControlsShown || (modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) != 0) return false;
+        bool shift = modifiers.HasFlag(ModifierKeys.Shift);
+        switch (key)
+        {
+            case Key.Space or Key.K or Key.MediaPlayPause: TogglePlay(); Flash(IsPlaying ? "Play" : "Pause"); return true;
+            case Key.Left: Jump(-5); return true;
+            case Key.Right: Jump(5); return true;
+            case Key.J: Jump(-10); return true;
+            case Key.L: Jump(10); return true;
+            case Key.Up or Key.Down:
+                Volume = Math.Round(Volume + (key == Key.Up ? 0.05 : -0.05), 2);
+                Flash($"Volume {Volume * 100:0}%");
+                return true;
+            case Key.M: IsMuted = !IsMuted; Flash(IsMuted ? "Muted" : $"Volume {Volume * 100:0}%"); return true;
+            case Key.F: ToggleFullScreen(); return true;
+            case Key.OemComma when shift: ChangeSpeed(-1); return true;
+            case Key.OemPeriod when shift: ChangeSpeed(1); return true;
+            case Key.OemComma: StepFrame(false); return true;
+            case Key.OemPeriod: StepFrame(true); return true;
+            case Key.Home: Position = 0; return true;
+            case Key.End: Position = Duration; return true;
+            case >= Key.D0 and <= Key.D9 when !shift: Position = Duration * (key - Key.D0) / 10; return true;
+            case >= Key.NumPad0 and <= Key.NumPad9: Position = Duration * (key - Key.NumPad0) / 10; return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// How many real pixels a screen gives the picture (the panel, the full-screen window). Frames are drawn for the biggest,
+    /// so going full screen is sharp and coming back saves the work again. Null size: that screen is gone.
+    /// </summary>
+    public void SetScreenSize(object screen, double width, double height)
+    {
+        _screens[screen] = (width, height);
+        var biggest = _screens.Values.MaxBy(s => s.Width * s.Height);
+        Engine.SetScreenSize(biggest.Width, biggest.Height);
+    }
+
+    public void ForgetScreen(object screen)
+    {
+        if (!_screens.Remove(screen)) return;
+        var biggest = _screens.Values.MaxBy(s => s.Width * s.Height);
+        Engine.SetScreenSize(biggest.Width, biggest.Height);
+    }
 
     private void NotifyPicture()
     {

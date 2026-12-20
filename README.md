@@ -78,6 +78,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - mp4, mov, mkv, webm, avi, wmv and mpg, up to 4K at 60 frames a second. What Windows can't play (often HEVC/H.265) says so, with a
   button to open it in another program.
 - Seek bar, volume and speed (0.5× to 2×). A video pauses the music and the other way round; hiding the panel pauses the video.
+- **Full screen**: `F`, a double-click or the ⛶ button. The controls fade away while it plays; `Esc` leaves.
+- **Pin** the popped-out panel to keep it above other programs, also while BadVault is minimized.
+- **Keys**, once you've clicked the picture: space or `K` play/pause, `←` `→` 5 s, `J` `L` 10 s, `↑` `↓` volume, `M` mute,
+  `<` `>` speed, `,` `.` one frame back or on, `Home` `End`, `0`–`9` jump to 0–90%.
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
