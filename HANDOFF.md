@@ -65,7 +65,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
-7. 🔨 **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel), 2 (full screen, keys, pinned pop-out) 3 (remembering, next in folder, media keys) and 4 (subtitles, sound tracks) ✅; slice 5 (videos Windows can't show) is next.
+7. 🔨 **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel), 2 (full screen, keys, pinned pop-out) 3 (remembering, next in folder, media keys) 4 (subtitles, sound tracks) and 5 (the older player for HEVC) ✅; slice 6 (time links and pictures into notes) is next.
 8. ⏳ Later: a Scratchpad
 
 ## Write mode: how it works (the important bits)
@@ -132,6 +132,8 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - Paths go through `Path.GetFullPath` before they are compared or remembered: `C:/a/b.mp4` and `C:\a\b.mp4` are one video.
   - Subtitles: `Services/Video/Subtitles.cs` reads files; tracks inside come through `VideoEngine.CueArrived`, one line as it's
     due (`TimedMetadataTrack.Cues` stays empty). `VideoScreen` draws them; a 50 ms clock picks the line.
+  - `VideoEngine` has two routes: Windows' `MediaPlayer` (frame server) and, when that can't decode, WPF's older one
+    (`_older`, a `VideoDrawing`). Every public member checks which; the older one only does 1× speed.
   - `MainViewModel.VideoHasMediaKeys` says who played last; `MediaControls` mirrors that one.
   - `BADVAULT_SMOKE_VIDEO` gives the smoke test a clip; without a graphics card it goes through memory (`IsSlow`).
 - **WebView2:**

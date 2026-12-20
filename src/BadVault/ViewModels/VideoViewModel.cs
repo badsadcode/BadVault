@@ -178,13 +178,24 @@ public sealed partial class VideoViewModel : ObservableObject
         Duration = 0;
         SetPosition(at);
         Engine.Open(path, play, at);
+        OnPropertyChanged(nameof(IsOlderPlayer));
         if (!HasProblem) IsPlaying = play;
         NotifyPicture();
     }
 
+    /// <summary>Windows' older player plays this one (see <see cref="VideoEngine.IsOlderPlayer"/>).</summary>
+    public bool IsOlderPlayer => Engine.IsOlderPlayer;
+    public string OlderPlayerTip => (Engine.WhyOlderPlayer is { } why ? why + "\n\n" : "")
+        + "So Windows' older player plays it. It can't show the subtitles inside the video or switch sound tracks, "
+        + "it plays only at normal speed, and , . step about a frame. Subtitle files next to the video work as usual.";
+
     private void OnOpened()
     {
         Duration = Engine.DurationSeconds;
+        OnPropertyChanged(nameof(IsOlderPlayer));
+        OnPropertyChanged(nameof(OlderPlayerTip));
+        OnPropertyChanged(nameof(SpeedText));
+        OnPropertyChanged(nameof(IsSpeedChanged));
         IsSoundOnly = !Engine.HasPicture;
         NotifyPicture();
         Remember(); // it counts as watched from now on
@@ -346,20 +357,29 @@ public sealed partial class VideoViewModel : ObservableObject
     public double Speed
     {
         get => Engine.Speed;
-        set { Engine.Speed = value; OnPropertyChanged(); OnPropertyChanged(nameof(SpeedText)); OnPropertyChanged(nameof(IsSpeedChanged)); }
+        set
+        {
+            if (IsOlderPlayer && value != 1) { Flash("Only at normal speed with the older player", 2.5); return; }
+            Engine.Speed = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SpeedText));
+            OnPropertyChanged(nameof(IsSpeedChanged));
+        }
     }
 
     /// <summary>One step faster or slower through <see cref="VideoFormats.Speeds"/>.</summary>
     public void ChangeSpeed(int steps)
     {
+        if (IsOlderPlayer) { Speed = 2; return; } // says why not
         var speeds = VideoFormats.Speeds;
         int at = Array.FindIndex(speeds, s => s >= Speed - 0.001);
         Speed = speeds[Math.Clamp((at < 0 ? speeds.Length - 1 : at) + steps, 0, speeds.Length - 1)];
         Flash(Speed == 1 ? "Normal speed" : SpeedText);
     }
 
-    public bool IsSpeedChanged => Speed != 1;
-    public string SpeedText => SpeedName(Speed);
+    /// <summary>The older player plays at normal speed whatever was chosen; the choice waits for the next video.</summary>
+    public bool IsSpeedChanged => Speed != 1 && !IsOlderPlayer;
+    public string SpeedText => SpeedName(IsOlderPlayer ? 1 : Speed);
     public static string SpeedName(double speed) => speed.ToString("0.##") + "×";
 
     // ------------------------------------------------------------------ full screen, keys

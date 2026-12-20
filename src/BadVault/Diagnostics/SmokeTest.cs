@@ -429,6 +429,16 @@ public static class SmokeTest
             Check(!video.IsPlaying && video.HasVideo, "hiding the panel pauses the video");
         }
         Check(video.Recent.Count == 0 || !video.Recent.Any(r => r.Path == clip), "the open video isn't in its own recent list");
+        // A file neither of Windows' players can read: told plainly, after the second try, with nothing left behind.
+        string junk = Path.Combine(vault, "junk.mp4");
+        File.WriteAllBytes(junk, Enumerable.Range(0, 50_000).Select(i => (byte)(i * 7)).ToArray());
+        video.Open(junk);
+        for (int i = 0; i < 150 && !video.HasProblem; i++) await Settle(100);
+        Check(video.HasProblem && !video.IsOlderPlayer, $"a file that isn't a video says so ({video.Problem})");
+        Shot(window, "23g-video-cant");
+        video.Open(clip);
+        await Settle(800);
+        File.Delete(junk);
         video.Close();
         Check(video.Recent.Any(r => r.Path == clip) && vm.Settings.LastVideo is null && !vm.VideoHasMediaKeys, "put away: it's in recently watched, and the media keys are the music's again");
         Shot(window, "23f-video-recent");

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Windows.Media.Core;
@@ -14,12 +15,17 @@ namespace BadVault.Services.Video;
 /// (see <see cref="VideoCanvas"/>). Use it from the UI thread; its events arrive there too.
 ///
 /// A video Windows can't decode still "opens" and then only the sound plays, so <see cref="OnOpened"/> asks for the decoder.
+/// What it can't decode (HEVC without Microsoft's extension, mostly) gets a second try with WPF's older player, which uses
+/// whatever else is installed (<see cref="IsOlderPlayer"/>). That one draws its picture itself: no subtitle tracks inside the
+/// video, one sound track, frame steps only roughly, and only normal speed (any other made it fail with HEVC on Tom's PC).
 /// </summary>
 public sealed class VideoEngine : IDisposable
 {
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _resize;
     private MediaPlayer? _player;
+    private System.Windows.Media.MediaPlayer? _older;
+    private DispatcherTimer? _olderTimeout;
     private MediaPlaybackItem? _item;
     private volatile VideoCanvas? _canvas;
     private string? _path;
@@ -59,6 +65,11 @@ public sealed class VideoEngine : IDisposable
     public int VideoHeight { get; private set; }
     public double DurationSeconds { get; private set; }
     public bool HasPicture => VideoWidth > 0;
+
+    /// <summary>Windows' older player plays this one: see the class summary for what that leaves out.</summary>
+    public bool IsOlderPlayer => _older is not null;
+    /// <summary>Why the main player couldn't, when <see cref="IsOlderPlayer"/>.</summary>
+    public string? WhyOlderPlayer { get; private set; }
 
     /// <summary>How many frames reached the screen, and how big they are drawn (for tests).</summary>
     internal long FramesShown { get; private set; }
@@ -108,13 +119,27 @@ public sealed class VideoEngine : IDisposable
     /// <summary>Stop, let go of the file, and free the pictures.</summary>
     public void Close()
     {
+        ReleasePlayers();
+        _path = null;
+        _wantPlay = false;
+        _startAt = 0;
+    }
+
+    private void ReleasePlayers()
+    {
         var player = _player;
         _player = null;
         _opening++; // from here on its events are ignored
-        _path = null;
-        _opened = _wantPlay = _seeking = false;
+        _opened = _seeking = false;
         _nextSeek = null;
-        _startAt = 0;
+        _olderTimeout?.Stop();
+        _olderTimeout = null;
+        if (_older is { } older)
+        {
+            _older = null;
+            older.Close();
+        }
+        WhyOlderPlayer = null;
         foreach (var t in _hooked) t.CueEntered -= OnCue;
         _hooked.Clear();
         _shownTrack = null;
@@ -141,7 +166,11 @@ public sealed class VideoEngine : IDisposable
     private void OnOpened()
     {
         var video = _item!.VideoTracks.Count > 0 ? _item.VideoTracks[0] : null;
-        if (video is not null && Cant(video.SupportInfo.DecoderStatus)) { Fail(VideoFormats.CantShow(Subtype(() => video.GetEncodingProperties().Subtype))); return; }
+        if (video is not null && Cant(video.SupportInfo.DecoderStatus))
+        {
+            TryOlderPlayer(VideoFormats.CantShow(Subtype(() => video.GetEncodingProperties().Subtype)), Rotation(video));
+            return;
+        }
 
         var session = _player!.PlaybackSession;
         _opened = true;
@@ -166,6 +195,20 @@ public sealed class VideoEngine : IDisposable
 
         static bool Cant(MediaDecoderStatus s) => s is MediaDecoderStatus.UnsupportedSubtype or MediaDecoderStatus.UnsupportedEncoderProperties;
         static string Subtype(Func<string> read) { try { return read(); } catch { return ""; } }
+    }
+
+    /// <summary>
+    /// How far a phone video is meant to be turned (Media Foundation's MF_MT_VIDEO_ROTATION; turned clockwise, the way the main player shows it). The main player
+    /// turns it by itself; the older one doesn't, so it's read here before handing over.
+    /// </summary>
+    private static int Rotation(VideoTrack video)
+    {
+        try
+        {
+            var key = new Guid("C380465D-2271-428C-9B83-ECEA3B4A85C1");
+            return video.GetEncodingProperties().Properties.TryGetValue(key, out var value) ? Convert.ToInt32(value) % 360 : 0;
+        }
+        catch { return 0; }
     }
 
     private int SubtitleTracksBefore(int index) =>
@@ -236,13 +279,80 @@ public sealed class VideoEngine : IDisposable
             Open(path, _wantPlay, _lastPosition);
             return;
         }
-        Fail(error switch
+        string why = error switch
         {
             MediaPlayerError.SourceNotSupported => "Windows doesn't recognise it as a video it can play. The file may be damaged, or in a rare format.",
             MediaPlayerError.DecodingError => "Windows got stuck reading it. The file may be damaged.",
             MediaPlayerError.NetworkError => "The file couldn't be read. Is the drive still connected?",
             _ => $"Windows couldn't play it (0x{code:X8}).",
-        });
+        };
+        if (!_opened && error is MediaPlayerError.SourceNotSupported or MediaPlayerError.DecodingError) TryOlderPlayer(why, 0);
+        else Fail(why);
+    }
+
+    // ------------------------------------------------------------------ the second try
+
+    private int _olderRotation;
+
+    private void TryOlderPlayer(string why, int rotation)
+    {
+        var (path, play, at) = (_path!, _wantPlay, _startAt);
+        ReleasePlayers();
+        _path = path;
+        _wantPlay = play;
+        _startAt = at;
+        _olderRotation = rotation;
+        try
+        {
+            var older = new System.Windows.Media.MediaPlayer { Volume = _volume, IsMuted = _muted, ScrubbingEnabled = true };
+            _older = older;
+            WhyOlderPlayer = why;
+            int video = _opening;
+            older.MediaOpened += (_, _) => { if (video == _opening) OnOlderOpened(); };
+            older.MediaEnded += (_, _) => { if (video == _opening) { _wantPlay = false; Ended?.Invoke(); } };
+            older.MediaFailed += (_, e) =>
+            {
+                if (video != _opening) return;
+                App.Note("Video: the older player can't either", e.ErrorException);
+                Fail(why);
+            };
+            // It sometimes says nothing at all about a file it can't read.
+            _olderTimeout = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromSeconds(12) };
+            _olderTimeout.Tick += (_, _) => { _olderTimeout?.Stop(); if (video == _opening && !_opened) Fail(why); };
+            _olderTimeout.Start();
+            older.Open(new Uri(path));
+        }
+        catch (Exception ex)
+        {
+            App.Note("Video: the older player didn't start", ex);
+            Fail(why);
+        }
+    }
+
+    private void OnOlderOpened()
+    {
+        var older = _older!;
+        _olderTimeout?.Stop();
+        if (!older.HasVideo || older.NaturalVideoWidth <= 0) { Fail(WhyOlderPlayer ?? "Windows can't show the picture."); return; }
+        _opened = true;
+        DurationSeconds = older.NaturalDuration.HasTimeSpan ? older.NaturalDuration.TimeSpan.TotalSeconds : 0;
+        int w = older.NaturalVideoWidth, h = older.NaturalVideoHeight;
+        // WPF draws this one itself; to the rest of BadVault it's a picture like the other. Turned the way the file says.
+        Drawing frame = new VideoDrawing { Player = older, Rect = new Rect(0, 0, w, h) };
+        if (_olderRotation != 0)
+        {
+            var turn = new RotateTransform(_olderRotation);
+            var bounds = turn.TransformBounds(new Rect(0, 0, w, h));
+            frame = new DrawingGroup { Children = { frame }, Transform = new TransformGroup { Children = { turn, new TranslateTransform(-bounds.X, -bounds.Y) } } };
+            (w, h) = ((int)Math.Round(bounds.Width), (int)Math.Round(bounds.Height));
+        }
+        VideoWidth = w;
+        VideoHeight = h;
+        Picture = new DrawingImage(frame);
+        PictureChanged?.Invoke();
+        if (_startAt > 0) older.Position = TimeSpan.FromSeconds(_startAt);
+        Opened?.Invoke();
+        if (_wantPlay) Play();
     }
 
     private void Fail(string why)
@@ -274,18 +384,30 @@ public sealed class VideoEngine : IDisposable
     public void Play()
     {
         _wantPlay = true;
-        if (_opened) _player?.Play();
+        if (!_opened) return;
+        if (_older is { } older) older.Play(); // at normal speed: see the class summary
+        else _player?.Play();
     }
 
     public void Pause()
     {
         _wantPlay = false;
-        if (_opened) _player?.Pause();
+        if (!_opened) return;
+        if (_older is { } older) older.Pause();
+        else _player?.Pause();
     }
 
     /// <summary>One frame on or back. It pauses first.</summary>
     public void StepFrame(bool forward)
     {
+        if (_opened && _older is { } older)
+        {
+            // The older player has no frame steps: a thirtieth of a second comes close.
+            _wantPlay = false;
+            older.Pause();
+            PositionSeconds += forward ? 1 / 30.0 : -1 / 30.0;
+            return;
+        }
         if (!_opened || _player is not { } player) return;
         _wantPlay = false;
         player.Pause();
@@ -299,9 +421,37 @@ public sealed class VideoEngine : IDisposable
     /// <summary>Windows stopped it by itself (the headphones were unplugged, say).</summary>
     public bool StoppedByItself => _opened && _wantPlay && !_seeking && _player?.PlaybackSession.PlaybackState == MediaPlaybackState.Paused;
 
-    public double Volume { get => _volume; set { _volume = Math.Clamp(value, 0, 1); if (_player is { } p) p.Volume = _volume; } }
-    public bool IsMuted { get => _muted; set { _muted = value; if (_player is { } p) p.IsMuted = value; } }
-    public double Speed { get => _speed; set { _speed = value; if (_opened && _player is { } p) p.PlaybackSession.PlaybackRate = value; } }
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            _volume = Math.Clamp(value, 0, 1);
+            if (_player is { } p) p.Volume = _volume;
+            if (_older is { } o) o.Volume = _volume;
+        }
+    }
+
+    public bool IsMuted
+    {
+        get => _muted;
+        set
+        {
+            _muted = value;
+            if (_player is { } p) p.IsMuted = value;
+            if (_older is { } o) o.IsMuted = value;
+        }
+    }
+
+    public double Speed
+    {
+        get => _speed;
+        set
+        {
+            _speed = value;
+            if (_opened && _player is { } p) p.PlaybackSession.PlaybackRate = value;
+        }
+    }
 
     // Dragging the seek bar asks for far more jumps than a player can make: do one at a time, and then only the latest.
     private bool _seeking;
@@ -314,6 +464,7 @@ public sealed class VideoEngine : IDisposable
         get
         {
             if (!_opened) return _startAt;
+            if (_older is { } older) return older.Position.TotalSeconds;
             if (_nextSeek is { } next) return next;
             if (_seeking && Environment.TickCount64 - _seekStarted < 2000) return _seekTo;
             return _lastPosition = _player!.PlaybackSession.Position.TotalSeconds;
@@ -322,6 +473,7 @@ public sealed class VideoEngine : IDisposable
         {
             if (!_opened) { _startAt = value; return; }
             value = Math.Clamp(value, 0, Math.Max(0, DurationSeconds));
+            if (_older is { } older) { older.Position = TimeSpan.FromSeconds(value); return; }
             if (_seeking && Environment.TickCount64 - _seekStarted < 2000) { _nextSeek = value; return; }
             _seeking = true;
             _seekStarted = Environment.TickCount64;

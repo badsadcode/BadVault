@@ -75,8 +75,9 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 ### 🎬 Video player
 - **Watch next to your notes**: open a video from the Explorer, drop it on the window, or use *View → Video*. The panel docks
   left or right, or pops out into its own window. Click the picture to pause.
-- mp4, mov, mkv, webm, avi, wmv and mpg, up to 4K at 60 frames a second. What Windows can't play (often HEVC/H.265) says so, with a
-  button to open it in another program.
+- mp4, mov, mkv, webm, avi, wmv and mpg, up to 4K at 60 frames a second. HEVC (H.265, many phones) without Microsoft's
+  extension gets a second try with Windows' older player ("older player" next to the title: normal speed only, no subtitles
+  or sound tracks from inside the video). What neither can play says why, with a button to open it in another program.
 - Seek bar, volume and speed (0.5× to 2×). A video pauses the music and the other way round; hiding the panel pauses the video.
 - **Full screen**: `F`, a double-click or the ⛶ button. The controls fade away while it plays; `Esc` leaves.
 - **Pin** the popped-out panel to keep it above other programs, also while BadVault is minimized.

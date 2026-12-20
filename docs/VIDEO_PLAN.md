@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: slices 1 to 4 built (2026-12-20), slice 5 is next. Roadmap item 7 in `HANDOFF.md`.
+Status: slices 1 to 5 built (2026-12-21), slice 6 is next. Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -85,9 +85,15 @@ height times the size), so they look the same in the panel and full screen and m
 but "earlier" only for files. Formatting inside a video's own subtitles (italics) is lost; files keep italics when a whole
 line is italic.
 
-### 5. The videos Windows can't show
+### 5. The videos Windows can't show ✅
 - HEVC and others: try the WPF engine (no subtitles or sound tracks there).
 - If that fails too, the message and button from slice 1. *Size: S.*
+
+**Built as planned.** The older player's picture is a `DrawingImage` of a `VideoDrawing`, so it sits in the same place:
+subtitle files, the end card, full screen and the keys all work. On Tom's PC it plays HEVC: 720p, 4K, 10-bit, in mp4 and mkv.
+It doesn't turn phone videos by itself, so the rotation is read from the main player before handing over. Any speed but 1×
+made it fail with HEVC, so it plays at normal speed and says so. A small "older player" label says which one plays, its
+tooltip why. What can play HEVC this way depends on the PC: on one without any HEVC decoder it's the message and the button.
 
 ### 6. Video and notes (very BadVault)
 - **Time links**: one key puts `[12:34](talk.mp4#t=754)` in your note. Clicking it opens the video right there.

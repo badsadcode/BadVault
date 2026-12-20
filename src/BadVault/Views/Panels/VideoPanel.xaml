@@ -119,6 +119,10 @@
                             ToolTip="{Binding NextTitle}" ToolTipService.ShowOnDisabled="False"/>
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Previous}" Command="{Binding PreviousInFolderCommand}"
                             ToolTip="Previous video in this folder (P)"/>
+                    <Border DockPanel.Dock="Right" Margin="6,0,4,0" Padding="5,1" CornerRadius="4" Background="{DynamicResource Bg3}" VerticalAlignment="Center"
+                            ToolTip="{Binding OlderPlayerTip}" Visibility="{Binding IsOlderPlayer, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="older player" FontSize="10" Foreground="{DynamicResource TextDim}"/>
+                    </Border>
                     <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <controls:SeekSlider Margin="0,8,0,0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position}" IsUserSeeking="{Binding IsUserSeeking}"/>
