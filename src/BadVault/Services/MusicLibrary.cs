@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.IO.Enumeration;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -70,6 +71,7 @@ public sealed class MusicLibrary
     private readonly HashSet<string> _extensions;
     private readonly Func<string, SongTags?> _readTags;
     private volatile IReadOnlyList<Song> _songs;
+    private volatile HashSet<string> _leftAlone = new(Paths); // full paths, with a backslash at the end
 
     public MusicLibrary(string cacheFile, IEnumerable<string> extensions, Func<string, SongTags?> readTags)
     {
@@ -81,11 +83,16 @@ public sealed class MusicLibrary
 
     public int Count => _songs.Count;
 
+    /// <summary>Folders to pass over, with everything in them (see <see cref="LeftAlone"/>). From the next scan or <see cref="In"/> on.</summary>
+    public void LeaveAlone(IEnumerable<string> folders) => _leftAlone = folders.Select(LeftAlone.Root).ToHashSet(Paths);
+
+    private bool IsLeftAlone(string path) => _leftAlone.Any(f => path.StartsWith(f, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The songs we know in these folders, in library order: folder by folder, then by path.</summary>
     public List<Song> In(IReadOnlyList<string> folders)
     {
         var roots = folders.Select(Root).ToList();
-        return _songs.Select(s => (Song: s, Rank: Rank(s.Path, roots))).Where(x => x.Rank >= 0)
+        return _songs.Select(s => (Song: s, Rank: Rank(s.Path, roots))).Where(x => x.Rank >= 0 && !IsLeftAlone(x.Song.Path))
             .OrderBy(x => x.Rank).ThenBy(x => x.Song.Path, Paths).Select(x => x.Song).ToList();
     }
 
@@ -221,10 +228,16 @@ public sealed class MusicLibrary
             if (!dir.Exists) return null;
             var found = new List<FileInfo>();
             var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
-            foreach (var f in dir.EnumerateFiles("*", options))
+            var alone = _leftAlone;
+            if (IsLeftAlone(Root(folder))) return found;
+            var files = new FileSystemEnumerable<FileInfo>(dir.FullName, (ref FileSystemEntry e) => (FileInfo)e.ToFileSystemInfo(), options)
+            {
+                ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory && _extensions.Contains(Path.GetExtension(e.FileName).ToString()),
+                ShouldRecursePredicate = (ref FileSystemEntry e) => alone.Count == 0 || !alone.Contains(e.ToFullPath() + Path.DirectorySeparatorChar),
+            };
+            foreach (var f in files)
             {
                 cancel.ThrowIfCancellationRequested();
-                if (!_extensions.Contains(f.Extension)) continue;
                 if (!AtomicFile.IsTempFile(f.Name)) found.Add(f);
                 else if (TagWriter.IsLeftover(f)) try { f.Delete(); } catch { /* next time */ }
             }
@@ -239,11 +252,7 @@ public sealed class MusicLibrary
 
     // ------------------------------------------------------------------ folders
 
-    private static string Root(string folder)
-    {
-        try { folder = Path.GetFullPath(folder); } catch { /* as typed */ }
-        return folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-    }
+    private static string Root(string folder) => LeftAlone.Root(folder);
 
     private static int Rank(string path, List<string> roots) => roots.FindIndex(r => path.StartsWith(r, StringComparison.OrdinalIgnoreCase));
 

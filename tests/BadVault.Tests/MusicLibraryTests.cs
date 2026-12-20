@@ -47,6 +47,42 @@ public sealed class MusicLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Folders_that_are_left_alone_are_not_music()
+    {
+        Add("a.mp3"); Add("Game/intro.mp3"); Add("Game/assets/voice.mp3"); Add("Game 2/b.mp3"); Add("sub/game/c.mp3");
+        var lib = Library();
+        Scan(lib, Music);
+        _read.Clear();
+        lib.LeaveAlone([Path.Combine(Music, "GAME")]);
+        Assert.Equal(["T:a", "T:b", "T:c"], Titles(lib.In([Music]))); // at once, and not "Game 2"
+        var r = Scan(lib, Music);
+        Assert.Equal(["T:a", "T:b", "T:c"], Titles(r.Songs));
+        Assert.Empty(_read);
+
+        var later = Library();
+        later.LeaveAlone([Path.Combine(Music, "Game") + Path.DirectorySeparatorChar]);
+        Assert.False(Scan(later, Music).AnyChange);
+        later.LeaveAlone([]);
+        Assert.Equal(5, Scan(later, Music).Songs.Count);
+        later.LeaveAlone([Music]);
+        Assert.Empty(Scan(later, Music).Songs);
+    }
+
+    [Fact]
+    public void The_list_of_folders_to_leave_alone_stays_tidy()
+    {
+        string P(string p) => Path.Combine(Music, p.Replace('/', Path.DirectorySeparatorChar));
+        Assert.Equal([P("x"), P("Game")], LeftAlone.With([P("Game/a"), P("x"), P("game/b/c")], P("Game")));
+        Assert.Equal([P("Game")], LeftAlone.With([P("Game")], P("Game/a")));
+        Assert.Equal([P("Game"), P("Game 2")], LeftAlone.With([P("Game")], P("Game 2")));
+        Assert.True(LeftAlone.Covers([P("Game")], P("game")));
+        Assert.False(LeftAlone.Covers([P("Game")], P("Game.mp3")));
+        Assert.Equal([P("Game"), P("Game/assets")], LeftAlone.Above(P("Game/assets/v.mp3"), [Music]));
+        Assert.Empty(LeftAlone.Above(P("v.mp3"), [Music]));
+        Assert.Empty(LeftAlone.Above(Path.Combine(_dir, "other", "v.mp3"), [Music]));
+    }
+
+    [Fact]
     public void Only_new_and_changed_files_are_read_again()
     {
         Add("a.mp3"); string b = Add("b.mp3"); Add("c.mp3");

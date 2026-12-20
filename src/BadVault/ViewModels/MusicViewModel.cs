@@ -295,6 +295,7 @@ public sealed partial class MusicViewModel : ObservableObject
 
         // What we knew last time, right away; then see what changed once the window is up.
         _library = new MusicLibrary(Path.Combine(AppSettings.AppDataDir, "music.json"), AudioExtensions, ReadTags);
+        _library.LeaveAlone(settings.MusicLeftAlone);
         CatchUpWithMoves();
         _tracks.ReplaceAll(_library.In(settings.MusicFolders).Select(ToTrack));
         RestoreSession();
@@ -546,7 +547,38 @@ public sealed partial class MusicViewModel : ObservableObject
     public Task AddFolderAsync(string folder)
     {
         if (!_settings.MusicFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _settings.MusicFolders.Add(folder);
+        // Adding it says clearly that it is music after all.
+        _settings.MusicLeftAlone = _settings.MusicLeftAlone.Where(f => !LeftAlone.Covers([f], folder)).ToList();
+        _library.LeaveAlone(_settings.MusicLeftAlone);
         return ScanAsync(ScanReason.AddedFolder);
+    }
+
+    /// <summary>The folders this song is in, and how many songs each has: the menu offers to leave one alone.</summary>
+    public IReadOnlyList<(string Folder, string Name, int Songs)> FoldersOf(TrackViewModel track)
+    {
+        var above = LeftAlone.Above(track.Path, _settings.MusicFolders);
+        if (above.Count == 0) return [];
+        string top = LeftAlone.Root(Path.GetDirectoryName(above[0])!);
+        return above.Select(f => (f, f[top.Length..], Tracks.Count(t => LeftAlone.Covers([f], t.Path)))).ToList();
+    }
+
+    /// <summary>This folder isn't music (a game, a project): its songs leave the list, and the organizer won't touch them.</summary>
+    public void LeaveAlone(string folder)
+    {
+        if (IsWriting) { Notify?.Invoke(StillBusy); return; }
+        int before = Tracks.Count;
+        _settings.MusicLeftAlone = LeftAlone.With(_settings.MusicLeftAlone, folder);
+        _settings.Save();
+        LeftAloneChanged();
+        Notify?.Invoke($"“{Path.GetFileName(folder)}” is left alone: {Songs(before - Tracks.Count)} fewer in the list. Settings → Music undoes that");
+    }
+
+    /// <summary>The list of folders to leave alone was changed.</summary>
+    public void LeftAloneChanged()
+    {
+        _library.LeaveAlone(_settings.MusicLeftAlone);
+        if (!IsWriting) ShowLibrary(_library.In(_settings.MusicFolders)); // right away; a scan finds what wasn't known before
+        _ = ScanAsync(ScanReason.Start);
     }
 
     /// <summary>Scan in the background and show what changed. A new scan replaces one that is still running.</summary>
@@ -823,7 +855,7 @@ public sealed partial class MusicViewModel : ObservableObject
     {
         if (IsWriting) { Notify?.Invoke(StillBusy); return; }
         if (tracks.Count == 0) { Notify?.Invoke("There are no songs to organize"); return; }
-        var organizer = new OrganizeViewModel(tracks.Select(t => new SongToMove(t.Path, t.Tags, t.Date)).ToList(), _settings.MusicFolders, _settings.OrganizePattern, _settings.OrganizeNumber);
+        var organizer = new OrganizeViewModel(tracks.Select(t => new SongToMove(t.Path, t.Tags, t.Date)).ToList(), _settings.MusicFolders, _settings.OrganizePattern, _settings.OrganizeNumber, _settings.MusicLeftAlone);
         if (!BadVault.Views.OrganizeWindow.Ask(organizer) || organizer.Plan is not { } plan) return;
         _settings.OrganizePattern = organizer.Pattern;
         _settings.OrganizeNumber = organizer.Number;

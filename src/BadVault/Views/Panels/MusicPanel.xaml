@@ -275,6 +275,8 @@
                     <MenuItem Header="Edit tags…" Tag="{x:Static bv:Icons.TagEdit}" InputGestureText="F2" Click="OnEditTags"/>
                     <MenuItem Header="Organize files…" Tag="{x:Static bv:Icons.Organize}" Click="OnOrganize"/>
                     <MenuItem Header="Show in folder" Tag="{x:Static bv:Icons.Reveal}" Click="OnShowInFolder"/>
+                    <MenuItem x:Name="LeaveAloneMenu" Header="Leave a folder alone" Tag="{x:Static bv:Icons.Folder}"
+                              ToolTip="For a game or a project in your music folder: its sounds aren't songs, and moving them would break it"/>
                 </ContextMenu>
             </ListBox.ContextMenu>
         </ListBox>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -5,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using BadVault.Controls;
 using BadVault.Services;
+using Microsoft.Win32;
 
 namespace BadVault.Views;
 
@@ -13,6 +15,7 @@ public partial class SettingsWindow : Window
 {
     private readonly AppSettings _target;
     private readonly AppSettings _draft;
+    private readonly ObservableCollection<string> _leftAlone;
 
     public SettingsWindow(AppSettings settings)
     {
@@ -23,8 +26,9 @@ public partial class SettingsWindow : Window
         LoadAppearance();
         Sections.ItemsSource = new Section[]
         {
-            new("Appearance", Icons.Theme), new("Editor", Icons.Edit), new("Files", Icons.Save), new("Notes", Icons.Note),
+            new("Appearance", Icons.Theme), new("Editor", Icons.Edit), new("Files", Icons.Save), new("Notes", Icons.Note), new("Music", Icons.Music),
         };
+        LeftAloneList.ItemsSource = _leftAlone = new(_draft.MusicLeftAlone);
         Sections.SelectedIndex = 0;
         // Theme changes preview live; anything but Save puts the old look back.
         Closed += (_, _) =>
@@ -227,8 +231,25 @@ public partial class SettingsWindow : Window
         RefreshAccents();
     }
 
+    // ------------------------------------------------------------------ music
+
+    private void OnAddLeftAlone(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Choose a folder to leave alone", InitialDirectory = _target.MusicFolders.FirstOrDefault() };
+        if (dlg.ShowDialog(this) != true) return;
+        var now = LeftAlone.With(_leftAlone.ToList(), dlg.FolderName);
+        _leftAlone.Clear();
+        foreach (var f in now) _leftAlone.Add(f);
+    }
+
+    private void OnRemoveLeftAlone(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is string folder) _leftAlone.Remove(folder);
+    }
+
     private void OnSave(object sender, RoutedEventArgs e)
     {
+        _draft.MusicLeftAlone = _leftAlone.ToList();
         foreach (var prop in typeof(AppSettings).GetProperties().Where(p => p.CanWrite))
             prop.SetValue(_target, prop.GetValue(_draft));
         DialogResult = true;

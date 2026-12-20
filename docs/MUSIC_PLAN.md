@@ -191,6 +191,12 @@ can reverse) and updates playlists and the library cache. *Size: M.* Last on pur
 - Measured: a preview of Tom's 9,516 songs takes 0.6 s the first time and 0.1 s after that. Most of them share their
   title with another one (6,900 get a number). Killed 60 times while moving: nothing lost, everything undone.
 
+### Afterwards
+
+- **Folders to leave alone** (2026-12-20): `Services/LeftAlone.cs`. Tom's music folder has a whole game in it, and organizing
+  everything would have taken it apart. The library doesn't go into these folders; `MovePlanner` refuses to move anything
+  in or out. Anything new that walks through the music folders must respect them.
+
 ## Questions for Tom
 
 1. **Formats:** decided (2026-12-20): yes. `Services/Audio/OggAudio.cs` plays Vorbis (NVorbis) and Opus (Concentus), and

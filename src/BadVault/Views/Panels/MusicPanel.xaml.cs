@@ -129,6 +129,16 @@ public partial class MusicPanel : PanelBase
             item.Click += (_, _) => music.Playlists.Add(list, InListOrder());
             AddToPlaylistMenu.Items.Add(item);
         }
+
+        LeaveAloneMenu.Items.Clear();
+        var folders = TrackList.SelectedItem is TrackViewModel t ? music.FoldersOf(t) : [];
+        LeaveAloneMenu.Visibility = folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (folder, name, songs) in folders)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = name }, InputGestureText = songs == 1 ? "1 song" : $"{songs:N0} songs" };
+            item.Click += (_, _) => music.LeaveAlone(folder);
+            LeaveAloneMenu.Items.Add(item);
+        }
     }
 
     /// <summary>The selected songs from top to bottom, not in the order they were clicked.</summary>

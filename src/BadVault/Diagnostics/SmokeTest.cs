@@ -552,6 +552,22 @@ public static class SmokeTest
             Check(File.ReadAllBytes(one).SequenceEqual(silence) && File.Exists(two) && Directory.GetFileSystemEntries(tagFolder).Length == 2 && !music.CanUndoMoves, "undo puts the files back and removes the folder it made");
             Check(tagged[0].Path == one && tagged[0].Rating == 4 && lists.SongsOf(movingMix).SequenceEqual(tagged), "and everything that refers to them");
             lists.DeleteNow(movingMix);
+
+            Step("folders left alone");
+            string game = Path.Combine(tagFolder, "A game"), voice = Path.Combine(game, "assets", "voice.mp3");
+            Directory.CreateDirectory(Path.GetDirectoryName(voice)!);
+            File.WriteAllBytes(voice, silence);
+            await music.Rescan();
+            var voiceTrack = music.Tracks.FirstOrDefault(t => t.Path == voice);
+            Check(voiceTrack is not null && music.FoldersOf(voiceTrack).Select(f => (f.Name, f.Songs)).SequenceEqual([("A game", 1), (Path.Combine("A game", "assets"), 1)]), "a song's menu offers its folders");
+            music.LeaveAlone(game);
+            Check(!music.Tracks.Contains(voiceTrack!) && music.Tracks.Contains(tagged[0]), "a folder that is left alone disappears from the list at once");
+            await music.Rescan();
+            Check(music.Tracks.All(t => t.Path != voice) && File.Exists(voice), "a scan doesn't bring it back, and its files are still there");
+            vm.Settings.MusicLeftAlone.Clear();
+            music.LeftAloneChanged();
+            await music.Rescan();
+            Check(music.Tracks.Any(t => t.Path == voice), "and it can be music again");
         }
         finally
         {
@@ -824,6 +840,10 @@ public static class SmokeTest
         await Settle(200);
         Check(rows().Contains("Open notes in") && !rows().Contains("Tab size"), "a section shows only its own settings");
         Shot(settings, "18b-settings-notes");
+        settings.Sections.SelectedIndex = 4;
+        await Settle(200);
+        Check(rows() is ["Folders to leave alone"], "the Music section is there");
+        Shot(settings, "18c-settings-music");
         settings.Close();
         await Settle(300);
 

@@ -24,6 +24,7 @@
     <Compile Include="..\..\src\BadVault\Services\Audio\Equalizer.cs" Link="Linked\Equalizer.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\Loudness.cs" Link="Linked\Loudness.cs" />
     <Compile Include="..\..\src\BadVault\Services\LoudnessLibrary.cs" Link="Linked\LoudnessLibrary.cs" />
+    <Compile Include="..\..\src\BadVault\Services\LeftAlone.cs" Link="Linked\LeftAlone.cs" />
     <Compile Include="..\..\src\BadVault\Services\MusicLibrary.cs" Link="Linked\MusicLibrary.cs" />
     <Compile Include="..\..\src\BadVault\Services\SongArranger.cs" Link="Linked\SongArranger.cs" />
     <Compile Include="..\..\src\BadVault\Services\SongStats.cs" Link="Linked\SongStats.cs" />

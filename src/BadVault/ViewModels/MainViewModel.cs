@@ -1206,8 +1206,10 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenSettings()
     {
+        var leftAlone = Settings.MusicLeftAlone;
         if (Dialogs.ShowSettings(Settings))
         {
+            if (!Settings.MusicLeftAlone.SequenceEqual(leftAlone)) Music.LeftAloneChanged();
             foreach (var d in Documents) d.Host?.ApplySettings();
             ApplyHistorySettings();
             Settings.Save();

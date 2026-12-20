@@ -63,10 +63,10 @@ public sealed partial class OrganizeViewModel : ObservableObject
     public bool ShowMoves { get => View == OrganizeView.Moves; set { if (value) View = OrganizeView.Moves; } }
     public bool ShowProblems { get => View == OrganizeView.Problems; set { if (value) View = OrganizeView.Problems; } }
 
-    public OrganizeViewModel(IReadOnlyList<SongToMove> songs, IEnumerable<string> musicFolders, string pattern, bool number)
+    public OrganizeViewModel(IReadOnlyList<SongToMove> songs, IEnumerable<string> musicFolders, string pattern, bool number, IEnumerable<string>? leftAlone = null)
     {
         _songs = songs;
-        _planner = new MovePlanner(musicFolders, MusicViewModel.AudioExtensions);
+        _planner = new MovePlanner(musicFolders, MusicViewModel.AudioExtensions, leftAlone);
         _pattern = pattern;
         _number = number;
         Replan(wait: 0);

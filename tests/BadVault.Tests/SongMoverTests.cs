@@ -188,6 +188,15 @@ public sealed class SongMoverTests : IDisposable
         Assert.Equal("a (2).mp3", Show(Plan("{title}", true, Song("a.mp3", ""), Song("b.mp3", "a"))[1]));
     }
 
+    [Fact]
+    public void Nothing_moves_in_or_out_of_a_folder_that_is_left_alone()
+    {
+        var songs = new[] { Song("Game/voice.mp3", "Voice", "X"), Song("a.mp3", "Rain", "game"), Song("b.mp3", "Sun", "Saltpine") };
+        var plan = new MovePlanner([Music], Audio, [At("Game")]).Plan(songs, Pattern("{artist}/{title}"), true);
+        Assert.Equal(["In a folder you leave alone", "It would go into a folder you leave alone", ""], plan.Select(m => m.Note));
+        Assert.Equal([MoveState.Blocked, MoveState.Blocked, MoveState.Moves], plan.Select(m => m.State));
+    }
+
     // ------------------------------------------------------------------ moving and undo
 
     [Fact]

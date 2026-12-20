@@ -13,9 +13,10 @@ public sealed record PlannedMove(string From, string To, string Root, MoveState 
 /// <summary>
 /// Works out where songs would go with a pattern. It only looks: nothing on the disk changes. No two songs get the same
 /// name, nor a name that another file has, unless that file is a song that moves away itself.
+/// Nothing moves in or out of a folder that is left alone.
 /// Remembers what it saw in the folders, so planning again while the user types is quick. Use from one thread at a time.
 /// </summary>
-public sealed class MovePlanner(IEnumerable<string> musicFolders, IEnumerable<string> audioExtensions)
+public sealed class MovePlanner(IEnumerable<string> musicFolders, IEnumerable<string> audioExtensions, IEnumerable<string>? leftAlone = null)
 {
     private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
     private static readonly string[] BesideExtensions = [".lrc", ".txt", ".jpg", ".jpeg", ".png", ".webp"];
@@ -25,6 +26,7 @@ public sealed class MovePlanner(IEnumerable<string> musicFolders, IEnumerable<st
 
     private readonly List<string> _roots = musicFolders.Select(f => Path.GetFullPath(f).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar)
         .OrderByDescending(r => r.Length).ToList();
+    private readonly List<string> _leftAlone = (leftAlone ?? []).ToList();
     private readonly HashSet<string> _audio = new(audioExtensions, Names);
     private readonly Dictionary<string, Listing> _seen = new(Names);
 
@@ -49,6 +51,7 @@ public sealed class MovePlanner(IEnumerable<string> musicFolders, IEnumerable<st
             drafts.Add(d);
             string folder = Path.GetDirectoryName(song.Path)!;
             if (d.Root.Length == 0) d.Problem = "Not in one of your music folders";
+            else if (LeftAlone.Covers(_leftAlone, song.Path)) d.Problem = "In a folder you leave alone";
             else if (!See(folder).Files.Contains(Path.GetFileName(song.Path))) d.Problem = "The file is gone";
             else if (pattern.Fill(song, folder.Length < d.Root.Length ? "" : folder[d.Root.Length..], out string missing) is not { } names) d.Problem = $"It has no {missing}";
             else Want(d, names, spelling);
@@ -81,7 +84,8 @@ public sealed class MovePlanner(IEnumerable<string> musicFolders, IEnumerable<st
         }
         string file = names[^1] + Path.GetExtension(d.Song.Path);
         d.Wanted = Path.Combine(folder, file);
-        if (d.Wanted.Length > LongestPath) d.Problem = "The new path would be too long";
+        if (LeftAlone.Covers(_leftAlone, d.Wanted)) d.Problem = "It would go into a folder you leave alone";
+        else if (d.Wanted.Length > LongestPath) d.Problem = "The new path would be too long";
         else if (See(folder).Folders.ContainsKey(file)) d.Problem = "There's a folder with that name";
     }
 

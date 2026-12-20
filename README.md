@@ -97,6 +97,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Organizer**: renames and moves songs by a pattern like `{albumartist}/{album}/{track:00} {title}`. A live preview shows
   every old and new name, and what can't move and why; nothing happens until you press the button. Files are never
   overwritten, ratings and playlists follow along, and *Music → Undo organizing* puts everything back.
+- **Folders to leave alone**: a game or a project inside your music folder? Right-click one of its sounds → *Leave a folder
+  alone*. They disappear from the list, and the organizer never touches them. *Settings → Music* has the list.
 - **Up next**: right-click songs for *Play next* or *Add to up next* (or press `Q`). The *Up next* view reorders by
   drag or `Alt+↑/↓`, removes with `Delete`, and survives a restart. Queued songs are a detour: the list then carries
   on where it was.
@@ -126,7 +128,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   the toolbar) if the tab is in Write. There `Esc` first closes the find bar or a menu, then leaves Focus.
 - Collapsible left side (`Ctrl+B`) and right side (`Ctrl+Shift+B`).
 - Custom dark chrome, Windows 11 rounded corners, per-monitor DPI.
-- **Settings** (`Ctrl+,`): four sections, a line explaining each setting, and a search box (`Ctrl+F`).
+- **Settings** (`Ctrl+,`): five sections, a line explaining each setting, and a search box (`Ctrl+F`).
 - **Themes**: Night, Daylight, Ember, Frost, Moss and High Contrast, switched live (View → Theme, the palette, or Settings),
   plus any accent colour. One theme file colours the UI, the code editor and the Markdown preview together.
   Custom themes are `.json` files in `%AppData%\BadVault\themes`; start with `"base": "Night"` and list only

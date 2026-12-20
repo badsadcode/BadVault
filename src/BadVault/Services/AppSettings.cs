@@ -76,6 +76,8 @@ public sealed class AppSettings
 
     // Music
     public List<string> MusicFolders { get; set; } = new();
+    /// <summary>Folders in there that aren't music, like a game with its sounds.</summary>
+    public List<string> MusicLeftAlone { get; set; } = new();
     public double Volume { get; set; } = 0.6;
     public bool Shuffle { get; set; }
     public string RepeatMode { get; set; } = "All";

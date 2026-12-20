@@ -249,6 +249,34 @@
                                        Text="Templates can use {{title}}, {{date}}, {{time}}, {{datetime}} and {{weekday}}."/>
                         </StackPanel>
 
+                        <StackPanel Tag="Music">
+                            <TextBlock Text="Music" FontSize="20" FontWeight="SemiBold"/>
+                            <TextBlock Text="What counts as your music. Everything else is in the Music panel itself." Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <c:SettingRow Header="Folders to leave alone" Hint="A game or a project inside a music folder. BadVault doesn't list its sounds and never moves them." Keywords="ignore exclude skip organizer library">
+                                        <Button Content="Add…" Click="OnAddLeftAlone"/>
+                                    </c:SettingRow>
+                                    <ItemsControl x:Name="LeftAloneList" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,5,12,5">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Close}" Click="OnRemoveLeftAlone"
+                                                                ToolTip="It is music after all" AutomationProperties.Name="{Binding StringFormat=Stop leaving {0} alone}"/>
+                                                        <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Folder}" Foreground="{DynamicResource TextDim}" Margin="0,0,10,0"/>
+                                                        <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource Note}" Tag="note"
+                                       Text="In the Music panel you can also right-click a song and choose Leave a folder alone."/>
+                        </StackPanel>
+
                         <TextBlock x:Name="NothingFound" Style="{StaticResource Note}" Visibility="Collapsed"/>
                     </StackPanel>
                 </ScrollViewer>
