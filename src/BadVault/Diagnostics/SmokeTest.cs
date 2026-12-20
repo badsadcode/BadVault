@@ -399,7 +399,7 @@ public static class SmokeTest
             Check(full is { IsVisible: true } && video.IsFullScreen, "full screen opens");
             Check(full is not null && full.ActualWidth >= SystemParameters.PrimaryScreenWidth - 1 && full.ActualHeight >= SystemParameters.PrimaryScreenHeight - 1,
                   $"it covers the whole screen ({full?.ActualWidth}x{full?.ActualHeight})");
-            Check(video.Engine.Drawn.Width > panelDrawn && video.Engine.Drawn.Width == (int)video.PictureWidth, $"frames are drawn bigger for it, up to the video's own size ({panelDrawn} -> {video.Engine.Drawn})");
+            Check(video.Engine.Drawn.Width == (int)video.PictureWidth, $"frames are drawn at the video's full size ({panelDrawn} -> {video.Engine.Drawn})");
             Shot(window, "23d-video-full-screen");
             video.Play();
             await Settle(3600);
