@@ -87,6 +87,10 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Next in this folder** (by name, "Part 2" before "Part 10") with ⏮ ⏭, and a card at the end of each video.
 - **Recently watched** fills the space under the controls, with how much is left.
 - The **media keys** and Windows' volume overlay follow whatever played last, music or video.
+- **Subtitles**: a `.srt`, `.vtt` or `.ass` file next to the video (`talk.srt`, `talk.pl.srt`) shows by itself; the ones inside
+  the video, or any file you choose or drop on the panel, from the CC button. Old files in Windows-1250 and friends read right.
+  `C` on/off, `G` `H` a tenth of a second earlier or later, five sizes.
+- **Sound tracks**: pick one from the CC button, or `A` for the next.
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.

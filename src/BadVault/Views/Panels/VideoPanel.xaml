@@ -71,9 +71,10 @@
 
         <controls:ScreenAndControls Grid.Row="1" Visibility="{Binding HasVideo, Converter={StaticResource BoolToVis}}">
             <Grid x:Name="ScreenArea" Visibility="{Binding AreControlsShown, Converter={StaticResource BoolToVis}}" MouseLeftButtonDown="OnScreenClick" Cursor="Hand"
-                  ToolTip="Click: play or pause. Double-click: full screen. Then the keys are the video's: space, ← →, ↑ ↓, F, &lt; &gt;, , ."
+                  ToolTip="Click: play or pause. Double-click: full screen. Then the keys are the video's: space, ← →, ↑ ↓, F, C, &lt; &gt;, , ."
                   ToolTipService.InitialShowDelay="1500">
-                <controls:VideoScreen x:Name="Screen" Picture="{Binding Picture}" PictureWidth="{Binding PictureWidth}" PictureHeight="{Binding PictureHeight}"/>
+                <controls:VideoScreen x:Name="Screen" Picture="{Binding Picture}" PictureWidth="{Binding PictureWidth}" PictureHeight="{Binding PictureHeight}"
+                                      Subtitle="{Binding SubtitleText}" SubtitleItalic="{Binding SubtitleItalic}" SubtitleSize="{Binding SubtitleSize}"/>
                 <Grid Width="52" Height="52" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                       Visibility="{Binding IsPausedShown, Converter={StaticResource BoolToVis}}">
                     <Ellipse Fill="#99000000"/>
@@ -142,6 +143,17 @@
                                 <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsSpeedChanged}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button x:Name="SubtitleButton" Content="{x:Static bv:Icons.Subtitles}" ToolTip="Subtitles and sound tracks (C turns subtitles on and off)" Click="OnSubtitleButton">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSubtitles}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                                         </DataTrigger>
                                     </Style.Triggers>

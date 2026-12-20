@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: slices 1 to 3 built (2026-12-20), slice 4 is next. Roadmap item 7 in `HANDOFF.md`.
+Status: slices 1 to 4 built (2026-12-20), slice 5 is next. Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -72,9 +72,18 @@ otherwise it would be minimized along with it.
 again*; nothing plays by itself. Renaming or deleting in the Explorer takes the places along. Recently watched lives under
 the controls and gives way to a tall picture.
 
-### 4. Subtitles and sound tracks
+### 4. Subtitles and sound tracks ✅
 - Subtitles inside the file, `.srt` next to it, or any you choose; size and a little delay to correct them.
 - Choose the sound track. *Size: M.*
+
+**Built as planned, plus:** BadVault draws the subtitles itself (white on a dark box per line, a twentieth of the picture's
+height times the size), so they look the same in the panel and full screen and move up while full screen's controls show.
+*Auto* (the start) shows files next to the video but not tracks inside it, which may be anything; `C` switches to *On* or
+*Off* and that stays. A subtitle file dropped on the panel goes with the open video. Delay is per video and starts at 0.
+
+**Windows hands over the subtitles inside a video one line at a time, just as each is due.** So "later" works for every kind,
+but "earlier" only for files. Formatting inside a video's own subtitles (italics) is lost; files keep italics when a whole
+line is italic.
 
 ### 5. The videos Windows can't show
 - HEVC and others: try the WPF engine (no subtitles or sound tracks there).

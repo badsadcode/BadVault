@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -54,6 +55,15 @@ public sealed partial class VideoViewModel : ObservableObject
     /// <summary>A word on the picture after a key ("Volume 60%"); null when gone.</summary>
     [ObservableProperty] private string? _hint;
 
+    /// <summary>The subtitles shown now; null is off.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSubtitles))]
+    private SubtitleChoice? _subtitle;
+
+    /// <summary>The line to show this very moment, or null.</summary>
+    [ObservableProperty] private string? _subtitleText;
+    [ObservableProperty] private bool _subtitleItalic;
+
     [ObservableProperty] private double _duration;
     [ObservableProperty] private bool _isUserSeeking;
     private double _position;
@@ -81,6 +91,24 @@ public sealed partial class VideoViewModel : ObservableObject
     /// <summary>There is nothing to see: a file with only sound.</summary>
     public bool IsSoundOnly { get; private set; }
 
+    public bool HasSubtitles => Subtitle is not null;
+    /// <summary>What can be shown for this video: tracks inside it, files next to it, one chosen by hand.</summary>
+    public IReadOnlyList<SubtitleChoice> SubtitleChoices { get; private set; } = [];
+    public IReadOnlyList<VideoEngine.Track> SoundTracks => Engine.SoundTracks;
+
+    /// <summary>Seconds the subtitles come later (or earlier, when negative). Back to 0 with every video.</summary>
+    public double SubtitleDelay { get; private set; }
+
+    public double SubtitleSize
+    {
+        get => _settings.SubtitleSize;
+        set { _settings.SubtitleSize = Math.Clamp(value, 0.5, 3); OnPropertyChanged(); }
+    }
+
+    private List<SubtitleCue> _cues = new();
+    private string? _chosenFile; // picked by hand for this video
+    private readonly DispatcherTimer _subtitleClock;
+
     public event Action<string>? Notify;
     /// <summary>The panel should be on screen now.</summary>
     public event Action? ShowRequested;
@@ -106,6 +134,9 @@ public sealed partial class VideoViewModel : ObservableObject
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); _memory.Save(); };
         Recent.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRecent));
+        _subtitleClock = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
+        _subtitleClock.Tick += (_, _) => ShowSubtitleLine();
+        Engine.CueArrived += OnCueArrived;
         RefreshRecent();
     }
 
@@ -133,8 +164,12 @@ public sealed partial class VideoViewModel : ObservableObject
     {
         path = Path.GetFullPath(path);
         Remember();
+        if (!path.Equals(FilePath, StringComparison.OrdinalIgnoreCase)) _chosenFile = null;
         _settings.LastVideo = path;
         HasEnded = false;
+        ChooseSubtitle(null, quietly: true);
+        SubtitleChoices = [];
+        SubtitleDelay = 0;
         FindNeighbours(path);
         Problem = null;
         IsPlaying = false;
@@ -153,6 +188,9 @@ public sealed partial class VideoViewModel : ObservableObject
         IsSoundOnly = !Engine.HasPicture;
         NotifyPicture();
         Remember(); // it counts as watched from now on
+        FindSubtitles();
+        OnPropertyChanged(nameof(SoundTracks));
+        OnPropertyChanged(nameof(SoundTrack));
     }
 
     /// <summary>Put the video away: it isn't there next time BadVault starts either.</summary>
@@ -161,6 +199,8 @@ public sealed partial class VideoViewModel : ObservableObject
     {
         Remember();
         _settings.LastVideo = null;
+        ChooseSubtitle(null, quietly: true);
+        SubtitleChoices = [];
         Engine.Close();
         IsPlaying = false;
         Problem = null;
@@ -248,11 +288,13 @@ public sealed partial class VideoViewModel : ObservableObject
         VideoEngine.KeepScreenOn(value);
         _stoppedTicks = 0;
         if (value) _timer.Start(); else _timer.Stop();
+        RunSubtitleClock();
     }
 
     private void Tick()
     {
         if (!IsUserSeeking) SetPosition(Engine.PositionSeconds);
+        ShowSubtitleLine();
         if (IsPlaying && ++_ticksSinceNote >= 50) Remember(); // every 10 s, in case BadVault doesn't get to close properly
         // A moment of patience: right after Play, Windows still says "paused".
         _stoppedTicks = Engine.StoppedByItself ? _stoppedTicks + 1 : 0;
@@ -268,6 +310,7 @@ public sealed partial class VideoViewModel : ObservableObject
             if (!SetProperty(ref _position, value) || _updatingFromTimer) return;
             Engine.PositionSeconds = value;
             HasEnded = false;
+            ShowSubtitleLine();
         }
     }
 
@@ -350,7 +393,7 @@ public sealed partial class VideoViewModel : ObservableObject
         IsPlaying = false;
         Engine.StepFrame(forward);
         var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-        later.Tick += (_, _) => { later.Stop(); SetPosition(Engine.PositionSeconds); };
+        later.Tick += (_, _) => { later.Stop(); SetPosition(Engine.PositionSeconds); ShowSubtitleLine(); };
         later.Start();
     }
 
@@ -465,6 +508,169 @@ public sealed partial class VideoViewModel : ObservableObject
         Flash("It's gone from the folder");
     }
 
+    // ------------------------------------------------------------------ subtitles and sound
+
+    private void FindSubtitles()
+    {
+        if (FilePath is not { } path) return;
+        string[] files = [];
+        try { files = Directory.GetFiles(Path.GetDirectoryName(path)!); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        string language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        var nextTo = Subtitles.NextTo(path, files, language);
+        if (_chosenFile is { } chosen && !nextTo.Contains(chosen, StringComparer.OrdinalIgnoreCase)) nextTo.Insert(0, chosen);
+        var inside = Engine.SubtitleTracks.OrderBy(t => t.Language == language ? 0 : 1).ThenBy(t => t.Index);
+        SubtitleChoices = nextTo.Select(f => new SubtitleChoice(Path.GetFileName(f), File: f))
+            .Concat(inside.Select(t => new SubtitleChoice(t.Name, Track: t.Index)))
+            .ToList();
+        OnPropertyChanged(nameof(SubtitleChoices));
+
+        // Auto: a file next to the video says "these are for it"; tracks inside may be anything, so only when asked for.
+        var pick = _settings.Subtitles switch
+        {
+            "Off" => null,
+            "On" => SubtitleChoices.FirstOrDefault(),
+            _ => SubtitleChoices.FirstOrDefault(c => c.File is not null),
+        };
+        if (_chosenFile is { } own) pick = SubtitleChoices.FirstOrDefault(c => c.File == own) ?? pick;
+        ChooseSubtitle(pick, quietly: true);
+    }
+
+    /// <summary>Show these subtitles; null for none.</summary>
+    public void ChooseSubtitle(SubtitleChoice? choice, bool quietly = false)
+    {
+        Engine.ShowSubtitleTrack(-1);
+        _cues = new();
+        if (choice?.File is { } file)
+        {
+            try { _cues = Subtitles.Load(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Notify?.Invoke($"Can't read {Path.GetFileName(file)}: {ex.Message}");
+                choice = null;
+            }
+            if (choice is not null && _cues.Count == 0)
+            {
+                Notify?.Invoke($"No subtitles found in {Path.GetFileName(file)}");
+                choice = null;
+            }
+        }
+        else if (choice is not null) Engine.ShowSubtitleTrack(choice.Track);
+        Subtitle = choice;
+        RunSubtitleClock();
+        ShowSubtitleLine();
+        if (!quietly) Flash(choice is null ? "Subtitles off" : "Subtitles: " + choice.Name, 2);
+    }
+
+    /// <summary>A choice from the menu: also what new videos get from now on.</summary>
+    [RelayCommand]
+    private void PickSubtitle(SubtitleChoice? choice)
+    {
+        _settings.Subtitles = choice is null ? "Off" : choice.File is not null && _settings.Subtitles == "Auto" ? "Auto" : "On";
+        ChooseSubtitle(choice);
+    }
+
+    /// <summary>C: subtitles on or off.</summary>
+    [RelayCommand]
+    public void ToggleSubtitles()
+    {
+        if (Subtitle is not null) { PickSubtitle(null); return; }
+        if (SubtitleChoices.FirstOrDefault() is not { } first) { Flash("No subtitles for this video. Choose a file from the CC menu", 2.5); return; }
+        _settings.Subtitles = "On";
+        ChooseSubtitle(first);
+    }
+
+    [RelayCommand]
+    private void ChooseSubtitleFile()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Subtitles for " + Title,
+            Filter = "Subtitles|" + string.Join(';', Subtitles.Extensions.Select(e => "*" + e)) + "|All files|*.*",
+        };
+        if (FilePath is { } f && Path.GetDirectoryName(f) is { } folder && Directory.Exists(folder)) dlg.InitialDirectory = folder;
+        if (dlg.ShowDialog() != true) return;
+        UseSubtitleFile(dlg.FileName);
+    }
+
+    /// <summary>A subtitle file for this video, chosen by hand or dropped on it.</summary>
+    public void UseSubtitleFile(string file)
+    {
+        if (!AreControlsShown) return;
+        _chosenFile = Path.GetFullPath(file);
+        FindSubtitles();
+        _settings.Subtitles = _settings.Subtitles == "Off" ? "Auto" : _settings.Subtitles;
+        ChooseSubtitle(SubtitleChoices.FirstOrDefault(c => c.File == _chosenFile));
+    }
+
+    /// <summary>G and H: a tenth of a second earlier or later. Earlier only works well with subtitle files: Windows hands
+    /// over the lines inside a video just as they are due.</summary>
+    public void ShiftSubtitles(double seconds)
+    {
+        if (Subtitle is null) { Flash("Subtitles are off"); return; }
+        SubtitleDelay = Math.Round(SubtitleDelay + seconds, 1);
+        OnPropertyChanged(nameof(SubtitleDelay));
+        ShowSubtitleLine();
+        Flash(DelayText, 1.5);
+    }
+
+    public string DelayText => SubtitleDelay switch
+    {
+        0 => "Subtitles on time",
+        > 0 => $"Subtitles {SubtitleDelay:0.0} s later",
+        _ => $"Subtitles {-SubtitleDelay:0.0} s earlier",
+    };
+
+    [RelayCommand]
+    private void ResetSubtitleDelay()
+    {
+        SubtitleDelay = 0;
+        OnPropertyChanged(nameof(SubtitleDelay));
+        ShowSubtitleLine();
+        Flash(DelayText);
+    }
+
+    private void OnCueArrived(SubtitleCue cue)
+    {
+        if (Subtitle is not { File: null }) return;
+        int at = _cues.FindIndex(c => c.Start > cue.Start);
+        if (_cues.Any(c => c.Start == cue.Start && c.Text == cue.Text)) return;
+        _cues.Insert(at < 0 ? _cues.Count : at, cue);
+        ShowSubtitleLine();
+    }
+
+    private void RunSubtitleClock()
+    {
+        if (IsPlaying && Subtitle is not null) _subtitleClock.Start(); else _subtitleClock.Stop();
+    }
+
+    private void ShowSubtitleLine()
+    {
+        var cue = Subtitle is null ? null : Subtitles.At(_cues, Engine.PositionSeconds - SubtitleDelay);
+        SubtitleText = cue?.Text;
+        SubtitleItalic = cue?.Italic ?? false;
+    }
+
+    /// <summary>Which sound track plays.</summary>
+    public int SoundTrack
+    {
+        get => Engine.SoundTrack;
+        set
+        {
+            if (value == Engine.SoundTrack) return;
+            Engine.SoundTrack = value;
+            OnPropertyChanged();
+            if (SoundTracks.FirstOrDefault(t => t.Index == value) is { } t) Flash("Sound: " + t.Name, 2);
+        }
+    }
+
+    /// <summary>The next sound track (A).</summary>
+    public void NextSoundTrack()
+    {
+        if (SoundTracks.Count < 2) { Flash("This video has one sound track"); return; }
+        SoundTrack = (SoundTrack + 1) % SoundTracks.Count;
+    }
+
     [RelayCommand]
     private void WatchAgain()
     {
@@ -473,7 +679,7 @@ public sealed partial class VideoViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen, N/P next/previous in the folder,
+    /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen, N/P next/previous in the folder, C subtitles, G/H subtitles earlier/later, A sound track,
     /// &lt; &gt; speed, , . one frame, Home/End, 0–9 a tenth of the way each, Esc leaves full screen. True when it was one of them.
     /// </summary>
     public bool HandleKey(Key key, ModifierKeys modifiers)
@@ -494,6 +700,10 @@ public sealed partial class VideoViewModel : ObservableObject
                 return true;
             case Key.M: IsMuted = !IsMuted; Flash(IsMuted ? "Muted" : $"Volume {Volume * 100:0}%"); return true;
             case Key.F: ToggleFullScreen(); return true;
+            case Key.C: ToggleSubtitles(); return true;
+            case Key.G: ShiftSubtitles(-0.1); return true;
+            case Key.H: ShiftSubtitles(0.1); return true;
+            case Key.A: NextSoundTrack(); return true;
             case Key.N: if (HasNext) NextInFolder(); else Flash("Last one in this folder"); return true;
             case Key.P: if (HasPrevious) PreviousInFolder(); else Flash("First one in this folder"); return true;
             case Key.OemComma when shift: ChangeSpeed(-1); return true;

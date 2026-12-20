@@ -9,6 +9,7 @@
     <!-- The video on the whole screen. The controls fade away when the mouse rests; moving it brings them back. -->
     <Grid x:Name="Root" Background="Black">
         <controls:VideoScreen x:Name="Screen" VerticalAlignment="Center" Picture="{Binding Picture}" PictureWidth="{Binding PictureWidth}" PictureHeight="{Binding PictureHeight}"
+                              Subtitle="{Binding SubtitleText}" SubtitleItalic="{Binding SubtitleItalic}" SubtitleSize="{Binding SubtitleSize}"
                               MouseLeftButtonDown="OnScreenClick"/>
         <Grid Width="84" Height="84" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
               Visibility="{Binding IsPausedShown, Converter={StaticResource BoolToVis}}">
@@ -65,6 +66,8 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Foreground="White" Content="{Binding SpeedText}" Padding="10,4"
                                 ToolTip="Speed (&lt; &gt;)" Click="OnSpeedButton"/>
+                        <Button x:Name="SubtitleButton" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Subtitles}" Foreground="White" Margin="6,0,0,0"
+                                ToolTip="Subtitles and sound tracks (C)" Click="OnSubtitleButton"/>
                         <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.FullscreenExit}" Foreground="White" Margin="6,0,0,0"
                                 ToolTip="Leave full screen (Esc)" Click="OnLeave"/>
                     </StackPanel>

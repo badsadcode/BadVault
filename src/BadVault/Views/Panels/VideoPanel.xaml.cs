@@ -95,6 +95,54 @@ public partial class VideoPanel : PanelBase
         if (_video is { } video) ShowSpeedMenu(video, SpeedButton);
     }
 
+    private void OnSubtitleButton(object sender, RoutedEventArgs e)
+    {
+        if (_video is { } video) ShowSubtitleMenu(video, SubtitleButton);
+    }
+
+    /// <summary>Subtitles (off, inside the video, next to it, a file), their size and timing, and the sound tracks.</summary>
+    public static void ShowSubtitleMenu(VideoViewModel video, FrameworkElement under)
+    {
+        var menu = new ContextMenu { PlacementTarget = under, Placement = PlacementMode.Top };
+        void Add(object header, bool check, Action run, bool enabled = true)
+        {
+            var item = new MenuItem { Header = header, IsChecked = check, IsEnabled = enabled };
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
+        }
+        void Heading(string text) => menu.Items.Add(new MenuItem { Header = text, IsEnabled = false, FontSize = 11, FontWeight = FontWeights.SemiBold });
+
+        Add("No subtitles", video.Subtitle is null, () => video.PickSubtitleCommand.Execute(null));
+        var files = video.SubtitleChoices.Where(c => !c.IsInside).ToList();
+        var inside = video.SubtitleChoices.Where(c => c.IsInside).ToList();
+        if (files.Count > 0) { Heading("Next to the video"); foreach (var c in files) Add(c.Name, c == video.Subtitle, () => video.PickSubtitleCommand.Execute(c)); }
+        if (inside.Count > 0) { Heading("Inside the video"); foreach (var c in inside) Add(c.Name, c == video.Subtitle, () => video.PickSubtitleCommand.Execute(c)); }
+        Add("Choose a file…", false, () => video.ChooseSubtitleFileCommand.Execute(null));
+
+        menu.Items.Add(new Separator());
+        var size = new MenuItem { Header = "Size" };
+        foreach (var (name, value) in new[] { ("Small", 0.75), ("Normal", 1.0), ("Large", 1.25), ("Larger", 1.5), ("Huge", 2.0) })
+        {
+            var item = new MenuItem { Header = name, IsChecked = Math.Abs(video.SubtitleSize - value) < 0.01 };
+            item.Click += (_, _) => video.SubtitleSize = value;
+            size.Items.Add(item);
+        }
+        menu.Items.Add(size);
+        Add("Earlier", false, () => video.ShiftSubtitles(-0.1), video.HasSubtitles);
+        ((MenuItem)menu.Items[^1]).InputGestureText = "G";
+        Add("Later", false, () => video.ShiftSubtitles(0.1), video.HasSubtitles);
+        ((MenuItem)menu.Items[^1]).InputGestureText = "H";
+        Add(video.SubtitleDelay == 0 ? "On time" : video.DelayText + " (back to on time)", false, () => video.ResetSubtitleDelayCommand.Execute(null), video.SubtitleDelay != 0);
+
+        if (video.SoundTracks.Count > 1)
+        {
+            menu.Items.Add(new Separator());
+            Heading("Sound");
+            foreach (var t in video.SoundTracks) Add(t.Name, t.Index == video.SoundTrack, () => video.SoundTrack = t.Index);
+        }
+        menu.IsOpen = true;
+    }
+
     public static void ShowSpeedMenu(VideoViewModel video, FrameworkElement under)
     {
         var menu = new ContextMenu { PlacementTarget = under, Placement = PlacementMode.Bottom };
@@ -110,7 +158,8 @@ public partial class VideoPanel : PanelBase
     // A video dropped on the panel, also in its own window. Everything else (a panel being docked, say) is the main window's.
 
     private static string? DroppedVideo(DragEventArgs e) =>
-        (e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null)?.FirstOrDefault(VideoFormats.IsVideo);
+        (e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null)?
+            .FirstOrDefault(f => VideoFormats.IsVideo(f) || Subtitles.IsSubtitleFile(f));
 
     protected override void OnDragOver(DragEventArgs e)
     {
@@ -125,6 +174,7 @@ public partial class VideoPanel : PanelBase
         base.OnDrop(e);
         if (DroppedVideo(e) is not { } path) return;
         e.Handled = true;
-        _video?.Open(path);
+        if (Subtitles.IsSubtitleFile(path)) _video?.UseSubtitleFile(path); // subtitles dropped on the video they're for
+        else _video?.Open(path);
     }
 }

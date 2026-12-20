@@ -105,6 +105,10 @@ public sealed class AppSettings
     public bool VideoOnTop { get; set; }
     /// <summary>The video that was open when BadVault closed: it is ready again at the start, paused.</summary>
     public string? LastVideo { get; set; }
+    /// <summary>Subtitles: Auto (a subtitle file next to the video, not the ones inside), On (also those) or Off. C switches.</summary>
+    public string Subtitles { get; set; } = "Auto";
+    /// <summary>1 is normal.</summary>
+    public double SubtitleSize { get; set; } = 1;
 
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";

@@ -361,6 +361,8 @@ public static class SmokeTest
         }
         string clip = Path.Combine(vault, "clip.mp4");
         File.Copy(sample, clip, overwrite: true);
+        string subs = Path.ChangeExtension(clip, ".srt");
+        File.WriteAllText(subs, "1\n00:00:00,000 --> 00:00:10,000\nSubtitles from clip.srt\n");
         video.IsMuted = true;
         vm.Layout.Show("Outline");
         vm.OpenFile(clip);
@@ -372,6 +374,7 @@ public static class SmokeTest
         {
             Check(video.Engine.FramesShown >= 5 && video.Duration > 3, $"the video plays ({video.Engine.FramesShown} frames, drawn {video.Engine.Drawn})");
             Check(vm.VideoHasMediaKeys, "the video has the media keys");
+            Check(video.Subtitle?.Name == "clip.srt" && video.SubtitleText == "Subtitles from clip.srt", $"the subtitle file next to it shows by itself ({video.SubtitleText})");
             var smtc = typeof(MainWindow).GetField("_mediaControls", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(window) is { } controls
                 ? controls.GetType().GetField("_smtc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(controls) as Windows.Media.SystemMediaTransportControls
                 : null;
@@ -408,10 +411,12 @@ public static class SmokeTest
                   $"it covers the whole screen ({full?.ActualWidth}x{full?.ActualHeight})");
             Check(video.Engine.Drawn.Width == (int)video.PictureWidth, $"frames are drawn at the video's full size ({panelDrawn} -> {video.Engine.Drawn})");
             Shot(window, "23d-video-full-screen");
+            Check(full is not null && full.Screen.SubtitleLift > 30, $"the subtitles go up above the controls ({full?.Screen.SubtitleLift})");
             video.Play();
             await Settle(3600);
             Check(full is { AreControlsShown: false }, "the controls fade away while it plays");
             Shot(window, "23e-video-full-screen-quiet");
+            Check(full is not null && full.Screen.SubtitleLift == 0, "and down again when they fade");
             video.HandleKey(System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None);
             await Settle(800);
             Check(Views.VideoFullScreen.Current is null && !video.IsFullScreen && video.Engine.Drawn.Width == panelDrawn, "Esc leaves it, and the frames are small again");
@@ -429,6 +434,7 @@ public static class SmokeTest
         Shot(window, "23f-video-recent");
         vm.Layout.Show("Outline");
         File.Delete(clip);
+        File.Delete(subs);
         await Settle(400);
     }
 

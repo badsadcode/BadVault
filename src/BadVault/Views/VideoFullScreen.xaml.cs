@@ -82,6 +82,8 @@ public partial class VideoFullScreen : Window
         _idle.Stop();
         if (show && _video.IsPlaying) _idle.Start();
         Cursor = show ? null : Cursors.None;
+        // The controls cover the bottom of the screen: the subtitles go up while they're there.
+        Screen.SubtitleLift = show ? Math.Max(0, BottomBar.ActualHeight - 24) : 0;
         if (show == _controlsShown) return;
         _controlsShown = show;
         var fade = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 120 : 400));
@@ -123,6 +125,7 @@ public partial class VideoFullScreen : Window
     }
 
     private void OnSpeedButton(object sender, RoutedEventArgs e) => Panels.VideoPanel.ShowSpeedMenu(_video, SpeedButton);
+    private void OnSubtitleButton(object sender, RoutedEventArgs e) => Panels.VideoPanel.ShowSubtitleMenu(_video, SubtitleButton);
 
     // ------------------------------------------------------------------ which screen
 

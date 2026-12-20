@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Media;
@@ -42,6 +43,16 @@ public sealed class VideoEngine : IDisposable
     public event Action<string>? Warned;
     /// <summary><see cref="Picture"/> is another object now.</summary>
     public event Action? PictureChanged;
+    /// <summary>A line of the subtitle track inside the file that is shown (<see cref="ShowSubtitleTrack"/>), just as it's due.</summary>
+    public event Action<SubtitleCue>? CueArrived;
+
+    /// <summary>A sound or subtitle track inside the file: its number there, and a name for people.</summary>
+    public sealed record Track(int Index, string Name, string Language = "");
+
+    public IReadOnlyList<Track> SoundTracks { get; private set; } = [];
+    public IReadOnlyList<Track> SubtitleTracks { get; private set; } = [];
+    private readonly List<TimedMetadataTrack> _hooked = new();
+    private TimedMetadataTrack? _shownTrack;
 
     public ImageSource? Picture { get; private set; }
     public int VideoWidth { get; private set; }
@@ -104,6 +115,10 @@ public sealed class VideoEngine : IDisposable
         _opened = _wantPlay = _seeking = false;
         _nextSeek = null;
         _startAt = 0;
+        foreach (var t in _hooked) t.CueEntered -= OnCue;
+        _hooked.Clear();
+        _shownTrack = null;
+        SoundTracks = SubtitleTracks = [];
         VideoWidth = VideoHeight = 0;
         DurationSeconds = 0;
         _resize.Stop();
@@ -134,6 +149,12 @@ public sealed class VideoEngine : IDisposable
         VideoWidth = video is null ? 0 : (int)session.NaturalVideoWidth;
         VideoHeight = video is null ? 0 : (int)session.NaturalVideoHeight;
         session.PlaybackRate = _speed;
+        SoundTracks = _item.AudioTracks.Select((t, i) => new Track(i, TrackName(t.Name, t.Language, i), Lang(t.Language))).ToList();
+        SubtitleTracks = _item.TimedMetadataTracks
+            .Select((t, i) => (t, i))
+            .Where(x => x.t.TimedMetadataKind is TimedMetadataKind.Subtitle or TimedMetadataKind.Caption)
+            .Select(x => new Track(x.i, TrackName(x.t.Label, x.t.Language, SubtitleTracksBefore(x.i)), Lang(x.t.Language)))
+            .ToList();
         if (HasPicture) FitCanvas();
         if (_player is null) return; // no picture possible at all: FitCanvas gave up
         if (_startAt > 0) PositionSeconds = _startAt;
@@ -145,6 +166,64 @@ public sealed class VideoEngine : IDisposable
 
         static bool Cant(MediaDecoderStatus s) => s is MediaDecoderStatus.UnsupportedSubtype or MediaDecoderStatus.UnsupportedEncoderProperties;
         static string Subtype(Func<string> read) { try { return read(); } catch { return ""; } }
+    }
+
+    private int SubtitleTracksBefore(int index) =>
+        _item!.TimedMetadataTracks.Take(index).Count(t => t.TimedMetadataKind is TimedMetadataKind.Subtitle or TimedMetadataKind.Caption);
+
+    /// <summary>The two-letter language ("pl"), or "".</summary>
+    private static string Lang(string? code)
+    {
+        if (code is not { Length: > 0 } || code == "und") return "";
+        try { return CultureInfo.GetCultureInfo(code).TwoLetterISOLanguageName; } catch (CultureNotFoundException) { return ""; }
+    }
+
+    /// <summary>"Komentarz (Polish)", "English", or "Track 2" when the file says nothing.</summary>
+    private static string TrackName(string? name, string? language, int index)
+    {
+        string? lang = null;
+        if (language is { Length: > 0 } code && code != "und")
+            try { lang = CultureInfo.GetCultureInfo(code).EnglishName; } catch (CultureNotFoundException) { lang = code; }
+        name = name?.Trim();
+        return (name is { Length: > 0 }, lang) switch
+        {
+            (true, { } l) when !name!.Equals(l, StringComparison.OrdinalIgnoreCase) => $"{name} ({l})",
+            (true, _) => name!,
+            (false, { } l) => l,
+            _ => $"Track {index + 1}",
+        };
+    }
+
+    /// <summary>Which sound track plays (an index into <see cref="SoundTracks"/>).</summary>
+    public int SoundTrack
+    {
+        get => _item is { } item && _opened ? item.AudioTracks.SelectedIndex : -1;
+        set { if (_item is { } item && _opened && value >= 0 && value < item.AudioTracks.Count) item.AudioTracks.SelectedIndex = value; }
+    }
+
+    /// <summary>Show this subtitle track from inside the file (its <see cref="Track.Index"/>), or none with -1.</summary>
+    public void ShowSubtitleTrack(int index)
+    {
+        if (_item is not { } item || !_opened) return;
+        _shownTrack = null;
+        for (int i = 0; i < item.TimedMetadataTracks.Count; i++)
+        {
+            var track = item.TimedMetadataTracks[i];
+            bool show = i == index;
+            item.TimedMetadataTracks.SetPresentationMode((uint)i, show ? TimedMetadataTrackPresentationMode.ApplicationPresented : TimedMetadataTrackPresentationMode.Disabled);
+            if (!show) continue;
+            _shownTrack = track;
+            if (!_hooked.Contains(track)) { track.CueEntered += OnCue; _hooked.Add(track); }
+        }
+    }
+
+    /// <summary>On one of the player's threads.</summary>
+    private void OnCue(TimedMetadataTrack track, MediaCueEventArgs e)
+    {
+        if (!ReferenceEquals(track, _shownTrack) || e.Cue is not TimedTextCue cue) return;
+        double start = cue.StartTime.TotalSeconds, end = start + cue.Duration.TotalSeconds;
+        string text = string.Join('\n', cue.Lines.Select(l => l.Text).Where(l => !string.IsNullOrWhiteSpace(l)));
+        if (text.Length > 0) OnUi(() => CueArrived?.Invoke(new SubtitleCue(start, end, text)));
     }
 
     private void OnFailed(MediaPlayerError error, int code)
