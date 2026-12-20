@@ -392,13 +392,14 @@ public static class SmokeTest
             await Settle(300);
             Check(own is { Topmost: false } && ReferenceEquals(own.Owner, window), "unpinned it belongs to the main window again");
 
+            int panelDrawn = video.Engine.Drawn.Width;
             video.ToggleFullScreen();
             await Settle(1200);
             var full = Views.VideoFullScreen.Current;
             Check(full is { IsVisible: true } && video.IsFullScreen, "full screen opens");
             Check(full is not null && full.ActualWidth >= SystemParameters.PrimaryScreenWidth - 1 && full.ActualHeight >= SystemParameters.PrimaryScreenHeight - 1,
                   $"it covers the whole screen ({full?.ActualWidth}x{full?.ActualHeight})");
-            Check(video.Engine.Drawn.Width > 400, $"frames are drawn bigger for it ({video.Engine.Drawn})");
+            Check(video.Engine.Drawn.Width > panelDrawn && video.Engine.Drawn.Width == (int)video.PictureWidth, $"frames are drawn bigger for it, up to the video's own size ({panelDrawn} -> {video.Engine.Drawn})");
             Shot(window, "23d-video-full-screen");
             video.Play();
             await Settle(3600);
@@ -406,7 +407,7 @@ public static class SmokeTest
             Shot(window, "23e-video-full-screen-quiet");
             video.HandleKey(System.Windows.Input.Key.Escape, System.Windows.Input.ModifierKeys.None);
             await Settle(800);
-            Check(Views.VideoFullScreen.Current is null && !video.IsFullScreen && video.Engine.Drawn.Width < 400, "Esc leaves it, and the frames are small again");
+            Check(Views.VideoFullScreen.Current is null && !video.IsFullScreen && video.Engine.Drawn.Width == panelDrawn, "Esc leaves it, and the frames are small again");
             video.Play();
             vm.MovePanel("Video", Services.DockSide.Right);
             await Settle(400);
