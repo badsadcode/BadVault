@@ -24,6 +24,7 @@ A WPF (.NET 10) app that combines:
 - a Markdown vault (Obsidian-ish)
 - a code editor (AvalonEdit: C#, Lua, Luau, HTML)
 - a music player
+- a video player (being built)
 
 Repo: https://github.com/badsadcode/BadVault (branch `main`). NoorMD (Tom's older app) was **reference only**.
 
@@ -64,7 +65,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 4. ✅ Zen (F11) + Focus mode (Ctrl+Shift+F11): dimming, typewriter scrolling, goals, soundtrack
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
-7. 🔨 **Video player** (dockable like music): planned in `docs/VIDEO_PLAN.md`, six slices; slice 1 is next.
+7. 🔨 **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slice 1 (engine and panel) ✅; slice 2 (full screen, keys) is next.
 8. ⏳ Later: a Scratchpad
 
 ## Write mode: how it works (the important bits)
@@ -122,6 +123,13 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - Activity icons are Buttons with a DataTrigger, not RadioButtons (clicks overwrite OneWay `IsChecked`).
   - A window's Owner must already be shown.
   - Clone `WindowChrome` and set it again; don't mutate it in place.
+- **Video (`Services/Video`):**
+  - Unhook every event from Windows' `MediaPlayer` before disposing it. One lambda that captured the player cost 35 threads and
+    15 MB per opened video.
+  - An undecodable video still "opens": ask `SupportInfo.DecoderStatus`. Sizes from `PlaybackSession` already have rotation and
+    pixel shape in them, and `CopyFrameToVideoSurface` scales, so frames are drawn at the size they have on screen.
+  - After a pause or resize no new frame comes: `Redraw` copies the current one again.
+  - `BADVAULT_SMOKE_VIDEO` gives the smoke test a clip; without a graphics card it goes through memory (`IsSlow`).
 - **WebView2:**
   - It always draws on top of WPF, so overlays (palette, dialogs) are separate windows.
   - Accelerator keys reach WPF first, which is why `HandleWriteKey` exists.

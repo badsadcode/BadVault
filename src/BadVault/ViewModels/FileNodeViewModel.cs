@@ -33,6 +33,7 @@ public sealed partial class FileNodeViewModel : ObservableObject
         ? (IsExpanded ? Icons.FolderOpen : Icons.Folder)
         : LanguageService.IsImage(FullPath) ? Icons.Image
         : MusicViewModel.AudioExtensions.Contains(Path.GetExtension(FullPath), StringComparer.OrdinalIgnoreCase) ? Icons.Music
+        : Services.Video.VideoFormats.IsVideo(FullPath) ? Icons.Video
         : LanguageService.FromPath(FullPath).Glyph;
 
     public Brush GlyphBrush
@@ -42,6 +43,7 @@ public sealed partial class FileNodeViewModel : ObservableObject
             if (IsDirectory) return ThemeService.Brush("Folder");
             string color = LanguageService.IsImage(FullPath) ? "#86EFAC"
                 : Glyph == Icons.Music ? "#F0ABFC"
+                : Glyph == Icons.Video ? "#93C5FD"
                 : LanguageService.FromPath(FullPath).Color;
             return BrushCache.Get(color);
         }

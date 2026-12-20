@@ -22,6 +22,7 @@ public sealed partial class MainViewModel : ObservableObject
     public VaultService Vault { get; } = new();
     public MarkdownRenderer Renderer { get; }
     public MusicViewModel Music { get; }
+    public VideoViewModel Video { get; }
     public Toast Toast { get; } = new();
 
     /// <summary>Local history: earlier versions of files (File → History).</summary>
@@ -62,6 +63,12 @@ public sealed partial class MainViewModel : ObservableObject
         Music = new MusicViewModel(settings);
         Music.Notify += ShowToast;
         Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.HasCurrentTrack)) NotifyMiniPlayer(); };
+        Video = new VideoViewModel(settings);
+        Video.Notify += ShowToast;
+        Video.ShowRequested += ShowVideoPanel;
+        // Music and video never play over each other: the one that starts pauses the other.
+        Music.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MusicViewModel.IsPlaying) && Music.IsPlaying) Video.Pause(); };
+        Video.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(VideoViewModel.IsPlaying) && Video.IsPlaying) Music.Pause(); };
         ApplyHistorySettings();
         ThemeService.Changed += OnThemeChanged;
 
@@ -133,6 +140,7 @@ public sealed partial class MainViewModel : ObservableObject
         "Search" => new PanelTab { Id = id, Title = "Search", Glyph = Icons.Search, Shortcut = "Ctrl+Shift+F" },
         "Tags" => new PanelTab { Id = id, Title = "Tags", Glyph = Icons.Tag },
         "Music" => new PanelTab { Id = id, Title = "Music", Glyph = Icons.Music, Shortcut = "Ctrl+Shift+M" },
+        "Video" => new PanelTab { Id = id, Title = "Video", Glyph = Icons.Video },
         "Outline" => new PanelTab { Id = id, Title = "Outline", Glyph = Icons.Outline },
         "Links" => new PanelTab { Id = id, Title = "Links", Glyph = Icons.WebLink },
         _ => new PanelTab { Id = id, Title = id, Glyph = Icons.File },
@@ -403,13 +411,13 @@ public sealed partial class MainViewModel : ObservableObject
             Title = "Open file",
             Multiselect = true,
             InitialDirectory = Vault.RootPath ?? "",
-            Filter = "Supported files|*.md;*.markdown;*.cs;*.lua;*.luau;*.html;*.htm;*.css;*.js;*.json;*.xml;*.txt|All files|*.*",
+            Filter = "Supported files|*.md;*.markdown;*.cs;*.lua;*.luau;*.html;*.htm;*.css;*.js;*.json;*.xml;*.txt|" + VideoViewModel.DialogFilter + "|All files|*.*",
         };
         if (dlg.ShowDialog() == true)
             foreach (var f in dlg.FileNames) OpenFile(f);
     }
 
-    /// <summary>Opens anything: text files in a tab, audio in the music player, the rest with Windows.</summary>
+    /// <summary>Opens anything: text files in a tab, audio in the music player, video in its panel, the rest with Windows.</summary>
     public DocumentViewModel? OpenFile(string path, bool activate = true)
     {
         var existing = Documents.FirstOrDefault(d => d.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase));
@@ -424,6 +432,12 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Music.AddTracks(new[] { path });
             Music.PlayTrack(Music.Tracks.FirstOrDefault(t => t.Path.Equals(path, StringComparison.OrdinalIgnoreCase)));
+            return null;
+        }
+
+        if (Services.Video.VideoFormats.IsVideo(path))
+        {
+            Video.Open(path);
             return null;
         }
 
@@ -636,8 +650,15 @@ public sealed partial class MainViewModel : ObservableObject
             var movedFiles = node.IsDirectory
                 ? Directory.EnumerateFiles(node.FullPath, "*", SearchOption.AllDirectories).ToList()
                 : new List<string> { node.FullPath };
-            if (node.IsDirectory) Directory.Move(node.FullPath, newPath);
-            else File.Move(node.FullPath, newPath);
+            var reopenVideo = Video.LetGo(node.FullPath);
+            string videoIn = node.FullPath;
+            try
+            {
+                if (node.IsDirectory) Directory.Move(node.FullPath, newPath);
+                else File.Move(node.FullPath, newPath);
+                videoIn = newPath;
+            }
+            finally { reopenVideo?.Invoke(videoIn); }
             foreach (var f in movedFiles) Snapshots.Move(f, newPath + f[node.FullPath.Length..]);
 
             // Keep open tabs pointing at the right place.
@@ -694,6 +715,7 @@ public sealed partial class MainViewModel : ObservableObject
             foreach (var doc in Documents.Where(d => d.FilePath.Equals(node.FullPath, StringComparison.OrdinalIgnoreCase)
                          || d.FilePath.StartsWith(node.FullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList())
                 CloseDocumentNow(doc);
+            Video.LetGo(node.FullPath);
 
             if (node.IsDirectory)
                 Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(node.FullPath,
@@ -968,6 +990,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Show the Music panel wherever it lives (the mini player's title and ♫ do this).</summary>
     [RelayCommand]
     private void OpenMusicPanel() => Layout.Show("Music");
+
+    /// <summary>A video was opened. Zen and Focus hide the panels, so they end, unless it has its own window.</summary>
+    private void ShowVideoPanel()
+    {
+        if (Layout.SideOf("Video") != DockSide.Floating) IsZenMode = IsFocusMode = false;
+        Layout.Show("Video");
+    }
 
     /// <summary>The equalizer popup hangs off the Music panel, so show that first.</summary>
     [RelayCommand]
@@ -1299,6 +1328,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("View: Explorer", "Ctrl+Shift+E", Icons.Explorer, () => ShowPanel("Explorer"));
         Add("View: Tags", null, Icons.Tag, () => ShowPanel("Tags"));
         Add("View: Music Player", "Ctrl+Shift+M", Icons.Music, () => ShowPanel("Music"));
+        Add("View: Video", null, Icons.Video, () => ShowPanel("Video"));
         Add("View: Outline", null, Icons.Outline, () => Layout.Show("Outline"));
         Add("View: Links", null, Icons.WebLink, () => Layout.Show("Links"));
         Add("View: Mini Player", null, Icons.Music, ToggleMiniPlayer);
@@ -1309,6 +1339,8 @@ public sealed partial class MainViewModel : ObservableObject
             Add($"Panel: Move {title} to the Right", null, Icons.MoveRight, () => MovePanel(panel, DockSide.Right));
             Add($"Panel: Pop Out {title}", null, Icons.PopOut, () => MovePanel(panel, DockSide.Floating));
         }
+        Add("Video: Open…", null, Icons.OpenFile, () => Video.OpenVideoCommand.Execute(null));
+        Add("Video: Play / Pause", null, Icons.Play, Video.TogglePlay);
         Add("Music: Play / Pause", "Ctrl+Alt+Space", Icons.Play, Music.TogglePlay);
         Add("Music: Next Track", "Ctrl+Alt+Right", Icons.Next, Music.Next);
         Add("Music: Previous Track", "Ctrl+Alt+Left", Icons.Previous, Music.Previous);

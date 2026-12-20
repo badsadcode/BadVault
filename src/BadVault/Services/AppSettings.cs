@@ -99,6 +99,9 @@ public sealed class AppSettings
     /// <summary>Loudness levelling: Off, Track or Album.</summary>
     public string Levelling { get; set; } = "Off";
 
+    // Video
+    public double VideoVolume { get; set; } = 0.8;
+
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";
     public string TemplatesFolder { get; set; } = "Templates";

@@ -184,6 +184,7 @@ public static class SmokeTest
 
             await SafeSavingChecks(window, vm, vaultDir);
             await DockingChecks(window, vm, vaultDir);
+            await VideoChecks(window, vm, vaultDir);
             await FocusChecks(window, vm, vaultDir);
             await WriteChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
@@ -340,6 +341,54 @@ public static class SmokeTest
         Check(window.RightPanel.IsVisible, "widening the window brings the right side back");
 
         await MusicQueueChecks(window, vm, vault);
+    }
+
+    /// <summary>The Video panel. BADVAULT_SMOKE_VIDEO is a small clip; a PC that can't play it has to say so properly.</summary>
+    private static async Task VideoChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("video");
+        var video = vm.Video;
+        vm.Layout.Show("Video");
+        await Settle(600);
+        Check(window.RightHost.Content is Views.Panels.VideoPanel && video.IsEmpty, "the Video panel is on the right, empty");
+        Shot(window, "23a-video-empty");
+
+        if (Environment.GetEnvironmentVariable("BADVAULT_SMOKE_VIDEO") is not { Length: > 0 } sample || !File.Exists(sample))
+        {
+            lock (Notes) Notes.Add("no sample video: playing is not checked");
+            vm.Layout.Show("Outline");
+            return;
+        }
+        string clip = Path.Combine(vault, "clip.mp4");
+        File.Copy(sample, clip, overwrite: true);
+        video.IsMuted = true;
+        vm.Layout.Show("Outline");
+        vm.OpenFile(clip);
+        for (int i = 0; i < 100 && !video.HasProblem && video.Engine.FramesShown < 5; i++) await Settle(100);
+        Check(vm.Layout.IsVisible("Video"), "opening a video shows its panel");
+        Shot(window, "23b-video");
+        if (video.HasProblem) lock (Notes) Notes.Add("this PC can't play the sample: " + video.Problem);
+        else
+        {
+            Check(video.Engine.FramesShown >= 5 && video.Duration > 3, $"the video plays ({video.Engine.FramesShown} frames, drawn {video.Engine.Drawn})");
+            video.Pause();
+            video.Position = 1;
+            video.Play();
+            vm.MovePanel("Video", Services.DockSide.Floating);
+            await Settle(1000);
+            Check(video.IsPlaying, "it plays on while the panel moves to its own window");
+            Shot(window, "23c-video-popped-out");
+            vm.MovePanel("Video", Services.DockSide.Right);
+            await Settle(400);
+            Check(video.IsPlaying, "and back");
+            vm.Layout.Show("Outline");
+            await Settle(500);
+            Check(!video.IsPlaying && video.HasVideo, "hiding the panel pauses the video");
+        }
+        video.Close();
+        vm.Layout.Show("Outline");
+        File.Delete(clip);
+        await Settle(400);
     }
 
     /// <summary>Up next: Play next / Add to queue, the queue view, reordering. No audio needed.</summary>

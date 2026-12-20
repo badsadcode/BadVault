@@ -224,6 +224,7 @@
                         <MenuItem Header="Search" Tag="{x:Static bv:Icons.Search}" InputGestureText="Ctrl+Shift+F" Command="{Binding ShowPanelCommand}" CommandParameter="Search"/>
                         <MenuItem Header="Tags" Tag="{x:Static bv:Icons.Tag}" Command="{Binding ShowPanelCommand}" CommandParameter="Tags"/>
                         <MenuItem Header="Music" Tag="{x:Static bv:Icons.Music}" InputGestureText="Ctrl+Shift+M" Command="{Binding ShowPanelCommand}" CommandParameter="Music"/>
+                        <MenuItem Header="Video" Tag="{x:Static bv:Icons.Video}" Command="{Binding ShowPanelCommand}" CommandParameter="Video"/>
                         <Separator/>
                         <MenuItem Header="Outline" Tag="{x:Static bv:Icons.Outline}" Command="{Binding ShowPanelCommand}" CommandParameter="Outline"/>
                         <MenuItem Header="Links" Tag="{x:Static bv:Icons.WebLink}" Command="{Binding ShowPanelCommand}" CommandParameter="Links"/>

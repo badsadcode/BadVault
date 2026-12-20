@@ -7,7 +7,7 @@ using BadVault.ViewModels;
 namespace BadVault.Views.Panels;
 
 /// <summary>
-/// Base for the side panels (Explorer, Search, Tags, Music, Outline, Links). Each is created once and moved between
+/// Base for the side panels (Explorer, Search, Tags, Music, Video, Outline, Links). Each is created once and moved between
 /// the left side, the right side and a pop-out window; its DataContext is always the main view model.
 /// </summary>
 public class PanelBase : UserControl

@@ -63,6 +63,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'   # a timeout must not skip collecting the logs below
           $env:BADVAULT_DATA_DIR = "$env:RUNNER_TEMP\badvault-data"
+          $env:BADVAULT_SMOKE_VIDEO = "$PWD\tests\BadVault.Tests\Samples\clip.mp4"
           New-Item -ItemType Directory -Force smoke | Out-Null
           $p = Start-Process -FilePath publish\BadVault.exe `
                -ArgumentList '--smoke-test', 'smoke', 'SampleVault' -PassThru

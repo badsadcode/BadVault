@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: planned (2026-12-20), nothing built yet. Roadmap item 7 in `HANDOFF.md`.
+Status: slice 1 built (2026-12-20), slice 2 is next. Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -31,7 +31,7 @@ Nine small test videos, opened muted, with a jump to the middle:
 
 ## Slices (in order)
 
-### 1. Engine and panel
+### 1. Engine and panel ✅
 - `VideoEngine`: open, play, pause, seek, volume, speed, position; errors in plain words.
 - A **Video** panel with its own icon on the activity bar; docks, pops out and remembers where it was, like the others.
 - Opens from the file tree, by dropping a file on the window, and from *Open file…* (today videos open in Windows).
@@ -39,6 +39,18 @@ Nine small test videos, opened muted, with a jump to the middle:
 - Starting a video pauses the music, and the other way round.
 - Closing the panel stops the video. Survives the graphics driver restarting and a locked screen.
 - Check: 4K, 60 fps, upright phone videos, HDR, and a file without sound. *Size: M.*
+
+**Built as planned, plus:**
+- The panel starts on the right, so the Explorer stays where it is when you open a video from it.
+- *Closing* means hiding too: what you can't see doesn't play. It pauses and waits where it was.
+- "Open in another program" came along from slice 5, because HEVC videos used to open in Windows and shouldn't get worse.
+- The screen doesn't go dark while a video plays.
+- Renaming or moving a video from the Explorer keeps it playing.
+- Frames are drawn at the size they have on screen. Measured on Tom's PC (RTX 3080): every frame of 4K at 60 fps, at full size,
+  for about a fifth of one core.
+
+**Checked with pretend failures only:** the graphics driver restarting and a locked screen. HDR plays, but whether its colours are
+right still needs a look at a real HDR video. `.ts` and `.mts` are left to the code editor and Windows: mostly TypeScript.
 
 ### 2. Full screen and watching along
 - Full screen (`F` or double-click) with controls that fade away, and `Esc` to leave.
@@ -56,7 +68,7 @@ Nine small test videos, opened muted, with a jump to the middle:
 
 ### 5. The videos Windows can't show
 - HEVC and others: try the WPF engine (no subtitles or sound tracks there).
-- If that fails too, say which format it is and offer to open it in another program. *Size: S.*
+- If that fails too, the message and button from slice 1. *Size: S.*
 
 ### 6. Video and notes (very BadVault)
 - **Time links**: one key puts `[12:34](talk.mp4#t=754)` in your note. Clicking it opens the video right there.

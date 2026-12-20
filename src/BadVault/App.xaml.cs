@@ -101,6 +101,10 @@ public partial class App : Application
         Write($"[{DateTime.Now:u}] {where}: {ex}\n\n");
     }
 
+    /// <summary>Into the same file, for things BadVault got over by itself.</summary>
+    internal static void Note(string what, Exception? ex) =>
+        Write($"[{DateTime.Now:u}] {what}{(ex is null ? "" : $" ({ex.GetType().Name}: {ex.Message})")}\n\n");
+
     private static void Trace(string step) => Write($"[{DateTime.Now:u}] {step}\n");
 
     private static void Write(string text)

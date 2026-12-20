@@ -237,6 +237,7 @@ public partial class MainWindow : Window
         s.Panels = _vm.Layout.ToState();
         _vm.Music.FinishWriting();
         _vm.Music.StopPlayback();
+        _vm.Video.Close();
         s.Save();
     }
 
@@ -520,7 +521,9 @@ public partial class MainWindow : Window
         }
         var playlists = paths.Where(p => Services.M3u.Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)).ToList();
         _vm.Music.Playlists.Import(playlists);
-        foreach (var p in paths.Except(audio).Except(playlists).Where(File.Exists)) _vm.OpenFile(p);
+        // One video at a time: of several, the first.
+        var videos = paths.Where(Services.Video.VideoFormats.IsVideo).Skip(1);
+        foreach (var p in paths.Except(audio).Except(playlists).Except(videos).Where(File.Exists)) _vm.OpenFile(p);
     }
 }
 

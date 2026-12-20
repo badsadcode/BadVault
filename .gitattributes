@@ -4,3 +4,4 @@ web/write/** -text
 src/BadVault/Assets/write.* -text
 *.ogg binary
 *.opus binary
+*.mp4 binary

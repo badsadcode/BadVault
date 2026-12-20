@@ -1,7 +1,7 @@
 # 📚 BadVault
 
 **Notes, code and a soundtrack in one window.**
-A WPF knowledge vault + code editor (C#, Lua, Luau, HTML and friends) with a built-in music player.
+A WPF knowledge vault + code editor (C#, Lua, Luau, HTML and friends) with a built-in music and video player.
 Made at **Bad Ideas Works**, where bad ideas receive suspiciously serious engineering.
 
 ---
@@ -72,6 +72,13 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Outline panel for headings, classes, methods and functions.
 - `Ctrl+Mouse wheel` zoom.
 
+### 🎬 Video player
+- **Watch next to your notes**: open a video from the Explorer, drop it on the window, or use *View → Video*. The panel docks
+  left or right, or pops out into its own window. Click the picture to pause.
+- mp4, mov, mkv, webm, avi, wmv and mpg, up to 4K at 60 frames a second. What Windows can't play (often HEVC/H.265) says so, with a
+  button to open it in another program.
+- Seek bar, volume and speed (0.5× to 2×). A video pauses the music and the other way round; hiding the panel pauses the video.
+
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
 - mp3, wav, wma, m4a/aac, flac, ogg and opus. A file that can't be played is skipped, so it doesn't stop the music.
@@ -113,7 +120,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Command palette** `Ctrl+P` (files), `Ctrl+Shift+P` (commands). Prefixes: `>` commands, `#` tags, `@` symbols in file, `:` line, `!` music.
 - Tabs keep their own undo, scroll, folding and preview. Middle-click closes. `Ctrl+Tab` cycles. `Ctrl+Shift+T` reopens.
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
-- **Dockable panels.** Explorer, Search, Tags, Music, Outline and Links can each sit on the left, on the right,
+- **Dockable panels.** Explorer, Search, Tags, Music, Video, Outline and Links can each sit on the left, on the right,
   or in their own window. Drag a panel by its title (drop it on either half of the window, or outside to pop it
   out), or use its ⋯ menu or right-click its icon. Close a pop-out and it docks back where it came from.
   Each side has its own icon bar; the layout is remembered.
@@ -184,6 +191,7 @@ src/BadVault/
     Audio/PlayOrder.cs       What plays next: up next queue, list order, shuffle, repeat
     Audio/Equalizer.cs       10-band EQ and its presets; Audio/Loudness.cs: LUFS meter, levelling maths, limiter
     LoudnessLibrary.cs       Measured loudness per track (loudness.json), filled in by LoudnessScanner in the background
+    Video/                   VideoEngine (Windows' player), VideoCanvas (its frames into WPF), VideoFormats
     MusicLibrary.cs          The songs in your music folders and their tags (music.json), updated by a background scan
     SongArranger.cs          The song list's order and its month / folder headings
     SongStats.cs             Ratings, play counts, last played (music-stats.json): back this up, with playlists/ and smart-collections.json
@@ -196,7 +204,7 @@ src/BadVault/
     FoldingStrategies.cs     folding for each language
     Highlighters.cs          bracket match + occurrence highlight
     OutlineProvider.cs       outline panel symbols
-  ViewModels/                MVVM (CommunityToolkit.Mvvm): Main, Document, Music, CommandPalette, …
+  ViewModels/                MVVM (CommunityToolkit.Mvvm): Main, Document, Music, Video, CommandPalette, …
   Views/                     MainWindow, DocumentView (editor + WebView2), dialogs, palette, MiniPlayer
   Views/DocumentView.Write.cs  Write mode host: loads the note into the page, applies its edits as a TextPatch
   Views/Panels/              the side panels (one UserControl each; moved around, never re-created)

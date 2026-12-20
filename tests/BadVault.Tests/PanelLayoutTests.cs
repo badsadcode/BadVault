@@ -11,7 +11,7 @@ public class PanelLayoutTests
     {
         var l = new PanelLayout();
         Assert.Equal(new[] { "Explorer", "Search", "Tags", "Music" }, l.PanelsOn(DockSide.Left));
-        Assert.Equal(new[] { "Outline", "Links" }, l.PanelsOn(DockSide.Right));
+        Assert.Equal(new[] { "Outline", "Links", "Video" }, l.PanelsOn(DockSide.Right));
         Assert.Equal("Explorer", l.ActiveLeft);
         Assert.Equal("Outline", l.ActiveRight);
     }
@@ -33,8 +33,7 @@ public class PanelLayoutTests
     public void Moving_the_last_panel_off_a_side_leaves_it_closed()
     {
         var l = new PanelLayout();
-        l.Move("Outline", DockSide.Left);
-        l.Move("Links", DockSide.Left);
+        foreach (var panel in l.PanelsOn(DockSide.Right)) l.Move(panel, DockSide.Left);
         Assert.Empty(l.PanelsOn(DockSide.Right));
         Assert.Null(l.ActiveRight);
         Assert.False(l.IsOpen(DockSide.Right));
