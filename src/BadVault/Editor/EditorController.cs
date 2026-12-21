@@ -697,10 +697,20 @@ public sealed partial class EditorController
     {
         int offset = _editor.SelectionLength > 0 ? _editor.SelectionStart + _editor.SelectionLength : _editor.CaretOffset;
         var line = Doc.GetLineByOffset(offset);
-        string before = Doc.GetText(line.Offset, offset - line.Offset);
-        string insert = ownLine ? (before.Trim().Length > 0 ? "\n" : "") + text + "\n"
-            : (before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : "") + text + " ";
-        if (line.DelimiterLength == 2 || line.DelimiterLength == 0 && Doc.Text.Contains("\r\n")) insert = insert.Replace("\n", "\r\n");
+        string newline = line.DelimiterLength == 2 || line.DelimiterLength == 0 && Doc.Text.Contains("\r\n") ? "\r\n" : "\n";
+        string insert;
+        if (ownLine)
+        {
+            // Below the cursor's line, never through the middle of it; an empty line takes it as it is.
+            bool empty = Doc.GetText(line.Offset, line.Length).Trim().Length == 0;
+            offset = line.EndOffset;
+            insert = (empty ? "" : newline) + text;
+        }
+        else
+        {
+            string before = Doc.GetText(line.Offset, offset - line.Offset);
+            insert = (before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : "") + text + " ";
+        }
         _editor.SelectionLength = 0;
         Doc.Insert(offset, insert);
         _editor.CaretOffset = offset + insert.Length;

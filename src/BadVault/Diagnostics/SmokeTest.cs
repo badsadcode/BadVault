@@ -464,6 +464,10 @@ public static class SmokeTest
         if (doc.IsDirty) doc.Save();
         string original = doc.Document.Text;
 
+        // The cursor in the middle of a line: the sketch goes under it, the line stays whole.
+        var lines = doc.Document.Lines.Select(l => doc.Document.GetText(l)).ToList();
+        int target = lines.FindIndex(l => l.Contains("Link notes with double brackets")) + 1;
+        if (target > 0) ((DocumentView)doc.Host!).GoTo(target, 8);
         vm.InsertSketchCommand.Execute(null);
         await Settle(1000);
         var sketch = SketchWindow.Current;
@@ -491,6 +495,9 @@ public static class SmokeTest
         await Settle(1200);
         var link = System.Text.RegularExpressions.Regex.Match(doc.Document.Text, @"!\[\[(Sketch [^\]]+\.png)\]\]");
         string file = link.Success ? Path.Combine(vault, vm.Settings.AttachmentsFolder, link.Groups[1].Value) : "";
+        var after = doc.Document.Lines.Select(l => doc.Document.GetText(l)).ToList();
+        Check(target > 0 && after[target - 1] == lines[target - 1] && after[target] == link.Value,
+              $"it goes under the cursor's line, which stays whole ({(target > 0 && target < after.Count ? after[target] : "?")})");
         Check(SketchWindow.Current is null && link.Success && File.Exists(file)
               && Services.Sketch.SketchFile.ReadStrokes(File.ReadAllBytes(file)) is { } inside && inside.Info.Paper == "White",
               $"Put in the note: the window closes, the PNG has its strokes, and the note has {link.Value}");
