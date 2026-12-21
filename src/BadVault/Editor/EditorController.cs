@@ -689,6 +689,24 @@ public sealed partial class EditorController
         _editor.Focus();
     }
 
+    /// <summary>
+    /// Insert something that came from elsewhere (a video): after the selection rather than over it, spaced from the word
+    /// before or on its own line, and without taking the focus.
+    /// </summary>
+    public void InsertQuietly(string text, bool ownLine)
+    {
+        int offset = _editor.SelectionLength > 0 ? _editor.SelectionStart + _editor.SelectionLength : _editor.CaretOffset;
+        var line = Doc.GetLineByOffset(offset);
+        string before = Doc.GetText(line.Offset, offset - line.Offset);
+        string insert = ownLine ? (before.Trim().Length > 0 ? "\n" : "") + text + "\n"
+            : (before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : "") + text + " ";
+        if (line.DelimiterLength == 2 || line.DelimiterLength == 0 && Doc.Text.Contains("\r\n")) insert = insert.Replace("\n", "\r\n");
+        _editor.SelectionLength = 0;
+        Doc.Insert(offset, insert);
+        _editor.CaretOffset = offset + insert.Length;
+        _editor.TextArea.Caret.BringCaretToView();
+    }
+
     public void InsertAtCaret(string text)
     {
         int offset = _editor.SelectionLength > 0 ? _editor.SelectionStart : _editor.CaretOffset;

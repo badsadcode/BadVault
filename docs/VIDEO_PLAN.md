@@ -1,6 +1,6 @@
 # Video player: plan
 
-Status: slices 1 to 5 built (2026-12-21), slice 6 is next. Roadmap item 7 in `HANDOFF.md`.
+Status: all six slices built (2026-12-21). Roadmap item 7 in `HANDOFF.md`.
 
 A video panel that docks left or right, pops out or fills the screen, like the Music panel. For watching something next to
 your notes: a tutorial, a game recording, a talk.
@@ -95,9 +95,16 @@ It doesn't turn phone videos by itself, so the rotation is read from the main pl
 made it fail with HEVC, so it plays at normal speed and says so. A small "older player" label says which one plays, its
 tooltip why. What can play HEVC this way depends on the PC: on one without any HEVC decoder it's the message and the button.
 
-### 6. Video and notes (very BadVault)
+### 6. Video and notes (very BadVault) ✅
 - **Time links**: one key puts `[12:34](talk.mp4#t=754)` in your note. Clicking it opens the video right there.
 - **A picture of this moment** into the note, saved like pasted images are. *Size: M.*
+
+**Built as planned, plus:** the same keys work while typing (`Ctrl+Alt+T`, `Ctrl+Alt+P`; not `S`, because AltGr+S is "ś"), and
+`Ctrl+Alt+Space` now pauses whatever played last, so a talk can be paused without leaving the note. The link goes to the note
+in front, after any selected text, and the keyboard stays with the video. `Ctrl+Click` in the editor follows every
+`[link](target)` now, not only `[[these]]`. A `file://` link in a note only ever opens videos.
+
+**Not done:** renaming or moving a video doesn't update the links to it (nor does it for pictures).
 
 ## Not planned
 Streaming sites, editing or converting video, DVDs, casting to a TV.

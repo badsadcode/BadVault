@@ -64,6 +64,8 @@ export function runCommand(editor, name, arg) {
         return commands.call(insertImageCommand.key, arg);
       case 'setLink': // arg: { href, text? }
         return setLink(view, arg ?? {});
+      case 'insertLink': // arg: { href, text }
+        return insertLink(view, arg ?? {});
       case 'removeLink':
         return removeLink(view);
       // On/off versions for the toolbar: pressing an active button turns it off.
@@ -176,6 +178,34 @@ function setLink(view, { href, text }) {
     tr = tr.replaceSelectionWith(state.schema.text(label, [...state.selection.$from.marks().filter((m) => m.type !== type), mark]), false);
     tr = tr.removeStoredMark(type);
   }
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Put a new link at the caret (BadVault's video time links). Unlike setLink it never changes what's there: with text
+ * selected it goes after it, inside another link behind that one, and it keeps a space from the word before.
+ */
+function insertLink(view, { href, text }) {
+  if (!href) return false;
+  const { state } = view;
+  const { $to } = state.selection;
+  if (!$to.parent.isTextblock) return false;
+  const label = text || href;
+  if ($to.parent.type.spec.code) {
+    view.dispatch(state.tr.insertText(`[${label}](${href})`, $to.pos).scrollIntoView());
+    return true;
+  }
+  const type = state.schema.marks.link;
+  const caret = state.apply(state.tr.setSelection(TextSelection.create(state.doc, $to.pos)));
+  const at = linkAt(caret)?.to ?? $to.pos;
+  const start = $to.start();
+  const before = at > start ? state.doc.textBetween(at - 1, at, '', ' ') : '';
+  const nodes = [state.schema.text(label, [type.create({ href })])];
+  if (before && !/\s/.test(before)) nodes.unshift(state.schema.text(' '));
+  const end = at + nodes.reduce((n, node) => n + node.nodeSize, 0);
+  const tr = state.tr.insert(at, nodes);
+  tr.setSelection(TextSelection.create(tr.doc, end)).removeStoredMark(type);
   view.dispatch(tr.scrollIntoView());
   return true;
 }

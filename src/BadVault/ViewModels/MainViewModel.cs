@@ -68,6 +68,8 @@ public sealed partial class MainViewModel : ObservableObject
         Video = new VideoViewModel(settings);
         Video.Notify += ShowToast;
         Video.ShowRequested += ShowVideoPanel;
+        Video.LinkRequested += LinkMoment;
+        Video.PictureRequested += () => _ = PictureMoment();
         // Music and video never play over each other: the one that starts pauses the other.
         // The one that played last has the media keys.
         Music.PropertyChanged += (_, e) =>
@@ -489,6 +491,13 @@ public sealed partial class MainViewModel : ObservableObject
     public void OpenNoteLink(string target, string? heading = null)
     {
         string? path = Vault.ResolveLink(target);
+        if (Services.Video.VideoFormats.IsVideo(target))
+        {
+            // [[talk.mp4#t=754]], the way Obsidian writes it. Never a new note called "talk.mp4".
+            if (path is null) ShowToast($"Not found: {target}");
+            else OpenVideoAt(path, Services.Video.TimeLink.Seconds(heading));
+            return;
+        }
         if (path is null)
         {
             if (!Vault.IsOpen) return;
@@ -504,6 +513,67 @@ public sealed partial class MainViewModel : ObservableObject
                 var item = doc.Outline.FirstOrDefault(o => o.Title.Equals(heading, StringComparison.OrdinalIgnoreCase));
                 if (item is not null) doc.Host?.GoTo(item.Line);
             });
+    }
+
+    /// <summary>A link to a video, maybe to a moment in it.</summary>
+    public void OpenVideoAt(string path, double? seconds)
+    {
+        if (!File.Exists(path)) { ShowToast($"Not found: {Path.GetFileName(path)}"); return; }
+        if (seconds is { } at) Video.OpenAt(path, at);
+        else Video.Open(path);
+    }
+
+    /// <summary>The note a time link or picture goes into: the one in front, at its caret.</summary>
+    private DocumentViewModel? NoteForVideo()
+    {
+        if (!Video.AreControlsShown) { ShowToast("Open a video first"); return null; }
+        if (ActiveDocument is { IsMarkdown: true, Host: not null } note) return note;
+        Video.Flash("Open a note first: it goes where the cursor is", 2.5);
+        ShowToast("Open a note first: the video's links and pictures go where the cursor is");
+        return null;
+    }
+
+    /// <summary>[12:34](talk.mp4#t=754) into the note: a link that opens the video right here.</summary>
+    [RelayCommand]
+    private void LinkMoment()
+    {
+        if (NoteForVideo() is not { } note) return;
+        double at = Math.Floor(Video.CurrentSeconds);
+        string time = VideoViewModel.Time(at);
+        note.Host!.InsertTimeLink(time, Services.Video.TimeLink.Href(Video.FilePath!, note.FilePath, Vault.RootPath, at));
+        Video.Flash($"{time} linked in {note.Title}", 1.8);
+    }
+
+    /// <summary>What the video shows right now, saved with the attachments and put into the note.</summary>
+    [RelayCommand]
+    private async Task PictureMoment()
+    {
+        if (NoteForVideo() is not { } note) return;
+        if (Vault.RootPath is not { } root) { ShowToast("⚠ Open a vault first: pictures are stored inside it"); return; }
+        string name = Services.Video.TimeLink.PictureName(Video.FilePath!, VideoViewModel.Time(Math.Floor(Video.CurrentSeconds)));
+        if (Video.Grab() is not { } picture) { Video.Flash("There's no picture to take"); return; }
+        try
+        {
+            string folder = Path.Combine(root, Settings.AttachmentsFolder);
+            // Packing a 4K picture takes a moment: not on the UI thread, or the video would stutter.
+            string file = await Task.Run(() =>
+            {
+                Directory.CreateDirectory(folder);
+                string path = ImageImport.UniquePath(folder, name);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
+                using var stream = File.Create(path);
+                encoder.Save(stream);
+                return path;
+            });
+            if (!Documents.Contains(note) || note.Host is null) { ShowToast($"🖼 Saved {Path.GetFileName(file)}, but the note is closed"); return; }
+            note.Host.InsertPicture($"![[{Path.GetFileName(file)}]]");
+            Video.Flash($"Picture in {note.Title}", 1.8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ShowToast($"⚠ Couldn't save the picture: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -1366,6 +1436,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
         Add("Video: Open…", null, Icons.OpenFile, () => Video.OpenVideoCommand.Execute(null));
         Add("Video: Play / Pause", null, Icons.Play, Video.TogglePlay);
+        Add("Video: Link This Moment in the Note", "Ctrl+Alt+T", Icons.Timestamp, LinkMoment);
+        Add("Video: Picture of This Moment into the Note", "Ctrl+Alt+P", Icons.InsertImage, () => _ = PictureMoment());
         Add("Video: Next in This Folder", null, Icons.Next, () => { if (Video.HasNext) Video.NextInFolder(); });
         Add("Video: Previous in This Folder", null, Icons.Previous, () => { if (Video.HasPrevious) Video.PreviousInFolder(); });
         Add("Music: Play / Pause", "Ctrl+Alt+Space", Icons.Play, Music.TogglePlay);

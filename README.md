@@ -93,6 +93,11 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   `C` on/off, `G` `H` a tenth of a second earlier or later, five sizes.
 - **Sound tracks**: pick one from the CC button, or `A` for the next.
 
+- **Time links**: `T` on the video, or `Ctrl+Alt+T` while you type, puts `[12:34](talk.mp4#t=754)` at the cursor of your note.
+  Click it in the preview (`Ctrl+Click` in the editor and in Write) and the video opens right there. `[[talk.mp4#t=754]]`
+  works too. Videos outside the vault get a `file://` link.
+- **A picture of this moment**: `S`, or `Ctrl+Alt+P` while you type. Full size, saved with your attachments.
+
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
 - mp3, wav, wma, m4a/aac, flac, ogg and opus. A file that can't be played is skipped, so it doesn't stop the music.
@@ -178,7 +183,9 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 | `Ctrl+Shift+E` / `Ctrl+Shift+M` | Explorer / music panel |
 | `F11` / `Ctrl+Shift+F11` | Zen mode / Focus mode (`Esc` leaves Focus) |
 | `Ctrl+B` / `Ctrl+Shift+B` | Left side / right side |
-| `Ctrl+Alt+Space`, `Ctrl+Alt+←/→` | Music play-pause / previous / next |
+| `Ctrl+Alt+Space` | Play / pause what played last, music or video |
+| `Ctrl+Alt+←/→` | Music previous / next |
+| `Ctrl+Alt+T` / `Ctrl+Alt+P` | Link this moment of the video / a picture of it, into the note |
 | `Ctrl+,` | Settings |
 | `F2` / `Del` (in tree) | Rename / delete |
 

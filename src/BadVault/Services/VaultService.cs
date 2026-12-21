@@ -142,6 +142,10 @@ public sealed partial class VaultService : IDisposable
     [GeneratedRegex(@"!?\[\[(?<target>[^\]\|#\^]+)(?<heading>#[^\]\|]*)?(\|(?<alias>[^\]]*))?\]\]")]
     public static partial Regex WikiLinkRegex();
 
+    /// <summary>[text](target), not ![pictures](x); the target may be in &lt;angle brackets&gt; and have a "title" after it.</summary>
+    [GeneratedRegex(@"(?<!!)\[(?<text>[^\]\n]*)\]\((<(?<target>[^>\n]+)>|(?<target>[^)\s]+))[^)\n]*\)")]
+    public static partial Regex MarkdownLinkRegex();
+
     [GeneratedRegex(@"(?<=^|\s)#(?<tag>[\p{L}_][\p{L}\p{N}_/\-]*)")]
     public static partial Regex TagRegex();
 

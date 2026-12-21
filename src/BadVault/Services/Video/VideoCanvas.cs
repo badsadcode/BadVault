@@ -119,12 +119,7 @@ internal sealed class VideoCanvas : IDisposable
             FreeTextures();
             _frame = _device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1,
                 BindFlags.RenderTarget | BindFlags.ShaderResource));
-            using (var dxgi = _frame.QueryInterface<IDXGISurface>())
-            {
-                Marshal.ThrowExceptionForHR(CreateDirect3D11SurfaceFromDXGISurface(dxgi.NativePointer, out var raw));
-                try { _frameSurface = WinRT.MarshalInterface<IDirect3DSurface>.FromAbi(raw); }
-                finally { Marshal.Release(raw); }
-            }
+            _frameSurface = AsSurface(_frame);
             if (_image is not null)
             {
                 IntPtr handle = IntPtr.Zero;
@@ -152,6 +147,39 @@ internal sealed class VideoCanvas : IDisposable
             if (_disposed || _frameSurface is null) return;
             player.CopyFrameToVideoSurface(_frameSurface);
         }
+    }
+
+    /// <summary>The player's current frame at any size, as a picture to keep (frozen).</summary>
+    public BitmapSource Grab(Windows.Media.Playback.MediaPlayer player, int width, int height)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var frame = _device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1,
+                BindFlags.RenderTarget | BindFlags.ShaderResource));
+            var surface = AsSurface(frame);
+            try { player.CopyFrameToVideoSurface(surface); }
+            finally { (surface as IDisposable)?.Dispose(); }
+            using var readable = _device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1,
+                BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read));
+            _context.CopyResource(readable, frame);
+            var map = _context.Map(readable, 0, MapMode.Read);
+            try
+            {
+                var picture = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, map.DataPointer, (int)map.RowPitch * height, (int)map.RowPitch);
+                picture.Freeze();
+                return picture;
+            }
+            finally { _context.Unmap(readable, 0); }
+        }
+    }
+
+    private static IDirect3DSurface AsSurface(ID3D11Texture2D texture)
+    {
+        using var dxgi = texture.QueryInterface<IDXGISurface>();
+        Marshal.ThrowExceptionForHR(CreateDirect3D11SurfaceFromDXGISurface(dxgi.NativePointer, out var raw));
+        try { return WinRT.MarshalInterface<IDirect3DSurface>.FromAbi(raw); }
+        finally { Marshal.Release(raw); }
     }
 
     /// <summary>Put the newest frame on screen.</summary>

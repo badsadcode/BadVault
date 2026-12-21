@@ -52,7 +52,8 @@ public partial class MainWindow : Window
             new Shortcut("Ctrl+D", "Duplicate line"), new Shortcut("Alt+↑ / ↓", "Move line"),
             new Shortcut("Ctrl+/", "Toggle comment"), new Shortcut("Ctrl+Space", "Autocomplete"),
             new Shortcut("Ctrl+B / I / K", "Bold / italic / link"), new Shortcut("Ctrl+T", "Toggle task"),
-            new Shortcut("F11", "Zen mode"), new Shortcut("Ctrl+Shift+F11", "Focus mode"), new Shortcut("Ctrl+Alt+Space", "Play / pause music"),
+            new Shortcut("F11", "Zen mode"), new Shortcut("Ctrl+Shift+F11", "Focus mode"), new Shortcut("Ctrl+Alt+Space", "Play / pause music or video"),
+            new Shortcut("Ctrl+Alt+T", "Link this moment of the video"), new Shortcut("Ctrl+Alt+P", "Picture from the video"),
         };
 
         StateChanged += (_, _) => UpdateMaximizedState();

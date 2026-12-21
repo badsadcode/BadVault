@@ -47,7 +47,9 @@
         <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding OpenDailyNoteCommand}"/>
         <KeyBinding Gesture="Ctrl+Shift+OemSemicolon" Command="{Binding InsertTimestampCommand}"/>
         <KeyBinding Gesture="F2" Command="{Binding RenameCommand}"/>
-        <KeyBinding Gesture="Ctrl+Alt+Space" Command="{Binding Music.TogglePlayCommand}"/>
+        <KeyBinding Gesture="Ctrl+Alt+Space" Command="{Binding MediaPlayPauseCommand}"/>
+        <KeyBinding Gesture="Ctrl+Alt+T" Command="{Binding LinkMomentCommand}"/>
+        <KeyBinding Gesture="Ctrl+Alt+P" Command="{Binding PictureMomentCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+Right" Command="{Binding Music.NextCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+Left" Command="{Binding Music.PreviousCommand}"/>
         <KeyBinding Key="MediaPlayPause" Command="{Binding MediaPlayPauseCommand}"/>

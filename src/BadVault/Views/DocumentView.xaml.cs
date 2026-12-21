@@ -412,7 +412,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         }
     }
 
-    private void HandleLink(string href)
+    internal void HandleLink(string href)
     {
         var owner = _vm!.Owner;
         if (href.StartsWith(MarkdownRenderer.NoteLinkPrefix))
@@ -430,11 +430,21 @@ public partial class DocumentView : UserControl, IDocumentHost
         else if (href.StartsWith($"https://{MarkdownRenderer.VaultHost}/") && owner.Vault.RootPath is { } root)
         {
             // A relative markdown link to another file in the vault: [text](other.md)
-            string rel = Uri.UnescapeDataString(href[$"https://{MarkdownRenderer.VaultHost}/".Length..]).Split('#')[0];
+            // Cut at "#" before unescaping: "C%23 intro.mp4" is a file with a # in its name.
+            string[] parts = href[$"https://{MarkdownRenderer.VaultHost}/".Length..].Split('#', 2);
+            string rel = Uri.UnescapeDataString(parts[0]);
             string full = Path.GetFullPath(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
-            if (File.Exists(full)) owner.OpenFile(full);
+            if (Services.Video.VideoFormats.IsVideo(full)) owner.OpenVideoAt(full, parts.Length > 1 ? Services.Video.TimeLink.Seconds(Uri.UnescapeDataString(parts[1])) : null);
+            else if (File.Exists(full)) owner.OpenFile(full);
             else if (File.Exists(full + ".md")) owner.OpenFile(full + ".md");
             else owner.ShowToast($"Not found: {rel}");
+        }
+        else if (href.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(href, UriKind.Absolute, out var uri))
+        {
+            // Videos outside the vault. Nothing else: a note from someone else shouldn't start a program with one click.
+            if (Services.Video.VideoFormats.IsVideo(uri.LocalPath))
+                owner.OpenVideoAt(uri.LocalPath, Services.Video.TimeLink.Seconds(Uri.UnescapeDataString(uri.Fragment)));
+            else owner.ShowToast("Links to files outside the vault only open videos");
         }
         else if (href.StartsWith("http://") || href.StartsWith("https://") || href.StartsWith("mailto:"))
         {
@@ -482,7 +492,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         e.Handled = true;
     }
 
-    /// <summary>Ctrl+click on a [[wiki link]] or #tag in the editor follows it.</summary>
+    /// <summary>Ctrl+click on a [[wiki link]], a [link](target) or #tag in the editor follows it.</summary>
     private void OnEditorClick(object sender, MouseButtonEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.Control || _vm is not { IsMarkdown: true }) return;
@@ -499,6 +509,13 @@ public partial class DocumentView : UserControl, IDocumentHost
                 e.Handled = true;
                 return;
             }
+        foreach (Match m in VaultService.MarkdownLinkRegex().Matches(text))
+            if (col >= m.Index && col <= m.Index + m.Length)
+            {
+                FollowMarkdownLink(m.Groups["target"].Value);
+                e.Handled = true;
+                return;
+            }
         foreach (Match m in VaultService.TagRegex().Matches(text))
             if (col >= m.Index && col <= m.Index + m.Length)
             {
@@ -506,6 +523,13 @@ public partial class DocumentView : UserControl, IDocumentHost
                 e.Handled = true;
                 return;
             }
+    }
+
+    /// <summary>A link as written in the note: "talk.mp4#t=754", "https://…", "#heading".</summary>
+    internal void FollowMarkdownLink(string target)
+    {
+        if (target.StartsWith('#')) { ScrollPreviewToHeading(Uri.UnescapeDataString(target[1..]).Replace('-', ' ')); return; }
+        if (Uri.TryCreate(new Uri(_vm!.Owner.Renderer.BaseHref(_vm.FilePath)), target, out var uri)) HandleLink(uri.AbsoluteUri);
     }
 
     /// <summary>Paste an image from the clipboard into a note: saved to the attachments folder and linked.</summary>
@@ -575,6 +599,20 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_vm is { ShowsWrite: true }) { WriteInsertText(text); return; }
         if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
         _controller?.InsertAtCaret(text);
+    }
+
+    public void InsertTimeLink(string text, string href)
+    {
+        if (_vm is { ShowsWrite: true }) { RunWriteScript($"bv.insertLink({JsonSerializer.Serialize(href)}, {JsonSerializer.Serialize(text)})"); return; }
+        if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
+        _controller?.InsertQuietly($"[{text}]({href})", ownLine: false);
+    }
+
+    public void InsertPicture(string markdown)
+    {
+        if (_vm is { ShowsWrite: true }) { WriteInsertText(markdown); return; }
+        if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
+        _controller?.InsertQuietly(markdown, ownLine: true);
     }
 
     public void FocusEditor()

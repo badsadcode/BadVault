@@ -66,6 +66,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="SpeedButton" Style="{StaticResource FlatButton}" Foreground="White" Content="{Binding SpeedText}" Padding="10,4"
                                 ToolTip="Speed (&lt; &gt;)" Click="OnSpeedButton"/>
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Timestamp}" Foreground="White" Margin="6,0,0,0"
+                                ToolTip="Link this moment in the note (T)" Command="{Binding LinkMomentCommand}"/>
+                        <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.InsertImage}" Foreground="White" Margin="6,0,0,0"
+                                ToolTip="Picture of this moment into the note (S)" Command="{Binding PictureMomentCommand}"/>
                         <Button x:Name="SubtitleButton" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Subtitles}" Foreground="White" Margin="6,0,0,0"
                                 ToolTip="Subtitles and sound tracks (C)" Click="OnSubtitleButton"/>
                         <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.FullscreenExit}" Foreground="White" Margin="6,0,0,0"

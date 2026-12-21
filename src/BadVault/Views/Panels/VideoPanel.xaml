@@ -168,6 +168,23 @@
                                 Command="{Binding ToggleFullScreenCommand}"/>
                     </StackPanel>
                 </Grid>
+                <!-- Into the note in front, at its cursor -->
+                <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <Button Style="{StaticResource FlatButton}" Padding="8,4" Command="{Binding LinkMomentCommand}"
+                            ToolTip="A link in your note that opens the video right here (T, or Ctrl+Alt+T while typing)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.Timestamp}" FontSize="12" Margin="0,0,5,0"/>
+                            <TextBlock Text="Link in note" FontSize="11.5"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource FlatButton}" Padding="8,4" Command="{Binding PictureMomentCommand}"
+                            ToolTip="What you see now, as a picture in your note (S, or Ctrl+Alt+P while typing)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="{x:Static bv:Icons.InsertImage}" FontSize="12" Margin="0,0,5,0"/>
+                            <TextBlock Text="Picture" FontSize="11.5"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
             </StackPanel>
 
             <StackPanel x:Name="ProblemArea" Margin="18,10,18,12" Visibility="{Binding HasProblem, Converter={StaticResource BoolToVis}}">

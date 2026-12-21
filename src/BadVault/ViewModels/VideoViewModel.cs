@@ -153,6 +153,37 @@ public sealed partial class VideoViewModel : ObservableObject
         if (at > 0 && !HasProblem) Flash($"Carrying on from {Time(at)}. Home starts over", 3.5);
     }
 
+    /// <summary>Show a video at this moment (a time link in a note) and play.</summary>
+    public void OpenAt(string path, double seconds)
+    {
+        path = Path.GetFullPath(path);
+        ShowRequested?.Invoke();
+        if (AreControlsShown && Duration > 0 && path.Equals(FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            Position = Math.Min(seconds, Duration);
+            Play();
+        }
+        else Load(path, play: true, seconds);
+        if (!HasProblem) Flash(Time(seconds));
+    }
+
+    /// <summary>Where it is right now, to the frame (<see cref="Position"/> follows a fifth of a second behind).</summary>
+    public double CurrentSeconds => HasEnded ? Duration : Engine.PositionSeconds;
+
+    /// <summary>The picture right now, in the video's full size.</summary>
+    public System.Windows.Media.Imaging.BitmapSource? Grab() => Engine.Grab();
+
+    /// <summary>T: a link to this moment into the note.</summary>
+    public event Action? LinkRequested;
+    /// <summary>S: a picture of this moment into the note.</summary>
+    public event Action? PictureRequested;
+
+    [RelayCommand]
+    private void LinkMoment() => LinkRequested?.Invoke();
+
+    [RelayCommand]
+    private void PictureMoment() => PictureRequested?.Invoke();
+
     /// <summary>At the start: the video that was open last time, paused where it was.</summary>
     public void RestoreLast()
     {
@@ -700,6 +731,7 @@ public sealed partial class VideoViewModel : ObservableObject
 
     /// <summary>
     /// The video's keys, while it has the focus: space or K play/pause, ←/→ 5 s, J/L 10 s, ↑/↓ volume, M mute, F full screen, N/P next/previous in the folder, C subtitles, G/H subtitles earlier/later, A sound track,
+    /// T a link to this moment into the note, S a picture of it,
     /// &lt; &gt; speed, , . one frame, Home/End, 0–9 a tenth of the way each, Esc leaves full screen. True when it was one of them.
     /// </summary>
     public bool HandleKey(Key key, ModifierKeys modifiers)
@@ -720,6 +752,8 @@ public sealed partial class VideoViewModel : ObservableObject
                 return true;
             case Key.M: IsMuted = !IsMuted; Flash(IsMuted ? "Muted" : $"Volume {Volume * 100:0}%"); return true;
             case Key.F: ToggleFullScreen(); return true;
+            case Key.T: LinkMoment(); return true;
+            case Key.S: PictureMoment(); return true;
             case Key.C: ToggleSubtitles(); return true;
             case Key.G: ShiftSubtitles(-0.1); return true;
             case Key.H: ShiftSubtitles(0.1); return true;

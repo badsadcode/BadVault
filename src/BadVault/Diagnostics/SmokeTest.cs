@@ -429,6 +429,8 @@ public static class SmokeTest
             Check(!video.IsPlaying && video.HasVideo, "hiding the panel pauses the video");
         }
         Check(video.Recent.Count == 0 || !video.Recent.Any(r => r.Path == clip), "the open video isn't in its own recent list");
+        if (!video.HasProblem) await VideoNoteChecks(window, vm, vault, clip);
+
         // A file neither of Windows' players can read: told plainly, after the second try, with nothing left behind.
         string junk = Path.Combine(vault, "junk.mp4");
         File.WriteAllBytes(junk, Enumerable.Range(0, 50_000).Select(i => (byte)(i * 7)).ToArray());
@@ -445,6 +447,76 @@ public static class SmokeTest
         vm.Layout.Show("Outline");
         File.Delete(clip);
         File.Delete(subs);
+        await Settle(400);
+    }
+
+    /// <summary>Time links and pictures from the video into a note, in the editor and in Write, and following them.</summary>
+    private static async Task VideoNoteChecks(MainWindow window, MainViewModel vm, string vault, string clip)
+    {
+        Step("video and notes");
+        var video = vm.Video;
+        var doc = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (doc is null) { Problems.Add("Video notes: couldn't open Welcome.md"); return; }
+        bool autoSave = vm.Settings.AutoSave;
+        vm.Settings.AutoSave = false;
+        doc.ViewMode = ViewMode.Split;
+        vm.Layout.Show("Video");
+        await Settle(1000);
+        if (doc.IsDirty) doc.Save();
+        string original = doc.Document.Text;
+        var view = (DocumentView)doc.Host!;
+
+        // In the editor, with a word selected: the link goes after it, and the keyboard stays with the video.
+        doc.Document.Insert(doc.Document.TextLength, "\nSmoke note");
+        view.GoTo(doc.Document.LineCount, 7, 4);
+        video.Pause();
+        video.Position = 2;
+        await Settle(500);
+        window.RightHost.Focusable = true;
+        window.RightHost.Focus();
+        vm.LinkMomentCommand.Execute(null);
+        vm.LinkMomentCommand.Execute(null);
+        Check(doc.Document.Text.EndsWith("Smoke note [0:02](clip.mp4#t=2) [0:02](clip.mp4#t=2) "), $"time links go into the note ({doc.Document.Text[^60..]})");
+        Check(window.RightHost.IsKeyboardFocused, "and the keyboard stays where it was");
+        await vm.PictureMomentCommand.ExecuteAsync(null);
+        string picture = Path.Combine(vault, vm.Settings.AttachmentsFolder, "clip 0.02.png");
+        Check(File.Exists(picture) && doc.Document.Text.TrimEnd().EndsWith("\n![[clip 0.02.png]]"), "a picture of the moment is saved and put on its own line");
+        await Settle(1500);
+        Shot(window, "23h-video-note");
+
+        // Clicking the link in the preview, for real.
+        video.Close();
+        for (int i = 0; i < 20 && await view.PreviewEvalAsync("!!document.querySelector('a[href*=\"clip.mp4\"]')") != "true"; i++) await Settle(250);
+        await view.PreviewEvalAsync("document.querySelector('a[href*=\"clip.mp4\"]').click()");
+        for (int i = 0; i < 50 && video.Duration <= 0; i++) await Settle(100);
+        await Settle(300);
+        Check(video.FilePath == clip && video.CurrentSeconds is >= 1.9 and < 4, $"clicking it in the preview opens the video there ({video.CurrentSeconds:0.0})");
+        view.FollowMarkdownLink("clip.mp4#t=1");
+        video.Pause();
+        await Settle(400);
+        Check(video.CurrentSeconds is >= 0.9 and < 2, $"with the video open it jumps ({video.CurrentSeconds:0.0})");
+
+        // Write mode.
+        doc.ViewMode = ViewMode.Write;
+        for (int i = 0; i < 40 && !view.IsWriteReady; i++) await Settle(250);
+        await Settle(800);
+        video.Position = 3;
+        await Settle(300);
+        Check(await view.WriteEvalAsync("bv.select('Smoke note')") == "true", "Write shows the note with the links");
+        vm.LinkMomentCommand.Execute(null);
+        await Settle(200);
+        vm.LinkMomentCommand.Execute(null);
+        await Settle(200);
+        await view.FlushWriteAsync();
+        Check(doc.Document.Text.Contains("Smoke note [0:03](clip.mp4#t=3) [0:03](clip.mp4#t=3) [0:02](clip.mp4#t=2)"), "time links are real links in Write too");
+        Shot(window, "23i-video-note-write");
+
+        doc.ViewMode = ViewMode.Split;
+        while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
+        Check(doc.Document.Text == original, "undo takes it all out again");
+        try { File.Delete(picture); } catch (IOException) { } // the preview may still hold it
+        vm.Settings.AutoSave = autoSave;
+        window.RightHost.Focusable = false;
         await Settle(400);
     }
 

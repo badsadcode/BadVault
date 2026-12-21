@@ -19,6 +19,7 @@
     <Compile Include="..\..\src\BadVault\Services\ThemeFilter.cs" Link="Linked\ThemeFilter.cs" />
     <Compile Include="..\..\src\BadVault\Services\Video\VideoFormats.cs" Link="Linked\VideoFormats.cs" />
     <Compile Include="..\..\src\BadVault\Services\Video\VideoMemory.cs" Link="Linked\VideoMemory.cs" />
+    <Compile Include="..\..\src\BadVault\Services\Video\TimeLink.cs" Link="Linked\TimeLink.cs" />
     <Compile Include="..\..\src\BadVault\Services\Video\Subtitles.cs" Link="Linked\Subtitles.cs" />
     <Compile Include="..\..\src\BadVault\Services\Audio\PlaybackChain.cs" Link="Linked\PlaybackChain.cs" />
     <None Include="Samples\*" CopyToOutputDirectory="PreserveNewest" />

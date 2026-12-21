@@ -4,7 +4,7 @@
 //   host -> page  bv.load(markdown, baseHref)   bv.setTheme(vars, isDark, fontSize)
 //                 bv.command(name)  bv.insertText(text)  bv.flush() -> markdown|null  bv.focus()
 //                 bv.scrollToHeading(text)  bv.setVault({notes, tags})
-//                 bv.setToolbar(show)  bv.insertImage(src, alt)
+//                 bv.setToolbar(show)  bv.insertImage(src, alt)  bv.insertLink(href, text)
 //                 bv.find(replace)  bv.setFocus({on, dim, typewriter, columnChars})
 //                 bv.escape() -> whether the page used the Esc (closed a menu or the find bar)
 //   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
@@ -88,6 +88,8 @@ window.bv = {
   select(text) { return ed ? ed.select(text) : false; },
   insertText(text) { if (ed) { ed.insertText(text); ed.focus(); } },
   insertImage(src, alt) { if (ed) { ed.command('image', { src, alt: alt ?? '' }); ed.focus(); } },
+  /** A video's time link: at the caret, without taking the keyboard from the video. */
+  insertLink(href, text) { return ed ? !!ed.command('insertLink', { href, text }) : false; },
   setToolbar(show) { document.body.classList.toggle('bv-has-toolbar', !!show); },
   focus() { if (!find.isOpen()) ed?.focus(); },
   find(replace) { find.open(!!replace); },

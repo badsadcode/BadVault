@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -504,6 +505,30 @@ public sealed class VideoEngine : IDisposable
     {
         get => _visible;
         set { if (_visible == value) return; _visible = value; if (value) Redraw(); }
+    }
+
+    /// <summary>The picture right now in the video's own full size, without subtitles (frozen); null when there is none.</summary>
+    public BitmapSource? Grab()
+    {
+        if (!_opened || !HasPicture) return null;
+        try
+        {
+            if (_older is not null && Picture is { } drawn)
+            {
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen()) dc.DrawImage(drawn, new Rect(0, 0, VideoWidth, VideoHeight));
+                var picture = new RenderTargetBitmap(VideoWidth, VideoHeight, 96, 96, PixelFormats.Pbgra32);
+                picture.Render(visual);
+                picture.Freeze();
+                return picture;
+            }
+            return _canvas is { } canvas && _player is { } player ? canvas.Grab(player, VideoWidth, VideoHeight) : null;
+        }
+        catch (Exception ex)
+        {
+            App.Note("Video: no picture of this moment", ex);
+            return null;
+        }
     }
 
     private void FitCanvas()

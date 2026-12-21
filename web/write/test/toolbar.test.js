@@ -137,6 +137,36 @@ describe('links and images', () => {
     expect(ed.getMarkdown()).toBe('See:[this page](https://example.com)\n');
   });
 
+  it('time links go in one after another, spaced, and never change the one before', async () => {
+    const ed = await open('See\n');
+    caretAfter(ed, 'See');
+    expect(ed.command('insertLink', { href: 'talk.mp4#t=5', text: '0:05' })).toBe(true);
+    ed.command('insertLink', { href: '../C%23%20%281%29.mp4#t=754', text: '12:34' });
+    ed.insertText(' then this');
+    expect(ed.getMarkdown()).toBe('See [0:05](talk.mp4#t=5) [12:34](../C%23%20%281%29.mp4#t=754) then this\n');
+  });
+
+  it('a time link leaves selected text and a surrounding link alone', async () => {
+    const ed = await open('Go [there](https://a.com) now.\n');
+    ed.select('now');
+    ed.command('insertLink', { href: 'a.mp4#t=1', text: '0:01' });
+    expect(ed.getMarkdown()).toBe('Go [there](https://a.com) now [0:01](a.mp4#t=1).\n');
+    caretAfter(ed, 'the');
+    ed.command('insertLink', { href: 'a.mp4#t=2', text: '0:02' });
+    expect(ed.getMarkdown()).toBe('Go [there](https://a.com) [0:02](a.mp4#t=2) now [0:01](a.mp4#t=1).\n');
+  });
+
+  it('a time link starts an empty note, and is plain text in a code block', async () => {
+    const ed = await open('');
+    ed.command('insertLink', { href: 'a.mp4#t=1', text: '0:01' });
+    expect(ed.getMarkdown().trim()).toBe('[0:01](a.mp4#t=1)');
+    await ed.destroy();
+    const code = await open('```\nx\n```\n');
+    caretAfter(code, 'x');
+    code.command('insertLink', { href: 'a.mp4#t=1', text: '0:01' });
+    expect(code.getMarkdown()).toBe('```\nx[0:01](a.mp4#t=1)\n```\n');
+  });
+
   it('changes and removes the link under the caret', async () => {
     const ed = await open('Go [there](https://a.com) now.\n');
     caretAfter(ed, 'the');

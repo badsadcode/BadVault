@@ -264,7 +264,7 @@ public partial class DocumentView
                 owner.OpenTag(target);
                 break;
             case "url":
-                if (Uri.TryCreate(new Uri(owner.Renderer.BaseHref(_vm.FilePath)), target, out var uri)) HandleLink(uri.AbsoluteUri);
+                FollowMarkdownLink(target);
                 break;
         }
     }
@@ -289,6 +289,13 @@ public partial class DocumentView
     {
         if (!_writeReady || _write?.CoreWebView2 is null) return null;
         try { return await _write.CoreWebView2.ExecuteScriptAsync(script); } catch { return null; }
+    }
+
+    /// <summary>The same for the preview.</summary>
+    internal async Task<string?> PreviewEvalAsync(string script)
+    {
+        if (_preview?.CoreWebView2 is null) return null;
+        try { return await _preview.CoreWebView2.ExecuteScriptAsync(script); } catch { return null; }
     }
 
     /// <summary>Open the page's find bar (Ctrl+F; Ctrl+H / Find and Replace with the replace row).</summary>

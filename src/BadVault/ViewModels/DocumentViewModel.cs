@@ -19,6 +19,10 @@ public interface IDocumentHost
 {
     void GoTo(int line, int column = 1, int selectLength = 0);
     void InsertText(string text);
+    /// <summary>A link to a moment in a video, at the caret. Leaves the keyboard where it is, and replaces nothing.</summary>
+    void InsertTimeLink(string text, string href);
+    /// <summary>A picture (its Markdown), on a line of its own. Leaves the keyboard where it is too.</summary>
+    void InsertPicture(string markdown);
     void FocusEditor();
     void ApplySettings();
     void ShowFind();
