@@ -89,7 +89,7 @@ rest stay as they are.
 | Music organizer, slice 7 | `organize` (files into folders) `rename-pattern` `conflict` |
 | More music views | `album` `artist` `genre` `calendar-month` |
 | Video player | `video` `fullscreen` `fullscreen-exit` `subtitles` `speed` |
-| Scratchpad | `scratchpad` `pin` `unpin` |
+| Sketchpad (draw a sketch; `scratchpad` may serve as its icon) | `sketch` `pen` `highlighter` `eraser` `eraser-rub` `lasso` `line` `arrow` `box` `circle` `text-label` `grid` `clear` `colour` `pen-width` |
 | A note with its own soundtrack | `note-music` |
 | Messages | `info` `warning` `error` `success` |
 
