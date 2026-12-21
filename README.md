@@ -98,6 +98,13 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   works too. Videos outside the vault get a `file://` link.
 - **A picture of this moment**: `S`, or `Ctrl+Alt+P` while you type. Full size, saved with your attachments.
 
+### ✏ Sketchpad
+- **Draw a quick sketch** with the mouse, a pen or a finger: `Ctrl+Alt+D`, *Edit → Draw a sketch…*, or ✎ in Write's toolbar.
+- Pen, highlighter, eraser (whole lines) and rub out, a lasso to move, resize, recolour or delete, eight colours and your own,
+  three widths, undo. Free paper (saved cut to the drawing) or 16:9, square, page; white or see-through.
+- **Put in the note** at its cursor (saved with the attachments as `Sketch 2026-12-21 14.30.png`), **save as picture**
+  anywhere, or **copy**. The PNG keeps the lines inside it, for editing them later. Nothing drawn is lost in a crash.
+
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.
 - mp3, wav, wma, m4a/aac, flac, ogg and opus. A file that can't be played is skipped, so it doesn't stop the music.
@@ -185,6 +192,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 | `Ctrl+B` / `Ctrl+Shift+B` | Left side / right side |
 | `Ctrl+Alt+Space` | Play / pause what played last, music or video |
 | `Ctrl+Alt+←/→` | Music previous / next |
+| `Ctrl+Alt+D` | Draw a sketch into the note |
 | `Ctrl+Alt+T` / `Ctrl+Alt+P` | Link this moment of the video / a picture of it, into the note |
 | `Ctrl+,` | Settings |
 | `F2` / `Del` (in tree) | Rename / delete |

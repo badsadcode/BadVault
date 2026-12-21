@@ -576,6 +576,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The Sketchpad, for the note in front: what's drawn goes there at its cursor.</summary>
+    [RelayCommand]
+    private void InsertSketch() => SketchWindow.Open(this);
+
     [RelayCommand]
     private void OpenNoteLinkItem(NoteLink? link)
     {
@@ -1407,6 +1411,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Edit: Find and Replace", "Ctrl+H", Icons.FindReplace, FindReplace);
         Add("Edit: Go to Line…", "Ctrl+G", Icons.GoToLine, GoToLine);
         Add("Edit: Insert Timestamp", "Ctrl+Shift+;", Icons.Timestamp, InsertTimestamp);
+        Add("Edit: Draw a Sketch…", "Ctrl+Alt+D", Icons.Scratchpad, () => SketchWindow.Open(this));
         Add("Edit: Insert Template…", null, Icons.Template, () => PaletteRequested?.Invoke("template"));
         Add("Search: Search in Vault", "Ctrl+Shift+F", Icons.Search, () => SearchInVault(null));
         Add("View: Toggle Sidebar", "Ctrl+B", Icons.SidebarLeft, ToggleSidebar);

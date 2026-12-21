@@ -187,6 +187,7 @@ public static class SmokeTest
             await VideoChecks(window, vm, vaultDir);
             await FocusChecks(window, vm, vaultDir);
             await WriteChecks(window, vm, vaultDir);
+            await SketchChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -448,6 +449,74 @@ public static class SmokeTest
         File.Delete(clip);
         File.Delete(subs);
         await Settle(400);
+    }
+
+    /// <summary>The Sketchpad: open it for a note, draw, put it in, and from Write's toolbar.</summary>
+    private static async Task SketchChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("sketchpad");
+        var doc = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (doc is null) { Problems.Add("Sketch: couldn't open Welcome.md"); return; }
+        bool autoSave = vm.Settings.AutoSave;
+        vm.Settings.AutoSave = false;
+        doc.ViewMode = ViewMode.Split;
+        await Settle(800);
+        if (doc.IsDirty) doc.Save();
+        string original = doc.Document.Text;
+
+        vm.InsertSketchCommand.Execute(null);
+        await Settle(1000);
+        var sketch = SketchWindow.Current;
+        Check(sketch is { IsVisible: true } && sketch.ViewModel.CanPutInNote, "Ctrl+Alt+D opens the Sketchpad, for the note in front");
+        if (sketch is null) return;
+        var pad = sketch.ViewModel;
+        void Line(params (double X, double Y)[] points)
+        {
+            pad.Strokes.Add(new System.Windows.Ink.Stroke(new System.Windows.Input.StylusPointCollection(
+                points.Select(p => new System.Windows.Input.StylusPoint(p.X, p.Y))), pad.DrawingAttributes));
+            pad.Commit();
+        }
+        Line((60, 80), (160, 60), (260, 120), (320, 220));
+        pad.Color = ViewModels.SketchViewModel.Colors[2];
+        pad.WidthIndex = 2;
+        Line((80, 260), (380, 250));
+        pad.Tool = ViewModels.SketchTool.Highlighter;
+        pad.Color = ViewModels.SketchViewModel.Colors[4];
+        Line((70, 160), (400, 170));
+        await Settle(600);
+        Check(sketch.Canvas.Strokes.Count == 3 && pad.CanUndo, "lines drawn on the paper show in it");
+        Shot(sketch, "31-sketchpad");
+
+        pad.PutInNoteCommand.Execute(null);
+        await Settle(1200);
+        var link = System.Text.RegularExpressions.Regex.Match(doc.Document.Text, @"!\[\[(Sketch [^\]]+\.png)\]\]");
+        string file = link.Success ? Path.Combine(vault, vm.Settings.AttachmentsFolder, link.Groups[1].Value) : "";
+        Check(SketchWindow.Current is null && link.Success && File.Exists(file)
+              && Services.Sketch.SketchFile.ReadStrokes(File.ReadAllBytes(file)) is { } inside && inside.Info.Paper == "White",
+              $"Put in the note: the window closes, the PNG has its strokes, and the note has {link.Value}");
+        var view = (DocumentView)doc.Host!;
+        string? img = null;
+        for (int i = 0; i < 20 && img is not "true"; i++) { await Settle(250); img = await view.PreviewEvalAsync("[...document.images].some(i => i.src.includes('Sketch') && i.complete && i.naturalWidth > 100)"); }
+        Check(img == "true", "the preview shows the sketch");
+        Shot(window, "32-sketch-in-note");
+
+        // From Write's toolbar.
+        doc.ViewMode = ViewMode.Write;
+        for (int i = 0; i < 40 && !view.IsWriteReady; i++) await Settle(250);
+        await Settle(600);
+        await view.WriteEvalAsync("document.querySelector('.bv-toolbar [data-cmd=sketch]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))");
+        for (int i = 0; i < 20 && SketchWindow.Current is null; i++) await Settle(250);
+        Check(SketchWindow.Current is { IsVisible: true }, "Write's sketch button opens it too");
+        SketchWindow.Current?.Close(); // nothing drawn: closes without asking
+        await Settle(500);
+        Check(SketchWindow.Current is null, "with nothing drawn it closes at once");
+
+        doc.ViewMode = ViewMode.Split;
+        while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
+        Check(doc.Document.Text == original, "undo takes the sketch out of the note");
+        await Settle(800);
+        try { File.Delete(file); } catch (IOException) { }
+        vm.Settings.AutoSave = autoSave;
     }
 
     /// <summary>Time links and pictures from the video into a note, in the editor and in Write, and following them.</summary>

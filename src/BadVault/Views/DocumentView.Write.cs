@@ -204,6 +204,9 @@ public partial class DocumentView
             case "pickImage":
                 PickWriteImage();
                 break;
+            case "sketch":
+                _vm.Owner.InsertSketchCommand.Execute(null);
+                break;
         }
     }
 

@@ -110,6 +110,14 @@ public sealed class AppSettings
     /// <summary>1 is normal.</summary>
     public double SubtitleSize { get; set; } = 1;
 
+    // Sketchpad
+    public string SketchColor { get; set; } = "#1F2328";
+    public int SketchWidth { get; set; } = 1;
+    public string SketchPaper { get; set; } = "Free";
+    public bool SketchTransparent { get; set; }
+    /// <summary>The window's [left, top, width, height].</summary>
+    public double[]? SketchBounds { get; set; }
+
     // Notes
     public string DailyNotesFolder { get; set; } = "Daily";
     public string TemplatesFolder { get; set; } = "Templates";

@@ -49,6 +49,7 @@
         <KeyBinding Gesture="F2" Command="{Binding RenameCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+Space" Command="{Binding MediaPlayPauseCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+T" Command="{Binding LinkMomentCommand}"/>
+        <KeyBinding Gesture="Ctrl+Alt+D" Command="{Binding InsertSketchCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+P" Command="{Binding PictureMomentCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+Right" Command="{Binding Music.NextCommand}"/>
         <KeyBinding Gesture="Ctrl+Alt+Left" Command="{Binding Music.PreviousCommand}"/>
@@ -215,6 +216,7 @@
                         <MenuItem Header="Go to line…" InputGestureText="Ctrl+G" Command="{Binding GoToLineCommand}"/>
                         <Separator/>
                         <MenuItem Header="Insert timestamp" Tag="{x:Static bv:Icons.Timestamp}" InputGestureText="Ctrl+Shift+;" Command="{Binding InsertTimestampCommand}"/>
+                        <MenuItem Header="Draw a sketch…" Tag="{x:Static bv:Icons.Scratchpad}" InputGestureText="Ctrl+Alt+D" Command="{Binding InsertSketchCommand}"/>
                         <MenuItem Header="Command palette" Tag="{x:Static bv:Icons.Command}" InputGestureText="Ctrl+Shift+P" Command="{Binding ShowCommandsCommand}"/>
                     </MenuItem>
                     <MenuItem Header="_View">

@@ -25,6 +25,7 @@ const ICONS = {
   link: svg(icons.webLinkIcon),
   wikilink: svg(icons.wikiLinkIcon),
   image: svg(icons.insertImageIcon),
+  sketch: svg(icons.scratchpadIcon),
   table: svg(icons.tableIcon),
   rule: svg(icons.dividerIcon),
   find: svg(icons.searchIcon),
@@ -72,6 +73,7 @@ const GROUPS = [
     { id: 'link', html: ICONS.link, title: 'Web link (Ctrl+K)' },
     { id: 'wikilink', html: ICONS.wikilink, title: 'Link to another note' },
     { id: 'image', html: ICONS.image, title: 'Insert image…' },
+    { id: 'sketch', html: ICONS.sketch, title: 'Draw a sketch… (Ctrl+Alt+D)' },
     { id: 'table', html: ICONS.table, title: 'Insert table' },
     { id: 'rule', html: ICONS.rule, title: 'Divider line' },
   ],
@@ -100,11 +102,11 @@ const TABLE_GROUPS = [
 const OFF_IN_TABLE = ['h1', 'h2', 'h3', 'table', 'rule'];
 
 /**
- * opts.run(name, arg): run a named command. opts.onImage(): ask the host for a picture.
+ * opts.run(name, arg): run a named command. opts.onImage(): ask the host for a picture. opts.onSketch(): ask it for a drawing.
  * opts.onFind(): open the find bar.
  * Returns { plugin, openLink() }. The bar shows while <body> has the bv-has-toolbar class.
  */
-export function createTopBar({ run, onImage, onFind }) {
+export function createTopBar({ run, onImage, onSketch, onFind }) {
   const bar = document.createElement('div');
   bar.id = 'toolbar';
   bar.className = 'bv-toolbar';
@@ -249,6 +251,7 @@ export function createTopBar({ run, onImage, onFind }) {
         calloutMenu(el); return;
       case 'link': linkBox(el); return;
       case 'image': onImage?.(); return;
+      case 'sketch': onSketch?.(); return;
       case 'find': onFind?.(); return;
       default: run(id);
     }
@@ -271,7 +274,7 @@ export function createTopBar({ run, onImage, onFind }) {
     buttons.get('redo').el.disabled = redoDepth(state) === 0;
     // Inside a code block only plain text makes sense.
     const inCode = st.block === 'codeblock';
-    for (const id of ['bold', 'italic', 'strike', 'code', 'link', 'wikilink', 'image', 'table'])
+    for (const id of ['bold', 'italic', 'strike', 'code', 'link', 'wikilink', 'image', 'sketch', 'table'])
       buttons.get(id).el.disabled = inCode;
     // In a table: show the table's buttons in place of lists and blocks.
     for (const g of groups) g.el.hidden = g.kind === 'table' ? !st.table : g.kind === 'notInTable' && st.table;

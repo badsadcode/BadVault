@@ -1,6 +1,6 @@
 # Sketchpad: plan
 
-Status: planned (2026-12-21), nothing built yet. Roadmap item 8 in `HANDOFF.md`.
+Status: slice 1 built (2026-12-21), slice 2 is next. Roadmap item 8 in `HANDOFF.md`.
 
 A small place to draw a quick sketch: a layout idea, an arrow on a screenshot, a level map, a doodle. Saved as a picture,
 or straight into a note at the cursor. Mouse, pen or touch.
@@ -17,7 +17,7 @@ or straight into a note at the cursor. Mouse, pen or touch.
 
 ## Slices (in order)
 
-### 1. Draw and save
+### 1. Draw and save ✅
 - A **Sketchpad window**: the paper in the middle, tools along the top. It opens from *Edit → Insert sketch*, Write's
   toolbar, the command palette and `Ctrl+Shift+K`; it remembers its size and place.
 - Tools: **pen** (three widths), **highlighter**, **eraser** (whole lines, or by rubbing), **select** (lasso: move,
@@ -27,6 +27,12 @@ or straight into a note at the cursor. Mouse, pen or touch.
   something drawn asks first.
 - The PNG keeps the strokes inside; it's cropped to what was drawn plus a margin, so a small doodle isn't a huge picture.
   *Size: M.*
+
+**Built as planned, with:** `Ctrl+Alt+D` (not `Ctrl+Shift+K`: the editor deletes lines with that). Tools are words until
+Tom's icons come. Paper and see-through sit in the bottom bar. Every change is a draft too (`sketch-draft.isf`), so a crash
+loses nothing: the next Sketchpad starts with it. Keys in the window: P, H, E, R, L for the tools, 1–3 widths, `Ctrl+A`
+picks everything, `Ctrl+Enter` puts it in the note, `Ctrl+S` saves as, `Esc` closes (asking first when something's drawn).
+A new colour with lines picked recolours them, as one undo step.
 
 ### 2. Edit again, draw on pictures
 - **Open a sketch again**: double-click it in the preview, *Edit sketch* on it in the Explorer's menu, or from Write.

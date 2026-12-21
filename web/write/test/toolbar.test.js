@@ -216,13 +216,13 @@ describe('links and images', () => {
 describe('toolbar', () => {
   async function withBar(markdown) {
     let ed;
-    const images = [];
-    const bar = createTopBar({ run: (n, a) => ed.command(n, a), onImage: () => images.push(1) });
+    const images = [], sketches = [];
+    const bar = createTopBar({ run: (n, a) => ed.command(n, a), onImage: () => images.push(1), onSketch: () => sketches.push(1) });
     document.body.classList.add('bv-has-toolbar');
     ed = await open(markdown, { plugins: [bar.plugin] });
     const btn = (id) => document.querySelector(`.bv-toolbar [data-cmd="${id}"]`);
     const press = (id) => btn(id).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-    return { ed, btn, press, images };
+    return { ed, btn, press, images, sketches };
   }
 
   it('has a button for every basic action', async () => {
@@ -287,5 +287,14 @@ describe('toolbar', () => {
     const { press, images } = await withBar('Hi\n');
     press('image');
     expect(images.length).toBe(1);
+  });
+
+  it('the sketch button asks BadVault for a drawing, not in a code block', async () => {
+    const { press, btn, sketches, ed } = await withBar('Hi\n\n```\ncode\n```\n');
+    press('sketch');
+    expect(sketches.length).toBe(1);
+    caretAfter(ed, 'code');
+    ed.view().dispatch(ed.view().state.tr);
+    expect(btn('sketch').disabled).toBe(true);
   });
 });

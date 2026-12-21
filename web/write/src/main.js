@@ -10,6 +10,7 @@
 //   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
 //                 {type:'key', key}  (shortcuts the page doesn't own)
 //                 {type:'pickImage'}  (toolbar: ask for a picture; host answers with bv.insertImage)
+//                 {type:'sketch'}     (toolbar: open BadVault's Sketchpad; the drawing comes back as ![[…]] text)
 
 import { createEditor } from './editor.js';
 import { propertiesBox } from './properties.js';
@@ -54,6 +55,7 @@ const focusMode = createFocus();
 const topbar = createTopBar({
   run: (name, arg) => ed?.command(name, arg),
   onImage: () => post({ type: 'pickImage' }),
+  onSketch: () => post({ type: 'sketch' }),
   onFind: () => find.open(false),
 });
 document.body.classList.add('bv-has-toolbar');
