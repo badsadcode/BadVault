@@ -120,12 +120,15 @@ public partial class SketchPadView : UserControl
         ToolRow.Children.Remove(UndoGroup);
         ToolGroups.Children.Remove(UndoGroup);
         SaveRow.Children.Remove(PaperGroup);
+        SaveRow.Children.Remove(HintLine);
         SaveGroup.Children.Remove(OtherSaves);
         MorePanel.Children.Clear();
         if (fold)
         {
             ToolGroups.Children.Add(UndoGroup);
             MorePanel.Children.Add(PaperGroup);
+            DockPanel.SetDock(HintLine, Dock.Top); // a line of its own, always as high, so the paper doesn't jump
+            SaveRow.Children.Insert(0, HintLine);
             MorePanel.Children.Add(OtherSaves);
         }
         else
@@ -133,7 +136,12 @@ public partial class SketchPadView : UserControl
             ToolRow.Children.Insert(0, UndoGroup);
             SaveRow.Children.Insert(1, PaperGroup);
             SaveGroup.Children.Insert(0, OtherSaves);
+            SaveRow.Children.Add(HintLine); // the last one gets the room that's left
         }
+        HintLine.TextWrapping = fold ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        HintLine.Height = fold ? 34 : double.NaN;
+        HintLine.Margin = new Thickness(0, 0, 0, fold ? 4 : 0);
+        BuildSwatches();
         PaperGroup.Margin = new Thickness(0, 0, fold ? 0 : 16, fold ? 8 : 0);
         MoreButton.Visibility = fold ? Visibility.Visible : Visibility.Collapsed;
         ToolBar.Padding = SaveBar.Padding = new Thickness(fold ? 10 : 16, fold ? 6 : 10, fold ? 10 : 16, fold ? 6 : 10);
@@ -354,7 +362,7 @@ public partial class SketchPadView : UserControl
             bool on = hex.Equals(_vm.Color, StringComparison.OrdinalIgnoreCase);
             var swatch = new Button
             {
-                Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(1, 0, 1, 0), Cursor = Cursors.Hand,
+                Width = _folded ? 22 : 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(_folded ? 0 : 1, 0, _folded ? 0 : 1, 0), Cursor = Cursors.Hand,
                 ToolTip = hex, Focusable = false,
                 Template = SwatchTemplate(Shown((Color)ColorConverter.ConvertFromString(hex)), on),
             };

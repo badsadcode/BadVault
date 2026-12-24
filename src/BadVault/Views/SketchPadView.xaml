@@ -84,10 +84,10 @@
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Group}" Padding="6,3">
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel x:Name="Swatches" Orientation="Horizontal"/>
+                        <WrapPanel>
+                            <WrapPanel x:Name="Swatches"/>
                             <Button x:Name="CustomButton" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Add}" Width="24" Height="24" ToolTip="Another colour" Click="OnCustomColor"/>
-                        </StackPanel>
+                        </WrapPanel>
                     </Border>
                     <Border Style="{StaticResource Group}">
                         <StackPanel x:Name="WidthButtons" Orientation="Horizontal"/>
@@ -128,7 +128,7 @@
                         <StackPanel x:Name="MorePanel" Margin="8" MaxWidth="260"/>
                     </ContentControl>
                 </Popup>
-                <TextBlock Text="{Binding Hint}" ToolTip="{Binding Hint}" Foreground="{DynamicResource TextDim}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="HintLine" Text="{Binding Hint}" ToolTip="{Binding Hint}" Foreground="{DynamicResource TextDim}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
 
