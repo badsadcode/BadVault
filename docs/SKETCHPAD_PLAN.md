@@ -82,5 +82,5 @@ None of these hold up slice 1; the first answer is what happens unless Tom says 
 
 ## Icons it will need (for Tom's set)
 `sketch` (the feature itself; the unused `scratchpad` icon may already do), `pen`, `highlighter`, `eraser`,
-`eraser-rub`, `lasso`, `line`, `arrow`, `box`, `circle`, `text-label`, `grid`, `clear`, `colour`, `pen-width`.
+`eraser-rub`, `lasso`, `grid`, `clear`, `colour`, `pen-width`.
 Until then, slice 1 uses what's there or plain shapes.
