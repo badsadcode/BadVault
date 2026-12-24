@@ -1,0 +1,239 @@
+BadVault smoke test: PASS
+Problems: 0
+
+Notes:
+  - toast: 📚 Opened vault "SampleVault" (4 notes)
+  - ok: editing marks the document dirty
+  - ok: unsaved edit is mirrored to a draft
+  - ok: save succeeds
+  - ok: saving deletes the draft
+  - ok: saved text is on disk
+  - ok: the version before the save is in history
+  - ok: second save succeeds
+  - ok: forced snapshot is kept
+  - ok: undoing to the saved text drops the draft
+  - toast: ♻ Recovered unsaved changes in 1 file(s). Ctrl+Z steps back to the saved version.
+  - ok: a leftover draft is recovered into the editor
+  - ok: Ctrl+Z after recovery returns to the saved version
+  - ok: no temp files left in the vault (0 found)
+  - ok: the mini player shows once there is a track
+  - toast: Music moved to the right
+  - ok: Music docks on the right
+  - ok: the right side shows the Music panel
+  - ok: the right activity bar has a Music icon
+  - toast: Music moved to its own window
+  - ok: Music pops out into its own window
+  - ok: the popped-out panel left the right side
+  - ok: closing the pop-out docks Music back on the right
+  - toast: Music moved to the left
+  - ok: Explorer is back on the left
+  - ok: ✕ hides the mini player, ♫ waits in the status bar
+  - ok: ♫ brings the mini player back
+  - ok: a narrow window folds the right side away and keeps the left
+  - ok: widening the window brings the right side back
+  - ok: the Music panel is showing for the queue checks
+  - toast: 🎵 Added “Neon Rain” to up next
+  - toast: 🎵 Added “Static Bloom” to up next
+  - toast: 🎵 “Glass Harbour” will play next
+  - ok: Play next goes to the front, Add to up next to the end
+  - ok: the switch counts the queue (Up next · 3)
+  - ok: Up next swaps the song list for the queue
+  - ok: the queue view lists the three songs
+  - ok: moving a queued song reorders up next
+  - ok: up next is remembered in settings
+  - ok: Clear empties up next and shows the hint
+  - toast: 🎵 Added 3 songs
+  - ok: a music folder is scanned, sorted (a,b,c)
+  - ok: loose songs stay in the list
+  - toast: 🎵 Music library: 1 new, 1 gone
+  - ok: a rescan finds new and deleted songs (aa,b,c)
+  - ok: songs that didn't change are left alone
+  - ok: the library is saved and the progress line is gone
+  - ok: songs group by folder (#bv-smoke-music-4344,aa,b,#sub,c,#SampleVault,Badsaidh - Morvayana Call 6f,Neon Rain,Static Bloom,Glass Harbour)
+  - ok: a heading folds its songs up
+  - ok: filtering looks inside folded groups
+  - ok: songs sort by title (aa,b,Badsaidh - Morvayana Call 6f,c,Glass Harbour,Neon Rain,Static Bloom)
+  - ok: rated songs sort by their stars
+  - ok: the playing song can be rated
+  - ok: a moved song keeps its stars
+  - ok: a new user starts with five smart collections
+  - toast: 🎵 Made the playlist “Smoke mix”
+  - ok: the Playlists page lists them, playlists first
+  - ok: opening a playlist shows its songs in its order (Neon Rain,Static Bloom,Glass Harbour)
+  - ok: songs in a playlist can be moved (Glass Harbour,Neon Rain,Static Bloom)
+  - ok: one step down (Neon Rain,Glass Harbour,Static Bloom)
+  - ok: and taken out, without leaving the library
+  - toast: Exported “Smoke mix”
+  - toast: 🎵 Imported “Smoke mix 2”: 2 songs
+  - ok: a playlist can be exported and imported
+  - ok: a smart collection fills itself
+  - ok: the Songs tab is the whole library again
+  - ok: the rule editor builds rules
+  - ok: and doesn't accept nonsense
+  - toast: 🎵 Added 2 songs
+  - ok: the tag editor starts with nothing to save, and shows that values differ
+  - ok: big artwork is made smaller (Changes artist, album, track numbers, artwork; New: 1200 × 1200, 22 KB)
+  - toast: 🏷 Changed the tags of 2 songs
+  - ok: tags are written and the list shows them
+  - ok: the file has its number and artwork, and no title it was never given
+  - ok: the change can be undone
+  - toast: 🏷 Put back the tags of 2 songs
+  - ok: undo gives back the very same files
+  - ok: and nothing else is left behind
+  - toast: 🎵 Made the playlist “Moving movingMix”
+  - ok: the organizer shows what would happen, and does nothing yet (2 will move)
+  - ok: songs without the tag stay where they are
+  - ok: a mistake in the pattern is explained
+  - toast: 📁 Moved 2 songs
+  - ok: songs are moved and the list follows
+  - ok: with their stars and their place in a playlist
+  - toast: 🎵 Your music library is up to date
+  - ok: a scan afterwards finds nothing new
+  - toast: 📁 Put back 2 songs
+  - ok: undo puts the files back and removes the folder it made
+  - ok: and everything that refers to them
+  - toast: 🎵 Music library: 1 new
+  - ok: a song's menu offers its folders
+  - toast: “A game” is left alone: 1 song fewer in the list. Settings → Music undoes that
+  - ok: a folder that is left alone disappears from the list at once
+  - toast: 🎵 Your music library is up to date
+  - ok: a scan doesn't bring it back, and its files are still there
+  - ok: and it can be music again
+  - ok: the sliders button opens the equalizer
+  - ok: a preset moves the sliders and turns the equalizer on
+  - ok: moving a slider leaves the preset
+  - toast: 🎚 Saved the “Smoke” preset
+  - ok: your own preset is saved and selected
+  - toast: Deleted the “Smoke” preset
+  - ok: and can be deleted
+  - ok: loudness levelling is remembered
+  - ok: everything off again
+  - ok: Esc closes the equalizer
+  - ok: the Video panel is on the right, empty
+  - ok: opening a video shows its panel
+  - ok: the video plays (6 frames, drawn (248, 140, False))
+  - ok: the video has the media keys
+  - ok: the subtitle file next to it shows by itself (Subtitles from clip.srt)
+  - ok: Windows' overlay shows the video (Video, Playing)
+  - toast: Video moved to its own window
+  - ok: it plays on while the panel moves to its own window
+  - ok: the pin keeps the pop-out above other programs
+  - ok: a pinned pop-out stays while BadVault is minimized
+  - ok: unpinned it belongs to the main window again
+  - ok: full screen opens
+  - ok: it covers the whole screen (1024x768)
+  - ok: frames are drawn at the video's full size (320 -> (320, 180, False))
+  - ok: the subtitles go up above the controls (120)
+  - ok: the controls fade away while it plays
+  - ok: and down again when they fade
+  - ok: Esc leaves it, and the frames are small again
+  - toast: Video moved to the right
+  - ok: and back
+  - ok: hiding the panel pauses the video
+  - ok: the open video isn't in its own recent list
+  - ok: time links go into the note ( two.
+
+Smoke note [0:02](clip.mp4#t=2) [0:02](clip.mp4#t=2) )
+  - ok: and the keyboard stays where it was
+  - ok: a picture of the moment is saved and put on its own line
+  - ok: clicking it in the preview opens the video there (2.3)
+  - ok: with the video open it jumps (1.0)
+  - ok: Write shows the note with the links
+  - ok: time links are real links in Write too
+  - ok: undo takes it all out again
+  - ok: a file that isn't a video says so (Windows doesn't recognise it as a video it can play. The file may be damaged, or in a rare format.)
+  - ok: put away: it's in recently watched, and the media keys are the music's again
+  - ok: Focus hides the title bar and status bar
+  - ok: Focus hides the side panels
+  - ok: Focus hides the mini player
+  - ok: Focus fills the screen (1024 wide)
+  - ok: Focus leaves the tab's own view mode alone
+  - ok: the Focus bar shows for a moment on entry
+  - ok: …and then fades so it's just the page
+  - ok: a word goal fills up as you write (24 / 20 words  🎯)
+  - toast: ✍ Focus session: 24 / 20 words  🎯
+  - ok: F11 leaves Focus and brings the chrome back
+  - ok: the window goes back to its size
+  - ok: Write mode loads the note into the editor page
+  - ok: opening a note in Write mode changes nothing
+  - ok: the heading can be selected
+  - ok: typing in Write mode changes exactly that text in the Markdown
+  - ok: …and marks the note unsaved
+  - ok: text can be selected in the page
+  - ok: the bold command wraps the selection in **
+  - ok: formatting in Write mode leaves the sidebar alone
+  - ok: undo returns to the saved note
+  - ok: the page follows changes made outside it ("Welcome to BadVault")
+  - ok: the formatting toolbar is shown
+  - ok: a callout's title is bold on its own line
+  - ok: typing / opens the block menu
+  - ok: Esc closes the block menu
+  - ok: selecting text shows the formatting bubble
+  - ok: in a table the toolbar shows the table buttons
+  - ok: no floating table bar while the toolbar is on
+  - ok: Find in Write mode opens the page's find bar and counts the matches
+  - ok: …and highlights them, the current one brighter
+  - ok: Find and Replace shows the replace row
+  - ok: Focus mode stays in Write mode
+  - ok: Focus in Write hides the toolbar
+  - ok: Focus in Write dims all but the current paragraph
+  - ok: Esc in Focus closes the find bar first
+  - ok: …and the next Esc leaves Focus
+  - ok: leaving Focus brings the page back to normal
+  - ok: undo removes everything the Write UI checks added
+  - ok: leaving Write mode leaves the text alone
+  - ok: Ctrl+Alt+D opens the Sketchpad, for the note in front
+  - ok: lines drawn on the paper show in it
+  - toast: ✏ Put in Welcome
+  - ok: it goes under the cursor's line, which stays whole (![[Sketch 2026-12-24 03.08.png]])
+  - ok: Put in the note: the window closes, the PNG has its strokes, and the note has ![[Sketch 2026-12-24 03.08.png]]
+  - ok: the preview shows the sketch
+  - ok: double-click on the sketch in the preview: all its lines are back
+  - toast: ✏ Saved Sketch 2026-12-24 03.08.png
+  - ok: saved into the same file, and the preview shows the new one
+  - ok: double-click on a picture: it's the paper
+  - toast: ✏ Saved photo smoke (sketch).png; the note shows it now
+  - ok: a copy is saved, that one link shows it, and the picture itself is untouched
+  - ok: from Write the drawn-on picture opens with its line
+  - ok: Write's sketch button opens it too
+  - ok: with nothing drawn it closes at once
+  - ok: undo takes the sketch out of the note
+  - ok: dragging draws a box (55.5,55.5,209,129)
+  - ok: a line held still at its end becomes straight (2 points)
+  - ok: undo gives the hand's line back
+  - ok: without holding still it stays as drawn
+  - ok: a click with the text tool: somewhere to write
+  - ok: a click elsewhere: it's on the paper
+  - ok: a click with the lasso picks the text by its words
+  - ok: and it can be dragged away (60)
+  - ok: the eraser takes it away
+  - ok: the Sketchpad closes
+  - ok: the Sketchpad docks on the right
+  - ok: Ctrl+Alt+D goes to the panel when it's in sight
+  - ok: into its window, with what's drawn
+  - ok: and back into the panel
+  - ok: hidden with something drawn: Ctrl+Alt+D brings it back
+  - toast: ✏ Put in Welcome
+  - ok: put in the note: the panel has a new sheet
+  - ok: with the panel out of sight it opens in its window
+  - ok: and the panel has a pad again after that
+  - toast: 🎨 Night theme
+  - ok: theme "Night" applies
+  - toast: 🎨 Daylight theme
+  - ok: theme "Daylight" applies
+  - toast: 🎨 Ember theme
+  - ok: theme "Ember" applies
+  - toast: 🎨 Frost theme
+  - ok: theme "Frost" applies
+  - toast: 🎨 High Contrast theme
+  - ok: theme "High Contrast" applies
+  - toast: 🎨 Moss theme
+  - ok: theme "Moss" applies
+  - toast: 🎨 Daylight theme
+  - ok: accent override applies
+  - toast: 🎨 Night theme
+  - ok: searching the settings finds one in another section (Tab size)
+  - ok: a section shows only its own settings
+  - ok: the Music section is there
+  - ok: theme browser lists favourites first
+  - ok: closing the theme browser keeps the theme
