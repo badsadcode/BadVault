@@ -32,7 +32,7 @@ public partial class SketchWindow : Window
     private bool _saved, _keepDraft, _fillingPapers;
 
     internal SketchViewModel ViewModel => _vm;
-    internal InkCanvas Canvas => Ink;
+    internal InkCanvas InkSurface => Ink;
 
     /// <summary>Open the Sketchpad for the note in front (or none).</summary>
     public static void Open(MainViewModel main)
@@ -100,11 +100,12 @@ public partial class SketchWindow : Window
         vm.PropertyChanged += OnVmChanged;
         vm.Saved += _ => { _saved = true; Close(); };
         vm.AskWhere = AskWhere;
-        Ink.StrokeCollected += (_, _) => vm.Commit();
+        Ink.StrokeCollected += OnStrokeCollected;
+        HookShapes();
         Ink.StrokeErased += (_, _) => vm.Commit();
-        Ink.SelectionMoved += (_, _) => vm.Commit(force: true);
-        Ink.SelectionResized += (_, _) => vm.Commit(force: true);
-        Ink.SelectionChanged += (_, _) => vm.Selection = Ink.GetSelectedStrokes();
+        Ink.SelectionMoved += (_, _) => { vm.Commit(force: true); Over.Picked = vm.Selection; };
+        Ink.SelectionResized += (_, _) => { vm.Commit(force: true); Over.Picked = vm.Selection; };
+        Ink.SelectionChanged += (_, _) => Over.Picked = vm.Selection = Ink.GetSelectedStrokes();
         // Rubbing out changes the lines many times in one go: one undo step when the pen or mouse lets go.
         Ink.PreviewMouseUp += (_, _) => Dispatcher.BeginInvoke(() => vm.Commit());
         Ink.PreviewStylusUp += (_, _) => Dispatcher.BeginInvoke(() => vm.Commit());
@@ -139,15 +140,28 @@ public partial class SketchWindow : Window
     {
         switch (e.PropertyName)
         {
+            case nameof(SketchViewModel.Strokes):
+                Over.Picked = null;
+                break;
+            case nameof(SketchViewModel.Grid):
+                ApplyGrid();
+                break;
             case nameof(SketchViewModel.Tool):
+                EndDrag(keep: false);
+                FinishText();
+                ApplyTool();
+                break;
             case nameof(SketchViewModel.DrawingAttributes):
                 ApplyTool();
                 break;
             case nameof(SketchViewModel.Color):
                 BuildSwatches();
+                Over.Picked = _vm.Selection;
+                if (_writing is { } colored) { colored.Color = _vm.InkColor; LookOfText(); }
                 break;
             case nameof(SketchViewModel.WidthIndex):
                 BuildWidths();
+                if (_writing is { } sized) { sized.Size = _vm.TextSize; LookOfText(); }
                 break;
             case nameof(SketchViewModel.Papers):
                 FillPapers();
@@ -176,21 +190,26 @@ public partial class SketchWindow : Window
             SketchTool.Eraser => InkCanvasEditingMode.EraseByStroke,
             SketchTool.Rub => InkCanvasEditingMode.EraseByPoint,
             SketchTool.Lasso => InkCanvasEditingMode.Select,
-            _ => InkCanvasEditingMode.Ink,
+            SketchTool.Pen or SketchTool.Highlighter => InkCanvasEditingMode.Ink,
+            _ => InkCanvasEditingMode.None, // shapes and texts: see SketchWindow.Shapes.cs
         };
+        Ink.UseCustomCursor = Ink.EditingMode == InkCanvasEditingMode.None;
+        Ink.Cursor = _vm.Tool == SketchTool.Text ? Cursors.IBeam : Ink.UseCustomCursor ? Cursors.Cross : null;
     }
 
     private void ApplyPaper()
     {
+        FinishText();
         var paper = _vm.Paper;
         Brush sheet = _vm.Transparent ? (Brush)FindResource("Checks") : Brushes.White;
-        Ink.Background = paper.IsPicture ? new ImageBrush(_vm.Picture) { Stretch = Stretch.Fill } : Brushes.Transparent;
-        Ink.LayoutTransform = Transform.Identity;
+        PaperPicture.Fill = paper.IsPicture ? new ImageBrush(_vm.Picture) { Stretch = Stretch.Fill } : null;
+        Sheet.LayoutTransform = Transform.Identity;
+        ApplyGrid();
         if (paper.IsFree)
         {
             FixedSheet.Child = null;
-            Ink.Width = Ink.Height = double.NaN;
-            FreePaper.Child = Ink;
+            Sheet.Width = Sheet.Height = double.NaN;
+            FreePaper.Child = Sheet;
             FreePaper.Background = sheet;
             FreePaper.Visibility = Visibility.Visible;
             FixedPaper.Visibility = Visibility.Collapsed;
@@ -199,13 +218,26 @@ public partial class SketchWindow : Window
         else
         {
             FreePaper.Child = null;
-            Ink.Width = paper.Width;
-            Ink.Height = paper.Height;
-            FixedSheet.Child = Ink;
+            Sheet.Width = paper.Width;
+            Sheet.Height = paper.Height;
+            FixedSheet.Child = Sheet;
             FixedSheet.Background = sheet;
             FreePaper.Visibility = Visibility.Collapsed;
             FixedPaper.Visibility = Visibility.Visible;
         }
+    }
+
+    private void ApplyGrid()
+    {
+        double cell = _vm.GridSize, dot = cell / 14;
+        GridDots.Fill = !_vm.Grid ? null : new DrawingBrush(new DrawingGroup
+        {
+            Children =
+            {
+                new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, cell, cell))),
+                new GeometryDrawing(new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xA0, 0x80, 0x88, 0x94)), null, new EllipseGeometry(new Point(cell / 2, cell / 2), dot, dot)),
+            },
+        }) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(-cell / 2, -cell / 2, cell, cell) };
     }
 
     /// <summary>A drawing bigger than the window (drawn in a bigger one) is shown smaller, so none of it is out of reach.</summary>
@@ -219,7 +251,7 @@ public partial class SketchWindow : Window
             var drawn = _vm.Strokes.GetBounds();
             scale = Math.Clamp(Math.Min(width / Math.Max(1, drawn.Right), height / Math.Max(1, drawn.Bottom)), 0.05, 1);
         }
-        Ink.LayoutTransform = scale < 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
+        Sheet.LayoutTransform = scale < 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
         _vm.FreePaper = new Size(width / scale, height / scale);
     }
 
@@ -371,9 +403,14 @@ public partial class SketchWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (e.Handled || Keyboard.FocusedElement is TextBox or ComboBox) return;
         var mods = Keyboard.Modifiers;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (!e.Handled && _writing is { Box.IsKeyboardFocused: true })
+        {
+            if (key == Key.Escape || key == Key.Enter && mods == ModifierKeys.Control) { FinishText(keep: key == Key.Enter); e.Handled = true; }
+            return;
+        }
+        if (e.Handled || Keyboard.FocusedElement is TextBox or ComboBox) return;
         e.Handled = (mods, key) switch
         {
             (ModifierKeys.Control, Key.Z) => Run(_vm.Undo),
@@ -388,8 +425,14 @@ public partial class SketchWindow : Window
             (ModifierKeys.None, Key.E) => Run(() => _vm.Tool = SketchTool.Eraser),
             (ModifierKeys.None, Key.R) => Run(() => _vm.Tool = SketchTool.Rub),
             (ModifierKeys.None, Key.L) => Run(() => _vm.Tool = SketchTool.Lasso),
+            (ModifierKeys.None, Key.S) => Run(() => _vm.Tool = SketchTool.Line),
+            (ModifierKeys.None, Key.A) => Run(() => _vm.Tool = SketchTool.Arrow),
+            (ModifierKeys.None, Key.B) => Run(() => _vm.Tool = SketchTool.Box),
+            (ModifierKeys.None, Key.C) => Run(() => _vm.Tool = SketchTool.Circle),
+            (ModifierKeys.None, Key.T) => Run(() => _vm.Tool = SketchTool.Text),
+            (ModifierKeys.None, Key.G) => Run(() => _vm.Grid = !_vm.Grid),
             (ModifierKeys.None, Key.D1 or Key.D2 or Key.D3) => Run(() => _vm.WidthIndex = key - Key.D1),
-            (ModifierKeys.None, Key.Escape) => Run(Close),
+            (ModifierKeys.None, Key.Escape) => Run(() => { if (!EndDrag(keep: false)) Close(); }),
             _ => false,
         };
     }
@@ -425,6 +468,7 @@ public partial class SketchWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        FinishText();
         if (!_saved && !_keepDraft && _vm.HasDrawing && _vm.IsUnsaved)
         {
             if (!Dialogs.Confirm(_vm.Source is null ? "Throw away this sketch?" : "Throw away what you changed?",

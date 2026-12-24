@@ -104,6 +104,9 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
   three widths, undo. Free paper (saved cut to the drawing) or 16:9, square, page; white or see-through.
 - **Put in the note** at its cursor (saved with the attachments as `Sketch 2026-12-21 14.30.png`), **save as picture**
   anywhere, or **copy**. Nothing drawn is lost in a crash.
+- **Lines, arrows, boxes, circles and text.** `Shift` keeps them level, square or round, a **grid** (`G`) gives them something to
+  snap to. Or draw by hand and **hold still at the end**: a wobbly line, box or circle becomes a proper one. The lasso moves
+  all of them, and a click with the text tool on a text changes its words.
 - **Edit a sketch again**: double-click it in the preview or in Write, or click it in the Explorer. The PNG keeps its lines, so
   each can still be moved, recoloured or erased; saving writes the same file.
 - **Draw on any picture**: double-click it in a note, *Draw on it…* in the Explorer's menu, or paste, drop or pick one in the

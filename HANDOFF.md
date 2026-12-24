@@ -66,7 +66,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
 7. ✅ **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel), 2 (full screen, keys, pinned pop-out) 3 (remembering, next in folder, media keys) 4 (subtitles, sound tracks) 5 (the older player for HEVC) and 6 (time links and pictures into notes) ✅.
-8. 🔨 **Sketchpad** (draw a quick sketch, save it as a picture or into a note; it was never a "Scratchpad"): four slices in `docs/SKETCHPAD_PLAN.md`. Slices 1 (draw and save) and 2 (edit again, draw on pictures) ✅; slice 3 (shapes and words) is next.
+8. 🔨 **Sketchpad** (draw a quick sketch, save it as a picture or into a note; it was never a "Scratchpad"): four slices in `docs/SKETCHPAD_PLAN.md`. Slices 1 (draw and save), 2 (edit again, draw on pictures) and 3 (shapes and words) ✅; slice 4 (the panel) is next.
 
 ## Write mode: how it works (the important bits)
 
@@ -144,6 +144,9 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - Drawn on a picture, the picture's own file is in there too (`skBG`). `SketchSource.LoadPicture` must keep giving the same
     pixels for the same bytes (EXIF turn, 8000 px limit), or old strokes won't fit.
   - The preview adds `?v=<file time>` to the vault's pictures: without it a changed file goes on looking as before.
+  - Shapes are pen lines (`Shapes.Make`); a text is a `Stroke` too (`SketchText`), its words in the stroke's own properties. Load
+    strokes with `SketchText.Load`, or texts come back as empty boxes.
+  - Sheet (in `SketchWindow.xaml`) is what's scaled and moved between papers, not the InkCanvas in it.
   - Undo keeps whole copies of the strokes; a gesture ends in `Commit()`. Things that don't change the stroke list (moving,
     resizing, recolouring) need `Commit(force: true)`.
 - **WebView2:**

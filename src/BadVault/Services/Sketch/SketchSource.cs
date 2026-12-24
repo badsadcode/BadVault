@@ -30,7 +30,7 @@ public sealed class SketchSource
         {
             try
             {
-                var strokes = data.Ink.Length == 0 ? new StrokeCollection() : new StrokeCollection(new MemoryStream(data.Ink));
+                var strokes = data.Ink.Length == 0 ? new StrokeCollection() : SketchText.Load(new MemoryStream(data.Ink));
                 return new SketchSource
                 {
                     File = file, Info = data.Info, Strokes = strokes, PictureBytes = data.Picture,

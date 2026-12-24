@@ -1,6 +1,6 @@
 # Sketchpad: plan
 
-Status: slices 1 and 2 built (2026-12-24), slice 3 is next. Roadmap item 8 in `HANDOFF.md`.
+Status: slices 1 to 3 built (2026-12-24), slice 4 is next. Roadmap item 8 in `HANDOFF.md`.
 
 A small place to draw a quick sketch: a layout idea, an arrow on a screenshot, a level map, a doodle. Saved as a picture,
 or straight into a note at the cursor. Mouse, pen or touch.
@@ -48,10 +48,16 @@ was double-clicked gets the copy, found again by an anchor when the note changed
 they say. A crash draft remembers its file and picture. A drawing bigger than the window is shown smaller. Other pictures
 still open in Windows' viewer from the Explorer; our sketches open in the Sketchpad. `.svg` can't be drawn on.
 
-### 3. Shapes and words
+### 3. Shapes and words ✅
 - **Lines and arrows** (hold `Shift` for straight), **boxes**, **circles**, and **text** labels; all of them movable later.
 - "Hold still to straighten": a wobbly line held at its end for a moment becomes straight, a wobbly circle round.
 - A grid or dots on the paper (not saved into the picture), snapping shapes to it. *Size: M.*
+
+**Built as planned, with:** boxes are straightened by holding still too. Undo after straightening gives the hand's line back.
+Shapes are ordinary pen lines, so everything works on them. Keys: S line, A arrow, B box, C circle, T text, G grid. The three
+width buttons are also the three text sizes. A text is changed with the text tool, taken away whole by the eraser, and can't be
+rubbed out in part. The shape buttons draw their own little pictures, so `line`, `arrow`, `box`, `circle` and `text-label` aren't
+needed as icons any more.
 
 ### 4. Very BadVault
 - **Sketch panel**: the pad docks like Music and Video, for doodling next to a note or a video.

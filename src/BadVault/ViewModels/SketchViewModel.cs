@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Ink;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BadVault.Services;
@@ -11,7 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BadVault.ViewModels;
 
-public enum SketchTool { Pen, Highlighter, Eraser, Rub, Lasso }
+public enum SketchTool { Pen, Highlighter, Eraser, Rub, Lasso, Line, Arrow, Box, Circle, Text }
 
 /// <summary>One of the paper sizes: free (as big as the window, saved cropped to the drawing) or fixed.</summary>
 public sealed record SketchPaper(string Name, double Width, double Height)
@@ -35,6 +36,7 @@ public sealed partial class SketchViewModel : ObservableObject
     /// <summary>Colours that read well on white paper; the highlighter makes them see-through by itself.</summary>
     public static readonly string[] Colors = ["#1F2328", "#6B7280", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#2563EB", "#9333EA"];
     public static readonly double[] Widths = [2, 4, 9];
+    private static readonly double[] TextSizes = [18, 28, 44]; // the same three buttons
     private const double Margin = 24; // around a free sketch's drawing
 
     private readonly AppSettings _settings;
@@ -52,6 +54,8 @@ public sealed partial class SketchViewModel : ObservableObject
     [ObservableProperty] private int _widthIndex;
     [ObservableProperty] private SketchPaper _paper;
     [ObservableProperty] private bool _transparent;
+    /// <summary>Dots on the paper that shapes and texts snap to. Only on screen, never in the picture.</summary>
+    [ObservableProperty] private bool _grid;
     /// <summary>A line under the paper: what just happened, or a tip.</summary>
     [ObservableProperty] private string _hint = "";
 
@@ -110,6 +114,7 @@ public sealed partial class SketchViewModel : ObservableObject
         _widthIndex = Math.Clamp(settings.SketchWidth, 0, Widths.Length - 1);
         _paper = SketchPaper.All.FirstOrDefault(p => p.Name == settings.SketchPaper) ?? SketchPaper.All[0];
         _transparent = settings.SketchTransparent;
+        _grid = settings.SketchGrid;
         _history.Add(new StrokeCollection());
         Watch(Strokes);
         if (source is null) LoadDraft();
@@ -190,7 +195,21 @@ public sealed partial class SketchViewModel : ObservableObject
         OnPropertyChanged(nameof(DrawingAttributes));
     }
 
-    partial void OnToolChanged(SketchTool value) => OnPropertyChanged(nameof(DrawingAttributes));
+    partial void OnToolChanged(SketchTool value)
+    {
+        OnPropertyChanged(nameof(DrawingAttributes));
+        Hint = value switch
+        {
+            SketchTool.Line or SketchTool.Arrow => "Drag from one end to the other. Shift keeps it level, upright or at 45°.",
+            SketchTool.Box => "Drag from corner to corner. Shift makes it square.",
+            SketchTool.Circle => "Drag from corner to corner. Shift makes it round.",
+            SketchTool.Text => "Click where the text goes, or on a text to change it.",
+            SketchTool.Pen => "Hold still at the end of a line, box or circle to straighten it.",
+            _ => "",
+        };
+    }
+
+    partial void OnGridChanged(bool value) => _settings.SketchGrid = value;
 
     partial void OnPaperChanged(SketchPaper value)
     {
@@ -231,7 +250,7 @@ public sealed partial class SketchViewModel : ObservableObject
                 Color = (Color)ColorConverter.ConvertFromString(Color),
                 Width = size,
                 Height = size,
-                FitToCurve = !highlighter,
+                FitToCurve = Tool == SketchTool.Pen, // shapes keep their corners
                 IsHighlighter = highlighter,
                 StylusTip = highlighter ? StylusTip.Rectangle : StylusTip.Ellipse,
                 IgnorePressure = highlighter,
@@ -252,6 +271,86 @@ public sealed partial class SketchViewModel : ObservableObject
         Commit(force: true); // a new colour doesn't count as a change of the lines themselves
     }
 
+    // ------------------------------------------------------------------ shapes and words
+
+    /// <summary>The shape the tool draws, or null for the others.</summary>
+    public ShapeKind? Shape => Tool switch
+    {
+        SketchTool.Line => ShapeKind.Line, SketchTool.Arrow => ShapeKind.Arrow, SketchTool.Box => ShapeKind.Box, SketchTool.Circle => ShapeKind.Circle,
+        _ => null,
+    };
+
+    public double GridSize => 20 * PenScale;
+    public Pt Snap(Pt p) => Shapes.Snap(p, Grid ? GridSize : 0);
+
+    /// <summary>A shape as a line in the pen's colour and width (not on the paper yet).</summary>
+    public Stroke ShapeStroke(ShapeKind kind, Pt from, Pt to) => ShapeStroke(kind, from, to, DrawingAttributes);
+
+    private static Stroke ShapeStroke(ShapeKind kind, Pt from, Pt to, DrawingAttributes look)
+    {
+        look = look.Clone();
+        look.FitToCurve = false;
+        return new Stroke(new StylusPointCollection(Shapes.Make(kind, from, to, look.Width).Select(p => new StylusPoint(p.X, p.Y))), look);
+    }
+
+    public void AddShape(ShapeKind kind, Pt from, Pt to)
+    {
+        Strokes.Add(ShapeStroke(kind, from, to));
+        Commit();
+    }
+
+    /// <summary>A line that was drawn by hand becomes what it was meant to be. A step of its own: undo gives the hand's line back.</summary>
+    public void Straighten(Stroke drawn, ShapeKind kind, Pt from, Pt to)
+    {
+        if (!Strokes.Contains(drawn)) return;
+        Strokes[Strokes.IndexOf(drawn)] = ShapeStroke(kind, from, to, drawn.DrawingAttributes);
+        Commit(force: true);
+    }
+
+    public Color InkColor => (Color)ColorConverter.ConvertFromString(Color);
+    public double TextSize => TextSizes[WidthIndex] * PenScale;
+
+    public SketchText? TextAt(Point at) => Strokes.OfType<SketchText>().LastOrDefault(t => t.Box.Contains(at));
+
+    /// <summary>The eraser over the words themselves: Windows only notices the edge of their box.</summary>
+    public void EraseTextAt(Point at)
+    {
+        if (TextAt(at) is { } text) Strokes.Remove(text); // the step ends when the button goes up, like any erasing
+    }
+
+    /// <summary>Someone is writing: the text that's being changed is off the paper meanwhile, and that isn't a step for undo.</summary>
+    public bool IsWriting { get; private set; }
+
+    public void BeginText(SketchText? old)
+    {
+        Commit();
+        IsWriting = true;
+        if (old is null) return;
+        Quietly(() => Strokes.Remove(old));
+    }
+
+    /// <summary>Done writing. Null leaves everything as it was; no words at all takes the old text away.</summary>
+    public void EndText(string? text, Point at, double size, Color color, SketchText? old)
+    {
+        IsWriting = false;
+        text = text?.Replace("\r\n", "\n").TrimEnd();
+        if (text is null || old is not null && text == old.Text && color == old.DrawingAttributes.Color && Math.Abs(size - old.FontSize) < 0.01)
+        {
+            if (old is not null) Quietly(() => Strokes.Add(old));
+            return;
+        }
+        if (text.Trim().Length > 0) Strokes.Add(SketchText.Create(text, at, size, color));
+        else if (old is null) return;
+        Commit(force: true);
+    }
+
+    private void Quietly(Action change)
+    {
+        _replacing = true;
+        try { change(); }
+        finally { _replacing = false; }
+    }
+
     // ------------------------------------------------------------------ undo
 
     private void Watch(StrokeCollection strokes) => strokes.StrokesChanged += (_, _) => { if (!_replacing) _changed = true; };
@@ -260,7 +359,7 @@ public sealed partial class SketchViewModel : ObservableObject
     /// <summary>The paper changed in some way (a line drawn, erased, moved): one step for undo. Called when a gesture ends.</summary>
     public void Commit(bool force = false)
     {
-        if (!_changed && !force) return;
+        if (IsWriting || !_changed && !force) return;
         _changed = false;
         if (_cleanAt > _at) _cleanAt = -1;
         _history.RemoveRange(_at + 1, _history.Count - _at - 1);
@@ -376,7 +475,7 @@ public sealed partial class SketchViewModel : ObservableObject
         {
             if (!File.Exists(_draftFile)) return;
             StrokeCollection strokes;
-            using (var file = File.OpenRead(_draftFile)) strokes = new StrokeCollection(file);
+            using (var file = File.OpenRead(_draftFile)) strokes = SketchText.Load(file);
             if (strokes.Count == 0) return;
             var about = DraftOf()!;
             if (Source is null && about.File is { } from && File.Exists(from))

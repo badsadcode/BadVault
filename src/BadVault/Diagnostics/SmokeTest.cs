@@ -188,6 +188,7 @@ public static class SmokeTest
             await FocusChecks(window, vm, vaultDir);
             await WriteChecks(window, vm, vaultDir);
             await SketchChecks(window, vm, vaultDir);
+            await SketchMouseChecks(vm);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -488,7 +489,7 @@ public static class SmokeTest
         pad.Color = ViewModels.SketchViewModel.Colors[4];
         Line((70, 160), (400, 170));
         await Settle(600);
-        Check(sketch.Canvas.Strokes.Count == 3 && pad.CanUndo, "lines drawn on the paper show in it");
+        Check(sketch.InkSurface.Strokes.Count == 3 && pad.CanUndo, "lines drawn on the paper show in it");
         Shot(sketch, "31-sketchpad");
 
         pad.PutInNoteCommand.Execute(null);
@@ -528,6 +529,100 @@ public static class SmokeTest
         vm.Settings.AutoSave = autoSave;
     }
 
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out CursorPoint p);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    [StructLayout(LayoutKind.Sequential)] private struct CursorPoint { public int X, Y; }
+
+    /// <summary>The Sketchpad's tools with the real mouse pointer: only CI runs this, never somebody's desktop.</summary>
+    private static async Task SketchMouseChecks(MainViewModel vm)
+    {
+        Step("sketchpad with the mouse");
+        vm.InsertSketchCommand.Execute(null);
+        await Settle(1000);
+        if (SketchWindow.Current is not { } sketch) { Problems.Add("Sketch mouse: no window"); return; }
+        sketch.Activate();
+        await Settle(400);
+        var pad = sketch.ViewModel;
+        var ink = sketch.InkSurface;
+        pad.Grid = false;
+
+        void Move(double x, double y) { var p = ink.PointToScreen(new Point(x, y)); SetCursorPos((int)p.X, (int)p.Y); }
+        async Task Drag(params (double X, double Y)[] way)
+        {
+            Move(way[0].X, way[0].Y);
+            await Settle(60);
+            mouse_event(2 /* left down */, 0, 0, 0, UIntPtr.Zero);
+            await Settle(60);
+            for (int i = 1; i < way.Length; i++)
+                for (int k = 1; k <= 10; k++)
+                {
+                    Move(way[i - 1].X + (way[i].X - way[i - 1].X) * k / 10, way[i - 1].Y + (way[i].Y - way[i - 1].Y) * k / 10);
+                    await Settle(15);
+                }
+        }
+        async Task Up() { mouse_event(4 /* left up */, 0, 0, 0, UIntPtr.Zero); await Settle(300); }
+        async Task Click(double x, double y) { await Drag((x, y)); await Up(); }
+
+        Move(50, 50);
+        await Settle(100);
+        var want = ink.PointToScreen(new Point(50, 50));
+        if (!GetCursorPos(out var at) || Math.Abs(at.X - want.X) > 2 || Math.Abs(at.Y - want.Y) > 2)
+        {
+            lock (Notes) Notes.Add("the mouse can't be moved here: drawing with it is not checked");
+            sketch.Close();
+            return;
+        }
+
+        pad.Tool = ViewModels.SketchTool.Box;
+        await Drag((60, 60), (260, 180));
+        await Up();
+        Check(pad.Strokes.Count == 1 && pad.Strokes[0].StylusPoints.Count == 5 && Math.Abs(pad.Strokes[0].GetBounds().Width - 204) < 6, $"dragging draws a box ({(pad.HasDrawing ? pad.Strokes[0].GetBounds() : default)})");
+
+        pad.Tool = ViewModels.SketchTool.Pen;
+        await Drag((80, 260), (140, 268), (200, 257), (270, 266), (340, 262));
+        int hand = pad.Strokes.Count;
+        await Settle(1000);
+        await Up();
+        Check(hand == 1 && pad.Strokes.Count == 2 && pad.Strokes[1].StylusPoints.Count == 2, $"a line held still at its end becomes straight ({(pad.Strokes.Count > 1 ? pad.Strokes[1].StylusPoints.Count : 0)} points)");
+        pad.Undo();
+        Check(pad.Strokes.Count == 2 && pad.Strokes[1].StylusPoints.Count > 10, "undo gives the hand's line back");
+        pad.Redo();
+        await Drag((80, 330), (200, 310), (330, 350));
+        await Up();
+        Check(pad.Strokes.Count == 3 && pad.Strokes[2].StylusPoints.Count > 10, "without holding still it stays as drawn");
+
+        pad.Tool = ViewModels.SketchTool.Text;
+        await Click(400, 80);
+        Check(sketch.TextEditor is { IsKeyboardFocused: true }, "a click with the text tool: somewhere to write");
+        if (sketch.TextEditor is { } box) box.Text = "Hello there";
+        await Settle(200);
+        await Click(420, 300);
+        Services.Sketch.SketchText? Text() => pad.Strokes.OfType<Services.Sketch.SketchText>().SingleOrDefault();
+        Check(sketch.TextEditor is null && Text() is { Text: "Hello there" }, "a click elsewhere: it's on the paper");
+        if (Text() is not { } text) { pad.Discard(); sketch.CloseKeepingDraft(); return; }
+        Shot(sketch, "34-sketch-shapes");
+
+        pad.Tool = ViewModels.SketchTool.Lasso;
+        var middle = new Point(text.Box.X + text.Box.Width / 2, text.Box.Y + text.Box.Height / 2);
+        await Click(middle.X, middle.Y);
+        await Settle(200);
+        Check(ink.GetSelectedStrokes().Contains(text), "a click with the lasso picks the text by its words");
+        double left = text.Box.X;
+        await Drag((middle.X, middle.Y), (middle.X + 60, middle.Y + 90));
+        await Up();
+        Check(Text() is { } moved && Math.Abs(moved.Box.X - left - 60) < 4, $"and it can be dragged away ({Text()?.Box.X - left:0})");
+
+        pad.Tool = ViewModels.SketchTool.Eraser;
+        int before = pad.Strokes.Count;
+        if (Text() is { } gone) await Click(gone.Box.X + gone.Box.Width / 2, gone.Box.Y + gone.Box.Height / 2);
+        Check(pad.Strokes.Count == before - 1 && Text() is null, "the eraser takes it away");
+        pad.Discard();
+        sketch.Close();
+        await Settle(400);
+        Check(SketchWindow.Current is null, "the Sketchpad closes");
+    }
+
     /// <summary>Double-click in the preview: a sketch opens with its lines, a picture to draw on. Returns the picture's file.</summary>
     private static async Task<string> SketchAgainChecks(MainWindow window, MainViewModel vm, DocumentViewModel doc, DocumentView view, string vault, string sketchFile)
     {
@@ -548,7 +643,7 @@ public static class SmokeTest
         const string address = "[...document.images].find(i => i.src.includes('Sketch'))?.src";
         string? before = await view.PreviewEvalAsync(address);
         var again = await DoubleClick("Sketch", 0);
-        Check(again is not null && again.Canvas.Strokes.Count == 3 && again.ViewModel.PrimaryText == "Save", "double-click on the sketch in the preview: all its lines are back");
+        Check(again is not null && again.InkSurface.Strokes.Count == 3 && again.ViewModel.PrimaryText == "Save", "double-click on the sketch in the preview: all its lines are back");
         if (again is not null)
         {
             again.ViewModel.Tool = ViewModels.SketchTool.Pen;
