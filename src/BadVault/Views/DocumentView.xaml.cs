@@ -440,10 +440,10 @@ public partial class DocumentView : UserControl, IDocumentHost
         PictureLink? clicked = nth >= 0 && nth < links.Count ? links[nth] : links.Count > 0 ? links[0] : null;
         file ??= clicked is { } c ? FileOf(c) : null;
         if (file is null || !File.Exists(file)) { vm.Owner.ShowToast("That picture isn't in the vault"); return; }
-        if (clicked is not { } link) { SketchWindow.OpenFile(vm.Owner, file); return; }
+        if (clicked is not { } link) { Sketchpad.OpenFile(vm.Owner, file); return; }
 
         var place = vm.Document.CreateAnchor(link.Offset);
-        SketchWindow.OpenFile(vm.Owner, file, async copy =>
+        Sketchpad.OpenFile(vm.Owner, file, async copy =>
         {
             if (!vm.Owner.Documents.Contains(vm)) return false; // the note was closed
             if (ReferenceEquals(_vm, vm) && vm.ShowsWrite) await FlushWriteAsync();

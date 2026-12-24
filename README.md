@@ -107,6 +107,8 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Lines, arrows, boxes, circles and text.** `Shift` keeps them level, square or round, a **grid** (`G`) gives them something to
   snap to. Or draw by hand and **hold still at the end**: a wobbly line, box or circle becomes a proper one. The lasso moves
   all of them, and a click with the text tool on a text changes its words.
+- **As a panel**: *View → Sketchpad* docks it next to a note or a video, or pops it out. A button at the top moves what's drawn
+  between the panel and the big window. On a dark theme the paper is dark to look at; the picture is saved on white all the same.
 - **Edit a sketch again**: double-click it in the preview or in Write, or click it in the Explorer. The PNG keeps its lines, so
   each can still be moved, recoloured or erased; saving writes the same file.
 - **Draw on any picture**: double-click it in a note, *Draw on it…* in the Explorer's menu, or paste, drop or pick one in the
@@ -153,7 +155,7 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - **Command palette** `Ctrl+P` (files), `Ctrl+Shift+P` (commands). Prefixes: `>` commands, `#` tags, `@` symbols in file, `:` line, `!` music.
 - Tabs keep their own undo, scroll, folding and preview. Middle-click closes. `Ctrl+Tab` cycles. `Ctrl+Shift+T` reopens.
 - Auto-save (configurable), session restore (vault, tabs, window, panel sizes, volume).
-- **Dockable panels.** Explorer, Search, Tags, Music, Video, Outline and Links can each sit on the left, on the right,
+- **Dockable panels.** Explorer, Search, Tags, Music, Video, Outline, Links and the Sketchpad can each sit on the left, on the right,
   or in their own window. Drag a panel by its title (drop it on either half of the window, or outside to pop it
   out), or use its ⋯ menu or right-click its icon. Close a pop-out and it docks back where it came from.
   Each side has its own icon bar; the layout is remembered.

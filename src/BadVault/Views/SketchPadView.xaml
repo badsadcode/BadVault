@@ -1,0 +1,159 @@
+<UserControl x:Class="BadVault.Views.SketchPadView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:bv="clr-namespace:BadVault"
+        xmlns:controls="clr-namespace:BadVault.Controls"
+        AllowDrop="True" Background="Transparent">
+    <!-- Draw a quick sketch. DataContext: SketchViewModel; the paper is WPF's InkCanvas. -->
+    <UserControl.Resources>
+        <!-- See-through paper: the usual grey and white squares -->
+        <DrawingBrush x:Key="Checks" TileMode="Tile" Viewport="0,0,16,16" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#FFFFFF" Geometry="M0,0 H16 V16 H0Z"/>
+                    <GeometryDrawing Brush="#E5E7EB" Geometry="M0,0 H8 V8 H0Z M8,8 H16 V16 H8Z"/>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+        <Style x:Key="Group" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Bg2}"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="3"/>
+            <Setter Property="Margin" Value="0,2,10,2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- The shape tools draw themselves: no icon needed for a line or a box -->
+        <Style x:Key="ShapeIcon" TargetType="Path">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+            <Setter Property="StrokeThickness" Value="1.6"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Tools along the top -->
+        <Border x:Name="ToolBar" DockPanel.Dock="Top" Padding="16,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel x:Name="ToolRow">
+                <StackPanel x:Name="UndoGroup" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Undo}" Command="{Binding UndoCommand}" ToolTip="Undo (Ctrl+Z)"/>
+                    <Button Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Redo}" Command="{Binding RedoCommand}" ToolTip="Redo (Ctrl+Y)"/>
+                    <Button Style="{StaticResource FlatButton}" Content="Clear" Padding="10,4" Margin="4,0,0,0" Command="{Binding ClearCommand}" ToolTip="Start over (Ctrl+Z brings it back)"/>
+                    <Button x:Name="MoveButton" Style="{StaticResource IconButton}" Margin="4,0,0,0" Click="OnMove"/>
+                </StackPanel>
+                <WrapPanel x:Name="ToolGroups" VerticalAlignment="Center">
+                    <Border Style="{StaticResource Group}">
+                        <WrapPanel>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Pen" ToolTip="Pen (P)" GroupName="Tool"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Pen}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Highlighter" ToolTip="Highlighter (H)" GroupName="Tool"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Highlighter}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Eraser" ToolTip="Eraser: takes away whole lines (E). A pen's eraser end does this too." GroupName="Tool"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Eraser}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Rub out" ToolTip="Rub out: takes away only what it touches (R)" GroupName="Tool"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Rub}"/>
+                            <RadioButton Style="{StaticResource SegmentButton}" Content="Lasso" ToolTip="Lasso: draw around lines to move, resize, recolour or delete them (L)" GroupName="Tool"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Lasso}"/>
+                        </WrapPanel>
+                    </Border>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegmentButton}" Padding="7,4" ToolTip="Line (S). Shift: level, upright or 45°" GroupName="Tool" AutomationProperties.Name="Line"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Line}">
+                                <Path Style="{StaticResource ShapeIcon}" Data="M1,15 L15,1"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegmentButton}" Padding="7,4" ToolTip="Arrow (A). Shift: level, upright or 45°" GroupName="Tool" AutomationProperties.Name="Arrow"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Arrow}">
+                                <Path Style="{StaticResource ShapeIcon}" Data="M1,15 L15,1 M6,1 H15 V10"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegmentButton}" Padding="7,4" ToolTip="Box (B). Shift: square" GroupName="Tool" AutomationProperties.Name="Box"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Box}">
+                                <Path Style="{StaticResource ShapeIcon}" Data="M1.5,3.5 H14.5 V12.5 H1.5Z"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegmentButton}" Padding="7,4" ToolTip="Circle (C). Shift: round" GroupName="Tool" AutomationProperties.Name="Circle"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Circle}">
+                                <Path Style="{StaticResource ShapeIcon}" Data="M1.5,8 A6.5,6.5 0 1 1 14.5,8 A6.5,6.5 0 1 1 1.5,8Z"/>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegmentButton}" Padding="7,4" ToolTip="Text (T): click where it goes, or on a text to change it" GroupName="Tool" AutomationProperties.Name="Text"
+                                         IsChecked="{Binding Tool, Converter={StaticResource EqualsToBool}, ConverterParameter=Text}">
+                                <Path Style="{StaticResource ShapeIcon}" Data="M2.5,4 V1.5 H13.5 V4 M8,1.5 V14.5 M5.5,14.5 H10.5"/>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Group}" Padding="6,3">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel x:Name="Swatches" Orientation="Horizontal"/>
+                            <Button x:Name="CustomButton" Style="{StaticResource IconButton}" Content="{x:Static bv:Icons.Add}" Width="24" Height="24" ToolTip="Another colour" Click="OnCustomColor"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Group}">
+                        <StackPanel x:Name="WidthButtons" Orientation="Horizontal"/>
+                    </Border>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- What happened, and saving -->
+        <Border x:Name="SaveBar" DockPanel.Dock="Bottom" Padding="16,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel x:Name="SaveRow">
+                <StackPanel x:Name="SaveGroup" DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel x:Name="OtherSaves" Orientation="Horizontal">
+                        <Button Style="{StaticResource FlatButton}" Content="Copy" Padding="12,6" Command="{Binding CopyCommand}" ToolTip="As a picture, for other programs"/>
+                        <Button Style="{StaticResource FlatButton}" Content="Save as picture…" Padding="12,6" Margin="6,0,0,0" Command="{Binding SaveAsCommand}" ToolTip="A PNG anywhere (Ctrl+S)"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource AccentButton}" Margin="8,0,0,0" Command="{Binding PrimaryCommand}"
+                            ToolTip="{Binding PrimaryTip}" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding CanPrimary}">
+                        <TextBlock x:Name="PrimaryLabel" Text="{Binding PrimaryText}" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
+                    </Button>
+                </StackPanel>
+                <WrapPanel x:Name="PaperGroup" DockPanel.Dock="Left" Margin="0,0,16,0" MaxWidth="560">
+                    <Button Style="{StaticResource FlatButton}" Content="Picture…" Padding="10,5" Margin="0,0,8,0" Click="OnPickPicture"
+                            ToolTip="Draw on a picture: pick one here, paste it (Ctrl+V) or drop it on the window"/>
+                    <ComboBox x:Name="PaperBox" Width="120" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Paper: free is as big as the window, and saved cut to what's drawn"
+                              DisplayMemberPath="Name" SelectionChanged="OnPaperPicked"/>
+                    <CheckBox Content="See-through" IsChecked="{Binding Transparent}" VerticalAlignment="Center" Margin="0,4,14,4"
+                              ToolTip="Saved without the white paper. Dark lines vanish on a dark theme."/>
+                    <CheckBox Content="Grid" IsChecked="{Binding Grid}" VerticalAlignment="Center" Margin="0,4,14,4"
+                              ToolTip="Dots that shapes and texts snap to (G). They're not in the saved picture."/>
+                    <CheckBox x:Name="DarkSwitch" Content="Dark paper" IsChecked="{Binding DarkPaper}" VerticalAlignment="Center" Margin="0,4,0,4"
+                              ToolTip="Easier on the eyes with a dark theme. Only on screen: the picture is saved on white paper."/>
+                </WrapPanel>
+                <Button x:Name="MoreButton" DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Content="More…" Padding="10,6" Margin="0,0,6,0" Visibility="Collapsed"
+                        Click="OnMore" ToolTip="The paper, a picture to draw on, and other ways to save"/>
+                <Popup x:Name="MorePopup" PlacementTarget="{Binding ElementName=MoreButton}" Placement="Top" StaysOpen="False" AllowsTransparency="True">
+                    <ContentControl Template="{StaticResource MenuPopupContent}" Focusable="False">
+                        <StackPanel x:Name="MorePanel" Margin="8" MaxWidth="260"/>
+                    </ContentControl>
+                </Popup>
+                <TextBlock Text="{Binding Hint}" ToolTip="{Binding Hint}" Foreground="{DynamicResource TextDim}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <!-- The paper -->
+        <Border x:Name="Desk" Background="{DynamicResource Bg2}" ClipToBounds="True" Padding="18">
+            <Grid>
+                <Border x:Name="FreePaper" CornerRadius="4" SnapsToDevicePixels="True" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <!-- From the bottom: white (or squares), the picture drawn on, the grid, the ink, a shape on its way, a text being written -->
+                    <Grid x:Name="Sheet" ClipToBounds="True">
+                        <Rectangle x:Name="SheetFill" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="PaperPicture" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="GridDots" IsHitTestVisible="False"/>
+                        <InkCanvas x:Name="Ink" Background="Transparent" AllowDrop="False" Strokes="{Binding Strokes}" ClipToBounds="True"/>
+                        <controls:SketchOverlay x:Name="Over"/>
+                        <Canvas x:Name="WritingLayer"/>
+                    </Grid>
+                </Border>
+                <Viewbox x:Name="FixedPaper" Stretch="Uniform" Visibility="Collapsed">
+                    <Border x:Name="FixedSheet" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.35"/>
+                        </Border.Effect>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </Border>
+    </DockPanel>
+</UserControl>

@@ -189,6 +189,7 @@ public static class SmokeTest
             await WriteChecks(window, vm, vaultDir);
             await SketchChecks(window, vm, vaultDir);
             await SketchMouseChecks(vm);
+            await SketchPanelChecks(window, vm, vaultDir);
             await ThemeChecks(window, vm, vaultDir);
 
             window.WindowState = WindowState.Maximized;
@@ -526,6 +527,69 @@ public static class SmokeTest
         await Settle(800);
         foreach (string f in new[] { file, photo, Path.Combine(vault, "photo smoke (sketch).png") })
             try { File.Delete(f); } catch (IOException) { }
+        vm.Settings.AutoSave = autoSave;
+    }
+
+    /// <summary>The Sketchpad as a panel, and moving it to its window and back with what's drawn.</summary>
+    private static async Task SketchPanelChecks(MainWindow window, MainViewModel vm, string vault)
+    {
+        Step("sketchpad panel");
+        var doc = vm.OpenFile(Path.Combine(vault, "Welcome.md"));
+        if (doc is null) { Problems.Add("Sketch panel: couldn't open Welcome.md"); return; }
+        bool autoSave = vm.Settings.AutoSave;
+        vm.Settings.AutoSave = false;
+        doc.ViewMode = ViewMode.Split;
+        await Settle(600);
+        if (doc.IsDirty) doc.Save();
+        string original = doc.Document.Text;
+
+        vm.Layout.Show("Sketch");
+        await Settle(800);
+        var panel = window.RightHost.Content as Views.Panels.SketchPanel;
+        Check(panel?.Pad is not null && Sketchpad.Window is null, "the Sketchpad docks on the right");
+        if (panel?.Pad is not { } pad) return;
+        vm.InsertSketchCommand.Execute(null);
+        await Settle(500);
+        Check(Sketchpad.Window is null && pad.InkSurface.IsKeyboardFocusWithin, "Ctrl+Alt+D goes to the panel when it's in sight");
+        pad.ViewModel.Color = ViewModels.SketchViewModel.Colors[0];
+        pad.ViewModel.AddShape(Services.Sketch.ShapeKind.Box, new(30, 30), new(170, 110));
+        pad.ViewModel.AddShape(Services.Sketch.ShapeKind.Arrow, new(100, 110), new(100, 190));
+        await Settle(500);
+        Shot(window, "35-sketch-panel");
+
+        Sketchpad.Move();
+        await Settle(900);
+        Check(Sketchpad.Window is { IsVisible: true } big && ReferenceEquals(big.ViewModel, pad.ViewModel) && big.InkSurface.Strokes.Count == 2 && panel.Pad is null, "into its window, with what's drawn");
+        if (Sketchpad.Window is { } own) Shot(own, "36-sketch-window-dark");
+        Sketchpad.Move();
+        await Settle(900);
+        Check(Sketchpad.Window is null && ReferenceEquals(panel.Pad, pad) && pad.InkSurface.Strokes.Count == 2, "and back into the panel");
+
+        vm.Layout.Show("Outline");
+        await Settle(400);
+        vm.InsertSketchCommand.Execute(null);
+        await Settle(700);
+        Check(Sketchpad.Window is null && vm.Layout.IsVisible("Sketch") && pad.IsVisible && pad.InkSurface.Strokes.Count == 2, "hidden with something drawn: Ctrl+Alt+D brings it back");
+
+        pad.ViewModel.PutInNoteCommand.Execute(null);
+        await Settle(900);
+        var link = System.Text.RegularExpressions.Regex.Match(doc.Document.Text, @"!\[\[(Sketch [^\]]+\.png)\]\]");
+        Check(link.Success && pad.InkSurface.Strokes.Count == 0 && pad.IsVisible && !pad.ViewModel.CanUndo, "put in the note: the panel has a new sheet");
+        vm.Layout.Show("Outline");
+        await Settle(400);
+        vm.InsertSketchCommand.Execute(null);
+        await Settle(800);
+        Check(Sketchpad.Window is { IsVisible: true }, "with the panel out of sight it opens in its window");
+        Sketchpad.Window?.Close();
+        await Settle(400);
+        vm.Layout.Show("Sketch");
+        await Settle(600);
+        Check(panel.Pad is not null, "and the panel has a pad again after that");
+        vm.Layout.Show("Outline");
+
+        while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
+        await Settle(500);
+        if (link.Success) try { File.Delete(Path.Combine(vault, vm.Settings.AttachmentsFolder, link.Groups[1].Value)); } catch (IOException) { }
         vm.Settings.AutoSave = autoSave;
     }
 

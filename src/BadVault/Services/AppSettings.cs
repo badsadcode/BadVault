@@ -116,6 +116,7 @@ public sealed class AppSettings
     public string SketchPaper { get; set; } = "Free";
     public bool SketchTransparent { get; set; }
     public bool SketchGrid { get; set; }
+    public bool SketchDarkPaper { get; set; } = true;
     /// <summary>The window's [left, top, width, height].</summary>
     public double[]? SketchBounds { get; set; }
 

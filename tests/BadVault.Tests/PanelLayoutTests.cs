@@ -11,7 +11,7 @@ public class PanelLayoutTests
     {
         var l = new PanelLayout();
         Assert.Equal(new[] { "Explorer", "Search", "Tags", "Music" }, l.PanelsOn(DockSide.Left));
-        Assert.Equal(new[] { "Outline", "Links", "Video" }, l.PanelsOn(DockSide.Right));
+        Assert.Equal(new[] { "Outline", "Links", "Video", "Sketch" }, l.PanelsOn(DockSide.Right));
         Assert.Equal("Explorer", l.ActiveLeft);
         Assert.Equal("Outline", l.ActiveRight);
     }

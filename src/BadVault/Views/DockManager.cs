@@ -60,6 +60,7 @@ public sealed class DockManager : IPanelDockHost
             "Tags" => new TagsPanel(),
             "Music" => new MusicPanel(),
             "Video" => new VideoPanel(),
+            "Sketch" => new SketchPanel(),
             "Outline" => new OutlinePanel(),
             "Links" => new LinksPanel(),
             _ => throw new ArgumentException($"No panel called {id}"),

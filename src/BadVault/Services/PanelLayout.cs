@@ -23,9 +23,9 @@ public sealed class PanelLayoutState
 public sealed class PanelLayout
 {
     /// <summary>Every panel, in the order their icons appear on an activity bar.</summary>
-    public static readonly string[] AllPanels = { "Explorer", "Search", "Tags", "Music", "Outline", "Links", "Video" };
+    public static readonly string[] AllPanels = { "Explorer", "Search", "Tags", "Music", "Outline", "Links", "Video", "Sketch" };
 
-    public static DockSide DefaultSide(string panel) => panel is "Video" or "Outline" or "Links" ? DockSide.Right : DockSide.Left;
+    public static DockSide DefaultSide(string panel) => panel is "Sketch" or "Video" or "Outline" or "Links" ? DockSide.Right : DockSide.Left;
 
     private readonly Dictionary<string, DockSide> _docks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double[]> _floatingBounds = new(StringComparer.OrdinalIgnoreCase);

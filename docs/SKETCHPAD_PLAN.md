@@ -1,6 +1,6 @@
 # Sketchpad: plan
 
-Status: slices 1 to 3 built (2026-12-24), slice 4 is next. Roadmap item 8 in `HANDOFF.md`.
+Status: all four slices built (2026-12-24). Roadmap item 8 in `HANDOFF.md`.
 
 A small place to draw a quick sketch: a layout idea, an arrow on a screenshot, a level map, a doodle. Saved as a picture,
 or straight into a note at the cursor. Mouse, pen or touch.
@@ -59,12 +59,18 @@ width buttons are also the three text sizes. A text is changed with the text too
 rubbed out in part. The shape buttons draw their own little pictures, so `line`, `arrow`, `box`, `circle` and `text-label` aren't
 needed as icons any more.
 
-### 4. Very BadVault
+### 4. Very BadVault ✅
 - **Sketch panel**: the pad docks like Music and Video, for doodling next to a note or a video.
 - A sketch's colours follow the theme while drawing, and are saved for paper (dark lines on white) unless *Transparent*
   is chosen.
 - Ideas for later, not promised: sketches with layers, a sketch per daily note, drawing over a paused video in full
   screen. *Size: S–M.*
+
+**Built as planned, with:** one pad for the window and the panel (`Views/Sketchpad.cs`), so there's never two crash drafts. What's
+opened goes to the panel when that's in sight, else to the window. In the panel, saving gives a new sheet; the main button
+follows the note in front. In a narrow panel the paper's options and the other ways to save are behind *More…*. Dark paper is
+a filter over the screen (`Assets/DarkPaper.hlsl`): nothing in the sketch changes, and it has a switch. Pictures and
+see-through paper are always shown as they are.
 
 ## Not planned
 A painting program (brushes, filters, pixel editing), drawing together with others, vector export (SVG), animation.

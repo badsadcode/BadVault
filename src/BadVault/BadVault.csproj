@@ -26,6 +26,8 @@
     <EmbeddedResource Include="Themes\Builtin\*.json" />
     <Resource Include="Assets\badvault.png" />
     <Resource Include="Assets\badvault.ico" />
+    <!-- From DarkPaper.hlsl, by tools/build_shader.py -->
+    <Resource Include="Assets\DarkPaper.ps" />
     <!-- Built from assets/icons by tools/build_icons.py -->
     <Resource Include="Assets\BadVaultIcons.ttf" />
     <Resource Include="Assets\Pictures\*.png" />

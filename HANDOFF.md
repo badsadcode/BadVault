@@ -66,7 +66,7 @@ It drives every screen and writes `report.txt` plus PNG screenshots to `<outDir>
 5. ✅ **WYSIWYG "Write" mode** (Milkdown). Phases 1, 2 and 3 done (toolbar, find/replace, Focus in Write)
 6. ✅ **Music overhaul**: plan and slices in `docs/MUSIC_PLAN.md`. Slices 1 (NAudio engine), 2 (up next + Windows media controls), 3 (EQ + loudness), 4 (saved library, sorting and headings, ratings and play counts), 5 (playlists, smart collections), 6 (tag editor, artwork) and 7 (organizer) ✅. Open questions are at the end of the plan.
 7. ✅ **Video player** (dockable like music): six slices in `docs/VIDEO_PLAN.md`. Slices 1 (engine and panel), 2 (full screen, keys, pinned pop-out) 3 (remembering, next in folder, media keys) 4 (subtitles, sound tracks) 5 (the older player for HEVC) and 6 (time links and pictures into notes) ✅.
-8. 🔨 **Sketchpad** (draw a quick sketch, save it as a picture or into a note; it was never a "Scratchpad"): four slices in `docs/SKETCHPAD_PLAN.md`. Slices 1 (draw and save), 2 (edit again, draw on pictures) and 3 (shapes and words) ✅; slice 4 (the panel) is next.
+8. ✅ **Sketchpad** (draw a quick sketch, save it as a picture or into a note; it was never a "Scratchpad"): four slices in `docs/SKETCHPAD_PLAN.md`. All four are done: draw and save, edit again and draw on pictures, shapes and words, the panel.
 
 ## Write mode: how it works (the important bits)
 
@@ -138,7 +138,11 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
     taking the focus; in Write that's `bv.insertLink`, which never changes the link next to it (`setLink` does).
   - `MainViewModel.VideoHasMediaKeys` says who played last; `MediaControls` mirrors that one.
   - `BADVAULT_SMOKE_VIDEO` gives the smoke test a clip; without a graphics card it goes through memory (`IsSlow`).
-- **Sketchpad (`Views/SketchWindow`, `ViewModels/SketchViewModel`, `Services/Sketch/SketchFile`):**
+- **Sketchpad (`Views/SketchPadView`, `ViewModels/SketchViewModel`, `Services/Sketch/`):**
+  - One `SketchPadView`, in `SketchWindow` or in `Panels/SketchPanel`; `Views/Sketchpad.cs` decides. Never make a second one: they'd
+    share the crash draft.
+  - Dark paper is a pixel shader on `Sheet`. Change `Assets/DarkPaper.hlsl`, run `python tools/build_shader.py`, commit both,
+    and keep `Controls/DarkPaper.Look` the same.
   - A sketch is a PNG with a private `skET` chunk: a little JSON (paper, crop) and the strokes as ISF. Rules of the PNG spec
     make other editors drop it when they change the picture.
   - Drawn on a picture, the picture's own file is in there too (`skBG`). `SketchSource.LoadPicture` must keep giving the same
@@ -146,7 +150,7 @@ Code done; all 55 JS tests pass. **Not yet verified in the real app.**
   - The preview adds `?v=<file time>` to the vault's pictures: without it a changed file goes on looking as before.
   - Shapes are pen lines (`Shapes.Make`); a text is a `Stroke` too (`SketchText`), its words in the stroke's own properties. Load
     strokes with `SketchText.Load`, or texts come back as empty boxes.
-  - Sheet (in `SketchWindow.xaml`) is what's scaled and moved between papers, not the InkCanvas in it.
+  - Sheet (in `SketchPadView.xaml`) is what's scaled and moved between papers, not the InkCanvas in it.
   - Undo keeps whole copies of the strokes; a gesture ends in `Commit()`. Things that don't change the stroke list (moving,
     resizing, recolouring) need `Commit(force: true)`.
 - **WebView2:**

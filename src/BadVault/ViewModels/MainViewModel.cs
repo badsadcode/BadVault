@@ -155,6 +155,7 @@ public sealed partial class MainViewModel : ObservableObject
         "Tags" => new PanelTab { Id = id, Title = "Tags", Glyph = Icons.Tag },
         "Music" => new PanelTab { Id = id, Title = "Music", Glyph = Icons.Music, Shortcut = "Ctrl+Shift+M" },
         "Video" => new PanelTab { Id = id, Title = "Video", Glyph = Icons.Video },
+        "Sketch" => new PanelTab { Id = id, Title = "Sketchpad", Glyph = Icons.Scratchpad },
         "Outline" => new PanelTab { Id = id, Title = "Outline", Glyph = Icons.Outline },
         "Links" => new PanelTab { Id = id, Title = "Links", Glyph = Icons.WebLink },
         _ => new PanelTab { Id = id, Title = id, Glyph = Icons.File },
@@ -460,7 +461,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!LanguageService.IsTextFile(path) || LanguageService.IsImage(path))
         {
             // Our own sketches open for drawing on; other pictures in Windows' viewer.
-            if (Services.Sketch.SketchSource.IsSketchFile(path)) { SketchWindow.OpenFile(this, path); return null; }
+            if (Services.Sketch.SketchSource.IsSketchFile(path)) { Sketchpad.OpenFile(this, path); return null; }
             ShellOpen(path);
             return null;
         }
@@ -581,13 +582,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The Sketchpad, for the note in front: what's drawn goes there at its cursor.</summary>
     [RelayCommand]
-    private void InsertSketch() => SketchWindow.Open(this);
+    private void InsertSketch() => Sketchpad.Open(this);
 
     /// <summary>The Explorer's "Draw on it": a sketch to change, or a picture to draw on (a copy is saved next to it).</summary>
     [RelayCommand]
     private void DrawOn(FileNodeViewModel? node)
     {
-        if ((node ?? SelectedNode) is { IsPicture: true } picture) SketchWindow.OpenFile(this, picture.FullPath);
+        if ((node ?? SelectedNode) is { IsPicture: true } picture) Sketchpad.OpenFile(this, picture.FullPath);
     }
 
     [RelayCommand]
@@ -1421,7 +1422,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("Edit: Find and Replace", "Ctrl+H", Icons.FindReplace, FindReplace);
         Add("Edit: Go to Line…", "Ctrl+G", Icons.GoToLine, GoToLine);
         Add("Edit: Insert Timestamp", "Ctrl+Shift+;", Icons.Timestamp, InsertTimestamp);
-        Add("Edit: Draw a Sketch…", "Ctrl+Alt+D", Icons.Scratchpad, () => SketchWindow.Open(this));
+        Add("Edit: Draw a Sketch…", "Ctrl+Alt+D", Icons.Scratchpad, () => Sketchpad.Open(this));
         Add("Edit: Insert Template…", null, Icons.Template, () => PaletteRequested?.Invoke("template"));
         Add("Search: Search in Vault", "Ctrl+Shift+F", Icons.Search, () => SearchInVault(null));
         Add("View: Toggle Sidebar", "Ctrl+B", Icons.SidebarLeft, ToggleSidebar);
@@ -1439,6 +1440,7 @@ public sealed partial class MainViewModel : ObservableObject
         Add("View: Tags", null, Icons.Tag, () => ShowPanel("Tags"));
         Add("View: Music Player", "Ctrl+Shift+M", Icons.Music, () => ShowPanel("Music"));
         Add("View: Video", null, Icons.Video, () => ShowPanel("Video"));
+        Add("View: Sketchpad", null, Icons.Scratchpad, () => ShowPanel("Sketch"));
         Add("View: Outline", null, Icons.Outline, () => Layout.Show("Outline"));
         Add("View: Links", null, Icons.WebLink, () => Layout.Show("Links"));
         Add("View: Mini Player", null, Icons.Music, ToggleMiniPlayer);

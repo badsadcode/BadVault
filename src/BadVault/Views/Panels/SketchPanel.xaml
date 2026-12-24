@@ -1,0 +1,19 @@
+<p:PanelBase x:Class="BadVault.Views.Panels.SketchPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="clr-namespace:BadVault.Views.Panels"
+             xmlns:controls="clr-namespace:BadVault.Controls">
+    <!-- The Sketchpad docked. The pad itself is a SketchPadView that Views/Sketchpad.cs puts here or in its own window. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <controls:PanelHeader PanelId="Sketch" Title="SKETCHPAD"/>
+        <ContentControl x:Name="Host" Grid.Row="1" Focusable="False"/>
+        <StackPanel x:Name="Elsewhere" Grid.Row="1" VerticalAlignment="Center" Margin="24" Visibility="Collapsed">
+            <TextBlock Text="The Sketchpad is in its own window" FontWeight="SemiBold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+            <Button Style="{StaticResource AccentButton}" Content="Bring it here" Margin="0,14,0,0" HorizontalAlignment="Center" Click="OnBringHere"/>
+        </StackPanel>
+    </Grid>
+</p:PanelBase>

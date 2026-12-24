@@ -56,6 +56,8 @@ public sealed partial class SketchViewModel : ObservableObject
     [ObservableProperty] private bool _transparent;
     /// <summary>Dots on the paper that shapes and texts snap to. Only on screen, never in the picture.</summary>
     [ObservableProperty] private bool _grid;
+    /// <summary>On a dark theme: show the paper dark. Only on screen.</summary>
+    [ObservableProperty] private bool _darkPaper;
     /// <summary>A line under the paper: what just happened, or a tip.</summary>
     [ObservableProperty] private string _hint = "";
 
@@ -87,15 +89,28 @@ public sealed partial class SketchViewModel : ObservableObject
     public bool CanUndo => _at > 0;
     public bool CanRedo => _at < _history.Count - 1;
 
-    /// <summary>The note the sketch goes into, at its cursor; null when none was open.</summary>
-    public DocumentViewModel? Note { get; }
+    /// <summary>The note the sketch goes into, at its cursor: the one in front. Null when there's none.</summary>
+    public DocumentViewModel? Note { get; private set; }
+
+    /// <summary>Another note is in front now, or another vault is open.</summary>
+    public void SetNote(DocumentViewModel? inFront, string? vaultRoot)
+    {
+        Note = inFront is { IsMarkdown: true } ? inFront : null;
+        _vaultRoot = vaultRoot;
+        OnPropertyChanged(nameof(CanPutInNote));
+        OnPropertyChanged(nameof(PutInNoteText));
+        OnPropertyChanged(nameof(PutInNoteTip));
+        OnPropertyChanged(nameof(CanPrimary));
+        OnPropertyChanged(nameof(PrimaryText));
+        OnPropertyChanged(nameof(PrimaryTip));
+    }
     public string PutInNoteText => Note is null ? "Put in a note" : $"Put in “{Note.Title}”";
     public bool CanPutInNote => Note is not null && _vaultRoot is not null;
     public string PutInNoteTip => Note is null ? "Open a note first: the sketch goes where its cursor is"
         : _vaultRoot is null ? "Open a vault first: sketches are kept with its attachments"
         : $"Saved with the attachments, and put in “{Note.Title}” at the cursor (Ctrl+Enter)";
 
-    private readonly string? _vaultRoot;
+    private string? _vaultRoot;
     private readonly string _attachments;
 
     /// <summary>It was saved somewhere: the window can close.</summary>
@@ -115,6 +130,7 @@ public sealed partial class SketchViewModel : ObservableObject
         _paper = SketchPaper.All.FirstOrDefault(p => p.Name == settings.SketchPaper) ?? SketchPaper.All[0];
         _transparent = settings.SketchTransparent;
         _grid = settings.SketchGrid;
+        _darkPaper = settings.SketchDarkPaper;
         _history.Add(new StrokeCollection());
         Watch(Strokes);
         if (source is null) LoadDraft();
@@ -210,6 +226,7 @@ public sealed partial class SketchViewModel : ObservableObject
     }
 
     partial void OnGridChanged(bool value) => _settings.SketchGrid = value;
+    partial void OnDarkPaperChanged(bool value) => _settings.SketchDarkPaper = value;
 
     partial void OnPaperChanged(SketchPaper value)
     {

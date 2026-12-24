@@ -13,7 +13,7 @@ namespace BadVault.Views;
 /// What the Sketchpad does with the mouse or pen besides plain drawing, which is the InkCanvas' own work: dragging shapes,
 /// straightening a held line, and writing texts. All places are in the paper's own units, however it's scaled.
 /// </summary>
-public partial class SketchWindow
+public partial class SketchPadView
 {
     private void HookShapes()
     {
@@ -58,6 +58,7 @@ public partial class SketchWindow
     {
         var at = e.GetPosition(Sheet);
         _downAt = P(at);
+        if (_writing is null) FocusPaper(); // the keys are the pad's now
         if (_vm.Shape is not null)
         {
             e.Handled = true;
