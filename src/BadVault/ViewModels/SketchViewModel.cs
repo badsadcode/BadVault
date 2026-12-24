@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Ink;
 using System.Windows.Media;
@@ -16,6 +17,9 @@ public enum SketchTool { Pen, Highlighter, Eraser, Rub, Lasso }
 public sealed record SketchPaper(string Name, double Width, double Height)
 {
     public bool IsFree => Width <= 0;
+    public const string PictureName = "Picture";
+    /// <summary>The paper is a picture (<see cref="SketchViewModel.Picture"/>), at its own size.</summary>
+    public bool IsPicture => Name == PictureName;
     public static readonly SketchPaper[] All =
     [
         new("Free", 0, 0), new("Wide (16:9)", 1600, 900), new("Square", 1200, 1200), new("Page", 1200, 1700),
@@ -34,10 +38,12 @@ public sealed partial class SketchViewModel : ObservableObject
     private const double Margin = 24; // around a free sketch's drawing
 
     private readonly AppSettings _settings;
-    private readonly string _draftFile;
+    private readonly string _draftFile, _draftPicture, _draftAbout;
     private readonly List<StrokeCollection> _history = new();
     private int _at; // which of _history is on the paper
     private bool _replacing;
+    private int _cleanAt; // where in _history nothing is unsaved; -1 when that's gone
+    private bool _starting = true;
 
     /// <summary>What's on the paper. Replaced (not changed) by undo and redo.</summary>
     [ObservableProperty] private StrokeCollection _strokes = new();
@@ -50,7 +56,29 @@ public sealed partial class SketchViewModel : ObservableObject
     [ObservableProperty] private string _hint = "";
 
     /// <summary>Drawn since it was last saved.</summary>
-    public bool IsUnsaved { get; private set; }
+    public bool IsUnsaved => _at != _cleanAt || _changedPaper;
+    private bool _changedPaper;
+
+    // ---- the file it came from
+
+    /// <summary>The sketch or picture that was opened; null for a new sketch.</summary>
+    public SketchSource? Source { get; private set; }
+
+    /// <summary>The picture that is the paper, and its file as it was. Null on plain paper.</summary>
+    public BitmapSource? Picture { get; private set; }
+    private byte[]? _pictureBytes;
+    private SketchPaper? _picturePaper;
+
+    public IReadOnlyList<SketchPaper> Papers => _picturePaper is { } p ? [p, .. SketchPaper.All] : SketchPaper.All;
+
+    /// <summary>The big button: put a new sketch in the note, save an opened sketch, or save a copy of a drawn-on picture.</summary>
+    public IRelayCommand PrimaryCommand => Source is null ? PutInNoteCommand : SaveHereCommand;
+    public string PrimaryText => Source is null ? PutInNoteText : Source.IsSketch ? "Save" : "Save a copy";
+    public bool CanPrimary => Source is not null || CanPutInNote;
+    public string PrimaryTip => Source is null ? PutInNoteTip
+        : Source.IsSketch ? $"Into {Path.GetFileName(Source.File)} (Ctrl+Enter)"
+        : $"Next to {Path.GetFileName(Source.File)}, which stays as it is"
+          + (Source.ReplaceLink is null ? " (Ctrl+Enter)" : "; the note shows the copy instead (Ctrl+Enter)");
     public bool HasDrawing => Strokes.Count > 0;
     public bool CanUndo => _at > 0;
     public bool CanRedo => _at < _history.Count - 1;
@@ -69,20 +97,82 @@ public sealed partial class SketchViewModel : ObservableObject
     /// <summary>It was saved somewhere: the window can close.</summary>
     public event Action<string>? Saved;
 
-    public SketchViewModel(AppSettings settings, DocumentViewModel? note, string? vaultRoot)
+    public SketchViewModel(AppSettings settings, DocumentViewModel? note, string? vaultRoot, SketchSource? source = null)
     {
         _settings = settings;
         Note = note is { IsMarkdown: true } ? note : null;
         _vaultRoot = vaultRoot;
         _attachments = settings.AttachmentsFolder;
-        _draftFile = Path.Combine(AppSettings.AppDataDir, "sketch-draft.isf");
+        _draftFile = DraftPath("isf");
+        _draftPicture = DraftPath("picture");
+        _draftAbout = DraftPath("json");
         _color = Colors.Contains(settings.SketchColor, StringComparer.OrdinalIgnoreCase) || IsHex(settings.SketchColor) ? settings.SketchColor : Colors[0];
         _widthIndex = Math.Clamp(settings.SketchWidth, 0, Widths.Length - 1);
         _paper = SketchPaper.All.FirstOrDefault(p => p.Name == settings.SketchPaper) ?? SketchPaper.All[0];
         _transparent = settings.SketchTransparent;
         _history.Add(new StrokeCollection());
         Watch(Strokes);
-        LoadDraft();
+        if (source is null) LoadDraft();
+        else
+        {
+            Begin(source);
+            if (DraftOf() is { } draft && IsSame(draft.File, source.File)) LoadDraft();
+            else DeleteDraft(); // the window asked first
+        }
+        _starting = false;
+    }
+
+    /// <summary>Put an opened file on the paper: a sketch's lines and paper, or a picture as the paper.</summary>
+    private void Begin(SketchSource source)
+    {
+        Source = source;
+        if (source.Picture is { } picture) SetPicture(picture, source.PictureBytes!);
+        if (source.Info is not { } info) return;
+        if (!Paper.IsPicture) Paper = SketchPaper.All.FirstOrDefault(p => p.Name == info.Size) ?? SketchPaper.All[0];
+        Transparent = info.Paper == "Transparent";
+        var strokes = source.Strokes!.Clone();
+        var drawn = strokes.GetBounds();
+        if (Paper.IsFree && strokes.Count > 0 && (drawn.X < 0 || drawn.Y < 0)) // pushed over the edge with the lasso
+            strokes.Transform(new Matrix(1, 0, 0, 1, Math.Max(0, Margin - drawn.X), Math.Max(0, Margin - drawn.Y)), false);
+        Replace(strokes);
+        _history[0] = strokes.Clone();
+        Changed();
+    }
+
+    private void SetPicture(BitmapSource picture, byte[] bytes)
+    {
+        Picture = picture;
+        _pictureBytes = bytes;
+        _draftHasPicture = false;
+        _picturePaper = new SketchPaper(SketchPaper.PictureName, picture.PixelWidth, picture.PixelHeight);
+        OnPropertyChanged(nameof(Picture));
+        OnPropertyChanged(nameof(Papers));
+        Paper = _picturePaper;
+    }
+
+    /// <summary>A pasted, dropped or picked picture becomes the paper; what's drawn already stays, on top. False when it can't be read.</summary>
+    public bool UsePicture(byte[] file)
+    {
+        try
+        {
+            byte[] plain = SketchFile.Plain(file);
+            var picture = SketchSource.LoadPicture(plain);
+            if (Source is { IsSketch: false }) Source = null; // not a drawing on that picture any more
+            SetPicture(picture, plain);
+            Hint = "Draw on it. Choose Free below to take the picture away again.";
+            SaveDraft();
+            Changed();
+            OnPropertyChanged(nameof(PrimaryCommand));
+            OnPropertyChanged(nameof(PrimaryText));
+            OnPropertyChanged(nameof(PrimaryTip));
+            OnPropertyChanged(nameof(CanPrimary));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException)
+        {
+            Hint = ex.Message + ".";
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ settings that stay
@@ -101,8 +191,33 @@ public sealed partial class SketchViewModel : ObservableObject
     }
 
     partial void OnToolChanged(SketchTool value) => OnPropertyChanged(nameof(DrawingAttributes));
-    partial void OnPaperChanged(SketchPaper value) => _settings.SketchPaper = value.Name;
-    partial void OnTransparentChanged(bool value) => _settings.SketchTransparent = value;
+
+    partial void OnPaperChanged(SketchPaper value)
+    {
+        // An opened sketch brings its own paper: that's not a choice for the next new one.
+        if (Source is null && !value.IsPicture) _settings.SketchPaper = value.Name;
+        PaperChanged();
+        OnPropertyChanged(nameof(DrawingAttributes));
+    }
+
+    partial void OnTransparentChanged(bool value)
+    {
+        if (Source is null) _settings.SketchTransparent = value;
+        PaperChanged();
+    }
+
+    private void PaperChanged()
+    {
+        if (_starting) return;
+        if (Source is not null) _changedPaper = true;
+        SaveDraft();
+    }
+
+    /// <summary>
+    /// Fixed paper and pictures are shown scaled to the window, so a pen has to be thicker on a big one to look the same:
+    /// two pixels on a 4000 pixel photo would hardly show.
+    /// </summary>
+    public double PenScale => Paper.IsFree ? 1 : Math.Max(0.3, Math.Max(Paper.Width, Paper.Height) / 1000);
 
     /// <summary>How the pen (or the highlighter) draws now.</summary>
     public DrawingAttributes DrawingAttributes
@@ -110,7 +225,7 @@ public sealed partial class SketchViewModel : ObservableObject
         get
         {
             bool highlighter = Tool == SketchTool.Highlighter;
-            double size = highlighter ? Widths[WidthIndex] * 3 + 6 : Widths[WidthIndex];
+            double size = (highlighter ? Widths[WidthIndex] * 3 + 6 : Widths[WidthIndex]) * PenScale;
             return new DrawingAttributes
             {
                 Color = (Color)ColorConverter.ConvertFromString(Color),
@@ -147,11 +262,15 @@ public sealed partial class SketchViewModel : ObservableObject
     {
         if (!_changed && !force) return;
         _changed = false;
+        if (_cleanAt > _at) _cleanAt = -1;
         _history.RemoveRange(_at + 1, _history.Count - _at - 1);
         _history.Add(Strokes.Clone());
-        if (_history.Count > 300) _history.RemoveAt(0);
+        if (_history.Count > 300)
+        {
+            _history.RemoveAt(0);
+            _cleanAt = Math.Max(-1, _cleanAt - 1);
+        }
         _at = _history.Count - 1;
-        IsUnsaved = true;
         SaveDraft();
         Changed();
     }
@@ -167,7 +286,6 @@ public sealed partial class SketchViewModel : ObservableObject
         if (to < 0 || to >= _history.Count) return;
         _at = to;
         Replace(_history[to].Clone());
-        IsUnsaved = true;
         SaveDraft();
         Changed();
     }
@@ -202,17 +320,49 @@ public sealed partial class SketchViewModel : ObservableObject
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
         PutInNoteCommand.NotifyCanExecuteChanged();
+        SaveHereCommand.NotifyCanExecuteChanged();
         SaveAsCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
     }
 
     // ------------------------------------------------------------------ the draft
 
-    private void SaveDraft()
+    /// <summary>What a draft was: the opened file, if any, and its paper.</summary>
+    public sealed record DraftInfo(string? File, string Paper, bool Transparent);
+
+    private static string DraftPath(string extension) => Path.Combine(AppSettings.AppDataDir, "sketch-draft." + extension);
+    private bool _draftHasPicture; // the picture is written once, not with every line
+
+    /// <summary>The unsaved sketch that's waiting (after a crash, say), or null.</summary>
+    public static DraftInfo? DraftOf()
     {
         try
         {
-            if (!HasDrawing) { File.Delete(_draftFile); return; }
+            if (!File.Exists(DraftPath("isf"))) return null;
+            return File.Exists(DraftPath("json")) && JsonSerializer.Deserialize<DraftInfo>(File.ReadAllText(DraftPath("json"))) is { } info
+                ? info : new DraftInfo(null, SketchPaper.All[0].Name, false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new DraftInfo(null, SketchPaper.All[0].Name, false);
+        }
+    }
+
+    public static bool IsSame(string? a, string? b) =>
+        a is not null && b is not null && Path.GetFullPath(a).Equals(Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
+    private void SaveDraft()
+    {
+        if (_starting) return;
+        try
+        {
+            if (!HasDrawing || !IsUnsaved) { DeleteDraft(); return; }
+            if (Paper.IsPicture && !_draftHasPicture)
+            {
+                AtomicFile.WriteAllBytes(_draftPicture, _pictureBytes!);
+                _draftHasPicture = true;
+            }
+            AtomicFile.WriteAllText(_draftAbout, JsonSerializer.Serialize(new DraftInfo(Source?.File, Paper.Name, Transparent)));
             using var ink = new MemoryStream();
             Strokes.Save(ink, compress: true);
             AtomicFile.WriteAllBytes(_draftFile, ink.ToArray());
@@ -225,13 +375,36 @@ public sealed partial class SketchViewModel : ObservableObject
         try
         {
             if (!File.Exists(_draftFile)) return;
-            using var file = File.OpenRead(_draftFile);
-            var strokes = new StrokeCollection(file);
+            StrokeCollection strokes;
+            using (var file = File.OpenRead(_draftFile)) strokes = new StrokeCollection(file);
             if (strokes.Count == 0) return;
+            var about = DraftOf()!;
+            if (Source is null && about.File is { } from && File.Exists(from))
+            {
+                // Its lines come from the draft; the file only says where it goes.
+                try { Begin(SketchSource.Open(from)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { App.Note("Sketch: the draft's file", ex); }
+            }
+            if (about.Paper == SketchPaper.PictureName)
+            {
+                try
+                {
+                    byte[] picture = File.ReadAllBytes(_draftPicture);
+                    SetPicture(SketchSource.LoadPicture(picture), picture);
+                    _draftHasPicture = true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    App.Note("Sketch: the draft's picture is gone; its lines aren't", ex);
+                }
+            }
+            else Paper = SketchPaper.All.FirstOrDefault(p => p.Name == about.Paper) ?? Paper;
+            Transparent = about.Transparent;
             Replace(strokes);
             _history[0] = strokes.Clone();
-            IsUnsaved = true;
-            Hint = "Your last sketch wasn't saved, so here it is. Clear starts over.";
+            _cleanAt = -1;
+            Hint = Source is null ? "Your last sketch wasn't saved, so here it is. Clear starts over."
+                : $"What you drew on {Path.GetFileName(Source.File)} last time wasn't saved, so here it is.";
             Changed();
         }
         catch (Exception ex)
@@ -243,8 +416,16 @@ public sealed partial class SketchViewModel : ObservableObject
     /// <summary>Closing without saving: the drawing is gone, draft included.</summary>
     public void Discard()
     {
-        try { File.Delete(_draftFile); } catch (IOException) { }
-        IsUnsaved = false;
+        DeleteDraft();
+        _cleanAt = _at;
+        _changedPaper = false;
+    }
+
+    private void DeleteDraft()
+    {
+        _draftHasPicture = false;
+        foreach (string file in new[] { _draftFile, _draftPicture, _draftAbout })
+            try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     // ------------------------------------------------------------------ the picture
@@ -272,6 +453,7 @@ public sealed partial class SketchViewModel : ObservableObject
         {
             if (!Transparent) dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, area.Width, area.Height));
             dc.PushTransform(new TranslateTransform(-area.X, -area.Y));
+            if (Paper.IsPicture) dc.DrawImage(Picture, area); // by its pixels, whatever size it claims to have on paper
             Strokes.Draw(dc);
         }
         var picture = new RenderTargetBitmap(Math.Max(1, (int)area.Width), Math.Max(1, (int)area.Height), 96, 96, PixelFormats.Pbgra32);
@@ -291,7 +473,7 @@ public sealed partial class SketchViewModel : ObservableObject
         using var ink = new MemoryStream();
         Strokes.Save(ink, compress: true);
         var info = new SketchInfo(Transparent ? "Transparent" : "White", area.X, area.Y, area.Width, area.Height, Paper.Name);
-        return SketchFile.WithStrokes(png.ToArray(), info, ink.ToArray());
+        return SketchFile.WithStrokes(png.ToArray(), info, ink.ToArray(), Paper.IsPicture ? _pictureBytes : null);
     }
 
     private void Done(string where)
@@ -313,6 +495,31 @@ public sealed partial class SketchViewModel : ObservableObject
             AtomicFile.WriteAllBytes(file, ToPng());
             host.InsertPicture($"![[{Path.GetFileName(file)}]]");
             Done($"Put in {note.Title}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Hint = "Couldn't save it: " + ex.Message;
+        }
+    }
+
+    /// <summary>An opened sketch into its own file; a drawn-on picture into a copy next to it, with the note's link pointed there.</summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveHere()
+    {
+        if (Source is not { } source) return;
+        try
+        {
+            if (source.IsSketch)
+            {
+                AtomicFile.WriteAllBytes(source.File, ToPng());
+                Done("Saved " + Path.GetFileName(source.File));
+                return;
+            }
+            string copy = PictureLinks.CopyPath(source.File), name = Path.GetFileName(copy);
+            AtomicFile.WriteAllBytes(copy, ToPng());
+            Done(source.ReplaceLink is null ? $"Saved {name} next to the picture"
+                : await source.ReplaceLink(name) ? $"Saved {name}; the note shows it now"
+                : $"Saved {name}. The picture's link in the note had changed, so it's left alone");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

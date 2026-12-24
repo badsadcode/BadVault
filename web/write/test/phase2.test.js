@@ -244,3 +244,22 @@ describe('triggers (pure)', () => {
     expect(items[0].label).toBe('Idea Pile');
   });
 });
+
+describe('double-click on a picture', () => {
+  const dbl = (ed, el) => ed.view().someProp('handleDoubleClick', (f) => f(ed.view(), 1, { target: el }));
+
+  it('asks for the Sketchpad, and says which one', async () => {
+    const got = [];
+    const ed = await open('![[a.png]] and ![[a.png|200]] ![[Note]]\n\n![x](pics/My%20pic.jpg)\n\n![w](https://web.site/b.png)\n', { onLink: (kind, target) => got.push([kind, target]) });
+    const chips = ed.view().dom.querySelectorAll('.bv-embed');
+    expect(dbl(ed, chips[1])).toBe(true);
+    expect(dbl(ed, chips[2])).toBeFalsy(); // a note
+    const imgs = ed.view().dom.querySelectorAll('img[src]');
+    expect(dbl(ed, [...imgs].find((i) => i.getAttribute('src').startsWith('pics')))).toBe(true);
+    expect(dbl(ed, [...imgs].find((i) => i.getAttribute('src').startsWith('https')))).toBeFalsy();
+    expect(got).toEqual([
+      ['picture', { target: 'a.png', wiki: true, nth: 1 }],
+      ['picture', { target: 'pics/My%20pic.jpg', wiki: false, nth: 0 }],
+    ]);
+  });
+});

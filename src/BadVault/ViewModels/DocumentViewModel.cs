@@ -24,6 +24,8 @@ public interface IDocumentHost
     /// <summary>A picture (its Markdown), on a line of its own. Leaves the keyboard where it is too.</summary>
     void InsertPicture(string markdown);
     void FocusEditor();
+    /// <summary>A picture's file changed: show it as it is now.</summary>
+    void RefreshPictures();
     void ApplySettings();
     void ShowFind();
     void ShowFindReplace();

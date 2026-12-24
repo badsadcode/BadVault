@@ -83,6 +83,17 @@ export function chipsPlugin(onOpen, isMissing) {
     },
     props: {
       decorations(state) { return chipsKey.getState(state); },
+      // Double-click on a ![[picture.png]] or a picture itself: BadVault's Sketchpad opens it.
+      handleDoubleClick(view, pos, event) {
+        const el = event.target instanceof Element ? event.target.closest('.bv-embed, img') : null;
+        const targetOf = (x) => (x.tagName === 'IMG' ? x.getAttribute('src') : x.getAttribute('data-target').split('#')[0].trim()) ?? '';
+        const target = el ? targetOf(el) : '';
+        const wiki = el?.tagName !== 'IMG';
+        if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(target) || /^(https?|data):/i.test(target)) return false;
+        const same = [...view.dom.querySelectorAll(wiki ? '.bv-embed' : 'img')].filter((x) => targetOf(x) === target);
+        onOpen('picture', { target, wiki, nth: same.indexOf(el) }, false);
+        return true;
+      },
       handleClick(view, pos, event) {
         const el = event.target instanceof Element ? event.target.closest('[data-kind]') : null;
         if (!el) return false;

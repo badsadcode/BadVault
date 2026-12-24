@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,8 +8,10 @@ using System.Windows.Ink;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using BadVault.Services;
+using BadVault.Services.Sketch;
 using BadVault.ViewModels;
 using Microsoft.Win32;
 
@@ -26,7 +29,7 @@ public partial class SketchWindow : Window
 
     private readonly SketchViewModel _vm;
     private readonly AppSettings _settings;
-    private bool _saved;
+    private bool _saved, _keepDraft, _fillingPapers;
 
     internal SketchViewModel ViewModel => _vm;
     internal InkCanvas Canvas => Ink;
@@ -35,13 +38,53 @@ public partial class SketchWindow : Window
     public static void Open(MainViewModel main)
     {
         if (_open is { } open) { open.Activate(); return; }
+        Show(main, null);
+    }
+
+    /// <summary>
+    /// Open a sketch to change it, or a picture to draw on. <paramref name="replaceLink"/> points the note it was opened from
+    /// at the copy (see <see cref="SketchSource.ReplaceLink"/>).
+    /// </summary>
+    public static void OpenFile(MainViewModel main, string file, Func<string, Task<bool>>? replaceLink = null)
+    {
+        if (_open is { } open)
+        {
+            bool busy = open._vm.HasDrawing && open._vm.IsUnsaved;
+            if (busy || SketchViewModel.IsSame(open._vm.Source?.File, file))
+            {
+                if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+                open.Activate();
+                if (busy) open._vm.Hint = "Save or close this one first, then open the other.";
+                return;
+            }
+            open.Close();
+        }
+        SketchSource source;
+        try { source = SketchSource.Open(file, replaceLink); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            main.ShowToast($"Can't draw on {System.IO.Path.GetFileName(file)}: {ex.Message}");
+            return;
+        }
+        if (SketchViewModel.DraftOf() is { } draft && !SketchViewModel.IsSame(draft.File, file)
+            && !Dialogs.Confirm("Another sketch is waiting", "It wasn't saved last time. Opening this one throws it away.", "Throw it away", "Show me that one"))
+        {
+            Show(main, null);
+            return;
+        }
+        Show(main, source);
+    }
+
+    private static void Show(MainViewModel main, SketchSource? source)
+    {
         var note = main.ActiveDocument is { IsMarkdown: true } d ? d : null;
-        var vm = new SketchViewModel(main.Settings, note, main.Vault.RootPath);
+        var vm = new SketchViewModel(main.Settings, note, main.Vault.RootPath, source);
         _open = new SketchWindow(vm, main.Settings) { Owner = Application.Current.MainWindow is { IsLoaded: true } w ? w : null };
         vm.Saved += where =>
         {
             main.ShowToast("✏ " + where);
-            note?.Host?.FocusEditor();
+            foreach (var d in main.Documents) d.Host?.RefreshPictures(); // the same file may look different now
+            if (vm.Source is null) note?.Host?.FocusEditor();
         };
         _open.Show();
     }
@@ -66,12 +109,16 @@ public partial class SketchWindow : Window
         Ink.PreviewMouseUp += (_, _) => Dispatcher.BeginInvoke(() => vm.Commit());
         Ink.PreviewStylusUp += (_, _) => Dispatcher.BeginInvoke(() => vm.Commit());
         Ink.PreviewTouchUp += (_, _) => Dispatcher.BeginInvoke(() => vm.Commit());
-        FreePaper.SizeChanged += (_, e) => vm.FreePaper = e.NewSize;
+        FreePaper.SizeChanged += (_, _) => FitFreePaper();
+        PreviewDragOver += OnPictureDragOver;
+        PreviewDrop += OnPictureDrop;
 
         BuildSwatches();
         BuildWidths();
+        FillPapers();
         ApplyTool();
         ApplyPaper();
+        if (vm.Source is { } opened) Title = $"{System.IO.Path.GetFileName(opened.File)} — Sketchpad";
         SourceInitialized += (_, _) => ApplyThemeToChrome();
         ThemeService.Changed += ApplyThemeToChrome;
         Loaded += (_, _) => Ink.Focus();
@@ -82,7 +129,9 @@ public partial class SketchWindow : Window
             Owner?.Activate();
         };
         if (vm.Hint.Length == 0)
-            vm.Hint = vm.Note is null ? "Draw with the mouse, a pen or a finger. Save it as a picture, or open a note first to put it there."
+            vm.Hint = vm.Source is { } source ? (source.IsSketch ? "Every line can still be changed: pick some with the lasso, or draw on."
+                    : $"Draw on it. {System.IO.Path.GetFileName(source.File)} itself stays as it is: you save a copy.")
+                : vm.Note is null ? "Draw with the mouse, a pen or a finger. Save it as a picture, or open a note first to put it there."
                 : $"Draw with the mouse, a pen or a finger. Ctrl+Enter puts it in “{vm.Note.Title}”.";
     }
 
@@ -100,8 +149,12 @@ public partial class SketchWindow : Window
             case nameof(SketchViewModel.WidthIndex):
                 BuildWidths();
                 break;
+            case nameof(SketchViewModel.Papers):
+                FillPapers();
+                break;
             case nameof(SketchViewModel.Paper):
             case nameof(SketchViewModel.Transparent):
+                FillPapers();
                 ApplyPaper();
                 break;
         }
@@ -112,7 +165,12 @@ public partial class SketchWindow : Window
     private void ApplyTool()
     {
         Ink.DefaultDrawingAttributes = _vm.DrawingAttributes;
-        Ink.EraserShape = new EllipseStylusShape(18, 18);
+        double eraser = 18 * _vm.PenScale;
+        if (Ink.EraserShape.Width != eraser)
+        {
+            Ink.EraserShape = new EllipseStylusShape(eraser, eraser);
+            if (Ink.EditingMode == InkCanvasEditingMode.EraseByPoint) Ink.EditingMode = InkCanvasEditingMode.None; // it only looks at the shape when it starts
+        }
         Ink.EditingMode = _vm.Tool switch
         {
             SketchTool.Eraser => InkCanvasEditingMode.EraseByStroke,
@@ -126,6 +184,8 @@ public partial class SketchWindow : Window
     {
         var paper = _vm.Paper;
         Brush sheet = _vm.Transparent ? (Brush)FindResource("Checks") : Brushes.White;
+        Ink.Background = paper.IsPicture ? new ImageBrush(_vm.Picture) { Stretch = Stretch.Fill } : Brushes.Transparent;
+        Ink.LayoutTransform = Transform.Identity;
         if (paper.IsFree)
         {
             FixedSheet.Child = null;
@@ -134,6 +194,7 @@ public partial class SketchWindow : Window
             FreePaper.Background = sheet;
             FreePaper.Visibility = Visibility.Visible;
             FixedPaper.Visibility = Visibility.Collapsed;
+            FitFreePaper();
         }
         else
         {
@@ -145,6 +206,86 @@ public partial class SketchWindow : Window
             FreePaper.Visibility = Visibility.Collapsed;
             FixedPaper.Visibility = Visibility.Visible;
         }
+    }
+
+    /// <summary>A drawing bigger than the window (drawn in a bigger one) is shown smaller, so none of it is out of reach.</summary>
+    private void FitFreePaper()
+    {
+        double width = FreePaper.ActualWidth - 2, height = FreePaper.ActualHeight - 2; // inside its edge
+        if (!_vm.Paper.IsFree || width <= 0 || height <= 0) return;
+        double scale = 1;
+        if (_vm.HasDrawing)
+        {
+            var drawn = _vm.Strokes.GetBounds();
+            scale = Math.Clamp(Math.Min(width / Math.Max(1, drawn.Right), height / Math.Max(1, drawn.Bottom)), 0.05, 1);
+        }
+        Ink.LayoutTransform = scale < 1 ? new ScaleTransform(scale, scale) : Transform.Identity;
+        _vm.FreePaper = new Size(width / scale, height / scale);
+    }
+
+    private void FillPapers()
+    {
+        _fillingPapers = true;
+        PaperBox.ItemsSource = _vm.Papers;
+        PaperBox.SelectedItem = _vm.Paper;
+        _fillingPapers = false;
+    }
+
+    private void OnPaperPicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_fillingPapers && PaperBox.SelectedItem is SketchPaper paper) _vm.Paper = paper;
+    }
+
+    // ------------------------------------------------------------------ a picture as the paper
+
+    private void OnPickPicture(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Draw on a picture",
+            Filter = "Pictures|" + string.Join(";", ImageImport.Extensions.Where(x => x != ".svg").Select(x => "*" + x)) + "|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true) UsePictureFile(dialog.FileName);
+    }
+
+    private void UsePictureFile(string file)
+    {
+        try { _vm.UsePicture(File.ReadAllBytes(file)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _vm.Hint = "Couldn't open it: " + ex.Message; }
+    }
+
+    private static string? PictureIn(IDataObject data) =>
+        data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files ? files.FirstOrDefault(LanguageService.IsImage) : null;
+
+    // On the way down: the InkCanvas has a drop of its own (for strokes) and would say no to files.
+    private void OnPictureDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = PictureIn(e.Data) is null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void OnPictureDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (PictureIn(e.Data) is { } file) UsePictureFile(file);
+    }
+
+    private void Paste()
+    {
+        try
+        {
+            if (Clipboard.GetDataObject() is not { } data) return;
+            if (PictureIn(data) is { } file) { UsePictureFile(file); return; }
+            if (data.GetDataPresent("PNG") && data.GetData("PNG") is MemoryStream png) { _vm.UsePicture(png.ToArray()); return; }
+            if (!Clipboard.ContainsImage() || Clipboard.GetImage() is not { } image) { _vm.Hint = "There's no picture on the clipboard."; return; }
+            var encoder = new PngBitmapEncoder();
+            // Many programs leave the see-through part empty, which would make the whole picture invisible.
+            encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0)));
+            using var bytes = new MemoryStream();
+            encoder.Save(bytes);
+            _vm.UsePicture(bytes.ToArray());
+        }
+        catch (ExternalException) { _vm.Hint = "The clipboard is busy; try again."; }
     }
 
     private void BuildSwatches()
@@ -237,8 +378,9 @@ public partial class SketchWindow : Window
         {
             (ModifierKeys.Control, Key.Z) => Run(_vm.Undo),
             (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => Run(_vm.Redo),
-            (ModifierKeys.Control, Key.S) => Run(() => _vm.SaveAsCommand.Execute(null)),
-            (ModifierKeys.Control, Key.Enter) => Run(() => _vm.PutInNoteCommand.Execute(null)),
+            (ModifierKeys.Control, Key.S) => Run(() => (_vm.Source is null ? _vm.SaveAsCommand : _vm.PrimaryCommand).Execute(null)),
+            (ModifierKeys.Control, Key.Enter) => Run(() => _vm.PrimaryCommand.Execute(null)),
+            (ModifierKeys.Control, Key.V) => Run(Paste),
             (ModifierKeys.Control, Key.C) => Run(() => _vm.CopyCommand.Execute(null)),
             (ModifierKeys.Control, Key.A) => Run(() => { _vm.Tool = SketchTool.Lasso; Ink.Select(Ink.Strokes); }),
             (ModifierKeys.None, Key.P) => Run(() => _vm.Tool = SketchTool.Pen),
@@ -273,12 +415,20 @@ public partial class SketchWindow : Window
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 
+    /// <summary>BadVault itself is closing: no questions. What isn't saved is there again next time.</summary>
+    internal void CloseKeepingDraft()
+    {
+        _keepDraft = true;
+        Close();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (!_saved && _vm.HasDrawing && _vm.IsUnsaved)
+        if (!_saved && !_keepDraft && _vm.HasDrawing && _vm.IsUnsaved)
         {
-            if (!Dialogs.Confirm("Throw away this sketch?", "It isn't saved anywhere yet.", "Throw away", "Keep drawing")) { e.Cancel = true; return; }
+            if (!Dialogs.Confirm(_vm.Source is null ? "Throw away this sketch?" : "Throw away what you changed?",
+                    _vm.Source is null ? "It isn't saved anywhere yet." : $"{System.IO.Path.GetFileName(_vm.Source.File)} stays as it was.", "Throw away", "Keep drawing")) { e.Cancel = true; return; }
             _vm.Discard();
         }
         if (WindowState == WindowState.Normal) _settings.SketchBounds = [Left, Top, ActualWidth, ActualHeight];

@@ -29,6 +29,9 @@ public sealed partial class FileNodeViewModel : ObservableObject
 
     public bool IsNote => !IsDirectory && LanguageService.IsMarkdown(FullPath);
 
+    /// <summary>A picture the Sketchpad can draw on.</summary>
+    public bool IsPicture => !IsDirectory && LanguageService.IsImage(FullPath) && !FullPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+
     public string Glyph => IsDirectory
         ? (IsExpanded ? Icons.FolderOpen : Icons.Folder)
         : LanguageService.IsImage(FullPath) ? Icons.Image

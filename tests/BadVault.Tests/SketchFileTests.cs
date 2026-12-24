@@ -54,6 +54,28 @@ public class SketchFileTests
     }
 
     [Fact]
+    public void The_picture_drawn_on_goes_along_untouched()
+    {
+        byte[] photo = Enumerable.Range(0, 5000).Select(i => (byte)(i * 7)).ToArray();
+        byte[] sketch = SketchFile.WithStrokes(Pixel, Info, [1, 2], photo);
+        var back = SketchFile.ReadStrokes(sketch)!.Value;
+        Assert.Equal(photo, back.Picture);
+        Assert.Equal(new byte[] { 1, 2 }, back.Ink);
+        Assert.Null(SketchFile.ReadStrokes(SketchFile.WithStrokes(sketch, Info, [3]))!.Value.Picture); // saved again without it
+        sketch[Array.LastIndexOf(sketch, (byte)'G') + 50] ^= 0xFF; // damaged: nothing rather than half
+        Assert.Null(SketchFile.ReadStrokes(sketch));
+    }
+
+    [Fact]
+    public void Plain_is_the_picture_other_programs_see()
+    {
+        Assert.Equal(Pixel, SketchFile.Plain(SketchFile.WithStrokes(Pixel, Info, [1, 2], [3, 4])));
+        Assert.Same(Pixel, SketchFile.Plain(Pixel));
+        byte[] jpeg = [0xFF, 0xD8, 1, 2];
+        Assert.Same(jpeg, SketchFile.Plain(jpeg));
+    }
+
+    [Fact]
     public void Plain_damaged_and_foreign_files_have_no_strokes()
     {
         Assert.Null(SketchFile.ReadStrokes(Pixel));

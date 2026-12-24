@@ -58,13 +58,33 @@ public sealed partial class MarkdownRenderer
         return $"https://{VaultHost}/{encoded}{(encoded.Length > 0 ? "/" : "")}";
     }
 
-    public string Render(string markdown)
+    /// <param name="notePath">Where the note is: its relative pictures are found from there.</param>
+    public string Render(string markdown, string? notePath = null)
     {
         string pre = Preprocess(markdown);
         string html = Markdown.ToHtml(pre, Pipeline);
         html = CalloutRegex().Replace(html, RenderCallout);
         html = CodeBlockRegex().Replace(html, HighlightCodeBlock);
-        return html;
+        var baseUri = new Uri(BaseHref(notePath));
+        return ImageRegex().Replace(html, m => m.Groups["before"].Value + WithVersion(m.Groups["src"].Value, baseUri) + "\"");
+    }
+
+    [GeneratedRegex("(?<before><img [^>]*?src=\")(?<src>[^\"]*)\"")]
+    private static partial Regex ImageRegex();
+
+    /// <summary>
+    /// The page keeps pictures it has shown, so a sketch that was drawn on would go on looking as before. With the file's
+    /// time in its address, a changed picture is a new one.
+    /// </summary>
+    private string WithVersion(string src, Uri baseUri)
+    {
+        if (_vault.RootPath is not { } root || !Uri.TryCreate(baseUri, WebUtility.HtmlDecode(src), out var uri) || uri.Host != VaultHost || uri.Query.Length > 0) return src;
+        try
+        {
+            var file = new FileInfo(Path.Combine(root, Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/')));
+            return file.Exists ? $"{src}?v={file.LastWriteTimeUtc.Ticks:x}" : src;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException) { return src; }
     }
 
     // ------------------------------------------------------------------ preprocessing

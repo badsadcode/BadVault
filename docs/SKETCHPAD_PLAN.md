@@ -1,6 +1,6 @@
 # Sketchpad: plan
 
-Status: slice 1 built (2026-12-21), slice 2 is next. Roadmap item 8 in `HANDOFF.md`.
+Status: slices 1 and 2 built (2026-12-24), slice 3 is next. Roadmap item 8 in `HANDOFF.md`.
 
 A small place to draw a quick sketch: a layout idea, an arrow on a screenshot, a level map, a doodle. Saved as a picture,
 or straight into a note at the cursor. Mouse, pen or touch.
@@ -34,13 +34,19 @@ loses nothing: the next Sketchpad starts with it. Keys in the window: P, H, E, R
 picks everything, `Ctrl+Enter` puts it in the note, `Ctrl+S` saves as, `Esc` closes (asking first when something's drawn).
 A new colour with lines picked recolours them, as one undo step.
 
-### 2. Edit again, draw on pictures
+### 2. Edit again, draw on pictures ✅
 - **Open a sketch again**: double-click it in the preview, *Edit sketch* on it in the Explorer's menu, or from Write.
   Every line comes back; saving writes the same file, and the note shows the new one.
 - **Draw on any picture**: a screenshot, a photo, a picture of a video moment (`S` in the video player). The picture is the
   paper; the lines stay editable on top. The original isn't changed: it saves as `photo (sketch).png` and the note's link
   points there (question 3).
 - Paste a picture (`Ctrl+V`) as the paper, or drop one on the window. *Size: M.*
+
+**Built as planned, with:** the picture that was drawn on goes along inside the PNG, its file untouched (so such a sketch is
+about as big as both together); else its lines would be in the picture *and* on it when it's opened again. Only the link that
+was double-clicked gets the copy, found again by an anchor when the note changed meanwhile. Phone photos are turned the way
+they say. A crash draft remembers its file and picture. A drawing bigger than the window is shown smaller. Other pictures
+still open in Windows' viewer from the Explorer; our sketches open in the Sketchpad. `.svg` can't be drawn on.
 
 ### 3. Shapes and words
 - **Lines and arrows** (hold `Shift` for straight), **boxes**, **circles**, and **text** labels; all of them movable later.

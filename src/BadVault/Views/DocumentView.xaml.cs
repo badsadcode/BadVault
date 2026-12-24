@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BadVault.Editor;
 using BadVault.Services;
+using BadVault.Services.Sketch;
 using BadVault.ViewModels;
 using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Search;
@@ -369,7 +370,7 @@ public partial class DocumentView : UserControl, IDocumentHost
         string html;
         try
         {
-            html = _vm.Owner.Renderer.Render(_vm.Document.Text);
+            html = _vm.Owner.Renderer.Render(_vm.Document.Text, _vm.FilePath);
         }
         catch (Exception ex)
         {
@@ -406,10 +407,51 @@ public partial class DocumentView : UserControl, IDocumentHost
             case "task":
                 ToggleTask(root.GetProperty("index").GetInt32());
                 break;
+            case "picture":
+                if (VaultFile(root.GetProperty("src").GetString() ?? "") is { } picture)
+                    DrawOnPicture(picture, link => SketchViewModel.IsSame(FileOf(link), picture), root.GetProperty("nth").GetInt32());
+                break;
             case "jump":
                 JumpToText(root.GetProperty("text").GetString() ?? "");
                 break;
         }
+    }
+
+    // ------------------------------------------------------------------ drawing on the note's pictures
+
+    /// <summary>A file in the vault from the address the pages know it by, or null.</summary>
+    private string? VaultFile(string url)
+    {
+        if (_vm?.Owner.Vault.RootPath is not { } root || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host != MarkdownRenderer.VaultHost) return null;
+        return Path.GetFullPath(Path.Combine(root, Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/')));
+    }
+
+    private string? FileOf(PictureLink link) => link.IsWiki ? _vm!.Owner.Vault.ResolveLink(link.Target)
+        : Uri.TryCreate(new Uri(_vm!.Owner.Renderer.BaseHref(_vm.FilePath)), link.Target, out var uri) ? VaultFile(uri.AbsoluteUri) : null;
+
+    /// <summary>
+    /// Double-click on a picture: into the Sketchpad. The <paramref name="nth"/> of the links that show it is the one that
+    /// gets the copy; an anchor keeps its place while the note is written in meanwhile.
+    /// </summary>
+    private void DrawOnPicture(string? file, Func<PictureLink, bool> shows, int nth)
+    {
+        var vm = _vm!;
+        var links = PictureLinks.Find(vm.Document.Text).Where(shows).ToList();
+        PictureLink? clicked = nth >= 0 && nth < links.Count ? links[nth] : links.Count > 0 ? links[0] : null;
+        file ??= clicked is { } c ? FileOf(c) : null;
+        if (file is null || !File.Exists(file)) { vm.Owner.ShowToast("That picture isn't in the vault"); return; }
+        if (clicked is not { } link) { SketchWindow.OpenFile(vm.Owner, file); return; }
+
+        var place = vm.Document.CreateAnchor(link.Offset);
+        SketchWindow.OpenFile(vm.Owner, file, async copy =>
+        {
+            if (!vm.Owner.Documents.Contains(vm)) return false; // the note was closed
+            if (ReferenceEquals(_vm, vm) && vm.ShowsWrite) await FlushWriteAsync();
+            var doc = vm.Document;
+            if (place.IsDeleted || place.Offset + link.Target.Length > doc.TextLength || doc.GetText(place.Offset, link.Target.Length) != link.Target) return false;
+            doc.Replace(place.Offset, link.Target.Length, link.WithName(copy));
+            return true;
+        });
     }
 
     internal void HandleLink(string href)
@@ -606,6 +648,12 @@ public partial class DocumentView : UserControl, IDocumentHost
         if (_vm is { ShowsWrite: true }) { RunWriteScript($"bv.insertLink({JsonSerializer.Serialize(href)}, {JsonSerializer.Serialize(text)})"); return; }
         if (_vm is { ShowsEditor: false }) _vm.ViewMode = ViewMode.Split;
         _controller?.InsertQuietly($"[{text}]({href})", ownLine: false);
+    }
+
+    public void RefreshPictures()
+    {
+        if (_vm?.ShowsPreview == true) RenderPreview();
+        else _previewStale = true;
     }
 
     public void InsertPicture(string markdown)

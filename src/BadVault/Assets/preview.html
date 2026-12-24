@@ -108,8 +108,12 @@
       cb.removeAttribute('disabled');
       cb.addEventListener('click', (e) => { e.preventDefault(); post({ type: 'task', index: i }); });
     });
+    pictures().forEach((img) => { img.title ||= 'Double-click to draw on it'; });
     window.scrollTo(0, y);
   };
+
+  // The vault's own pictures (not from the web), which the Sketchpad can draw on.
+  const pictures = () => [...document.querySelectorAll('#content img')].filter((i) => i.src.startsWith('https://vault.badvault/'));
 
   window.scrollToRatio = function (r) {
     const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -131,7 +135,14 @@
   });
 
   // Ctrl+wheel zoom is handled by C# (so it can persist), double click jumps to the source.
+  // On a picture it opens the Sketchpad; nth says which one, when the same picture is in the note more than once.
   document.addEventListener('dblclick', (e) => {
+    if (e.target.tagName === 'IMG' && pictures().includes(e.target)) {
+      const path = (i) => new URL(i.src).pathname;
+      const same = pictures().filter((i) => path(i) === path(e.target));
+      post({ type: 'picture', src: e.target.src, nth: same.indexOf(e.target) });
+      return;
+    }
     const block = e.target.closest('p, li, h1, h2, h3, h4, h5, h6, pre, td, blockquote');
     if (block) post({ type: 'jump', text: (block.innerText || '').trim().substring(0, 80) });
   });

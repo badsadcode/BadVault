@@ -506,6 +506,7 @@ public static class SmokeTest
         for (int i = 0; i < 20 && img is not "true"; i++) { await Settle(250); img = await view.PreviewEvalAsync("[...document.images].some(i => i.src.includes('Sketch') && i.complete && i.naturalWidth > 100)"); }
         Check(img == "true", "the preview shows the sketch");
         Shot(window, "32-sketch-in-note");
+        string photo = await SketchAgainChecks(window, vm, doc, view, vault, file);
 
         // From Write's toolbar.
         doc.ViewMode = ViewMode.Write;
@@ -522,8 +523,76 @@ public static class SmokeTest
         while (doc.Document.UndoStack.CanUndo && doc.Document.Text != original) doc.Document.UndoStack.Undo();
         Check(doc.Document.Text == original, "undo takes the sketch out of the note");
         await Settle(800);
-        try { File.Delete(file); } catch (IOException) { }
+        foreach (string f in new[] { file, photo, Path.Combine(vault, "photo smoke (sketch).png") })
+            try { File.Delete(f); } catch (IOException) { }
         vm.Settings.AutoSave = autoSave;
+    }
+
+    /// <summary>Double-click in the preview: a sketch opens with its lines, a picture to draw on. Returns the picture's file.</summary>
+    private static async Task<string> SketchAgainChecks(MainWindow window, MainViewModel vm, DocumentViewModel doc, DocumentView view, string vault, string sketchFile)
+    {
+        async Task<SketchWindow?> DoubleClick(string images, int nth)
+        {
+            await view.PreviewEvalAsync($"[...document.images].filter(i => decodeURIComponent(i.src).includes('{images}'))[{nth}]?.dispatchEvent(new MouseEvent('dblclick', {{ bubbles: true }}))");
+            for (int i = 0; i < 20 && SketchWindow.Current is null; i++) await Settle(150);
+            await Settle(400);
+            return SketchWindow.Current;
+        }
+        static void Line(ViewModels.SketchViewModel pad, double x1, double y1, double x2, double y2)
+        {
+            pad.Strokes.Add(new System.Windows.Ink.Stroke(new System.Windows.Input.StylusPointCollection(
+                [new System.Windows.Input.StylusPoint(x1, y1), new System.Windows.Input.StylusPoint(x2, y2)]), pad.DrawingAttributes));
+            pad.Commit();
+        }
+
+        const string address = "[...document.images].find(i => i.src.includes('Sketch'))?.src";
+        string? before = await view.PreviewEvalAsync(address);
+        var again = await DoubleClick("Sketch", 0);
+        Check(again is not null && again.Canvas.Strokes.Count == 3 && again.ViewModel.PrimaryText == "Save", "double-click on the sketch in the preview: all its lines are back");
+        if (again is not null)
+        {
+            again.ViewModel.Tool = ViewModels.SketchTool.Pen;
+            Line(again.ViewModel, 100, 300, 420, 320);
+            again.ViewModel.PrimaryCommand.Execute(null);
+        }
+        string? now = null;
+        for (int i = 0; i < 20 && (now = await view.PreviewEvalAsync(address)) == before; i++) await Settle(200);
+        Check(SketchWindow.Current is null && now != before && Services.Sketch.SketchSource.Open(sketchFile).Strokes!.Count == 4, "saved into the same file, and the preview shows the new one");
+
+        // A picture that's in the note twice: only the one that was double-clicked changes, though the note is written in meanwhile.
+        string photo = Path.Combine(vault, "photo smoke.png");
+        var pixels = Enumerable.Repeat((byte)200, 400 * 240 * 4).ToArray();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(400, 240, 96, 96, PixelFormats.Bgr32, null, pixels, 1600)));
+        using (var stream = File.Create(photo)) encoder.Save(stream);
+        byte[] original = File.ReadAllBytes(photo);
+        doc.Document.Insert(doc.Document.TextLength, "\n\n![[photo smoke.png]] ![[photo smoke.png|120]]\n");
+        for (int i = 0; i < 20 && await view.PreviewEvalAsync("[...document.images].filter(i => i.src.includes('photo')).length") != "2"; i++) await Settle(200);
+        var on = await DoubleClick("photo smoke", 1);
+        Check(on is not null && on.ViewModel.Paper.IsPicture && on.ViewModel.PrimaryText == "Save a copy", "double-click on a picture: it's the paper");
+        if (on is not null)
+        {
+            on.ViewModel.Color = ViewModels.SketchViewModel.Colors[2];
+            Line(on.ViewModel, 40, 40, 360, 200);
+            doc.Document.Insert(0, "Written meanwhile. ");
+            await Settle(400);
+            Shot(on, "33-sketch-on-picture");
+            on.ViewModel.PrimaryCommand.Execute(null);
+            await Settle(1000);
+        }
+        Check(doc.Document.Text.Contains("![[photo smoke.png]] ![[photo smoke (sketch).png|120]]") && File.ReadAllBytes(photo).SequenceEqual(original),
+              "a copy is saved, that one link shows it, and the picture itself is untouched");
+
+        doc.ViewMode = ViewMode.Write;
+        for (int i = 0; i < 40 && !view.IsWriteReady; i++) await Settle(250);
+        await Settle(600);
+        await view.WriteEvalAsync("window.chrome.webview.postMessage({ type: 'picture', target: 'photo smoke (sketch).png', wiki: true, nth: 0 })");
+        for (int i = 0; i < 20 && SketchWindow.Current is null; i++) await Settle(150);
+        Check(SketchWindow.Current?.ViewModel is { Strokes.Count: 1, Paper.IsPicture: true }, "from Write the drawn-on picture opens with its line");
+        SketchWindow.Current?.Close();
+        doc.ViewMode = ViewMode.Split;
+        await Settle(500);
+        return photo;
     }
 
     /// <summary>Time links and pictures from the video into a note, in the editor and in Write, and following them.</summary>

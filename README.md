@@ -103,7 +103,11 @@ You can also pass a path: `BadVault.exe C:\Notes` opens a folder as the vault, `
 - Pen, highlighter, eraser (whole lines) and rub out, a lasso to move, resize, recolour or delete, eight colours and your own,
   three widths, undo. Free paper (saved cut to the drawing) or 16:9, square, page; white or see-through.
 - **Put in the note** at its cursor (saved with the attachments as `Sketch 2026-12-21 14.30.png`), **save as picture**
-  anywhere, or **copy**. The PNG keeps the lines inside it, for editing them later. Nothing drawn is lost in a crash.
+  anywhere, or **copy**. Nothing drawn is lost in a crash.
+- **Edit a sketch again**: double-click it in the preview or in Write, or click it in the Explorer. The PNG keeps its lines, so
+  each can still be moved, recoloured or erased; saving writes the same file.
+- **Draw on any picture**: double-click it in a note, *Draw on it…* in the Explorer's menu, or paste, drop or pick one in the
+  Sketchpad. The original stays as it is: you get `photo (sketch).png` next to it, and that note shows the copy.
 
 ### 🎵 Music player
 - Add folders (remembered between runs) or files, or just drag audio onto the window.

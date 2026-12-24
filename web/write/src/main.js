@@ -10,6 +10,7 @@
 //   page -> host  {type:'ready'} {type:'change', markdown} {type:'link', kind, target}
 //                 {type:'key', key}  (shortcuts the page doesn't own)
 //                 {type:'pickImage'}  (toolbar: ask for a picture; host answers with bv.insertImage)
+//                 {type:'picture', target, wiki, nth}  (double-click on a picture: open it in the Sketchpad)
 //                 {type:'sketch'}     (toolbar: open BadVault's Sketchpad; the drawing comes back as ![[…]] text)
 
 import { createEditor } from './editor.js';
@@ -69,7 +70,7 @@ window.bv = {
       ed = await createEditor(root, {
         markdown,
         onDirty,
-        onLink: (kind, target) => post({ type: 'link', kind, target }),
+        onLink: (kind, target) => post(kind === 'picture' ? { type: 'picture', ...target } : { type: 'link', kind, target }),
         onSpecial: (name) => { if (name === 'properties') props.create(); },
         plugins: [topbar.plugin, find.plugin, focusMode.plugin],
       });

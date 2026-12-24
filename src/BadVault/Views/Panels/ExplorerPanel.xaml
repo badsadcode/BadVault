@@ -31,6 +31,9 @@
                                           Command="{Binding PlacementTarget.Tag.NewFileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                 <MenuItem Header="New folder here" Tag="{x:Static bv:Icons.NewFolder}"
                                           Command="{Binding PlacementTarget.Tag.NewFolderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                <MenuItem Header="Draw on it…" Tag="{x:Static bv:Icons.Scratchpad}" Visibility="{Binding IsPicture, Converter={StaticResource BoolToVis}}"
+                                          ToolTip="A sketch: change its lines. Another picture: draw on a copy."
+                                          Command="{Binding PlacementTarget.Tag.DrawOnCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                 <Separator/>
                                 <MenuItem Header="Rename" Tag="{x:Static bv:Icons.Rename}" InputGestureText="F2"
                                           Command="{Binding PlacementTarget.Tag.RenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>

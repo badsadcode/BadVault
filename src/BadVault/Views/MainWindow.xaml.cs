@@ -222,6 +222,7 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (!_vm.ConfirmUnsaved()) { e.Cancel = true; return; }
+        SketchWindow.Current?.CloseKeepingDraft();
         _vm.IsFocusMode = false; // so the normal window size is what gets saved
         var s = _vm.Settings;
         _vm.CaptureSession();

@@ -201,6 +201,11 @@ public partial class DocumentView
             case "link":
                 OpenWriteLink(root.GetProperty("kind").GetString() ?? "", root.GetProperty("target").GetString() ?? "");
                 break;
+            case "picture": // double-click on a ![[picture.png]] chip, or on a picture itself
+                string target = root.GetProperty("target").GetString() ?? "";
+                bool wiki = root.GetProperty("wiki").GetBoolean();
+                DrawOnPicture(null, link => link.IsWiki == wiki && Uri.UnescapeDataString(link.Target.Trim()) == Uri.UnescapeDataString(target), root.GetProperty("nth").GetInt32());
+                break;
             case "pickImage":
                 PickWriteImage();
                 break;

@@ -297,6 +297,7 @@ public sealed partial class MainViewModel : ObservableObject
             return exists != known.Contains(p);
         });
         if (structural) RebuildTree();
+        if (changed.Any(LanguageService.IsImage)) foreach (var d in Documents) d.Host?.RefreshPictures();
 
         foreach (var doc in Documents.ToList())
         {
@@ -458,6 +459,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (!LanguageService.IsTextFile(path) || LanguageService.IsImage(path))
         {
+            // Our own sketches open for drawing on; other pictures in Windows' viewer.
+            if (Services.Sketch.SketchSource.IsSketchFile(path)) { SketchWindow.OpenFile(this, path); return null; }
             ShellOpen(path);
             return null;
         }
@@ -579,6 +582,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The Sketchpad, for the note in front: what's drawn goes there at its cursor.</summary>
     [RelayCommand]
     private void InsertSketch() => SketchWindow.Open(this);
+
+    /// <summary>The Explorer's "Draw on it": a sketch to change, or a picture to draw on (a copy is saved next to it).</summary>
+    [RelayCommand]
+    private void DrawOn(FileNodeViewModel? node)
+    {
+        if ((node ?? SelectedNode) is { IsPicture: true } picture) SketchWindow.OpenFile(this, picture.FullPath);
+    }
 
     [RelayCommand]
     private void OpenNoteLinkItem(NoteLink? link)
